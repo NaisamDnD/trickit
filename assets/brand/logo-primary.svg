@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 112" width="420" height="112" fill="none" role="img" aria-label="LICK IT">
+  <title>LICK IT — Primary Logo</title>
+  <defs>
+    <linearGradient id="plumCard" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3A2F52"/>
+      <stop offset="100%" stop-color="#231C35"/>
+    </linearGradient>
+    <linearGradient id="coralRibbon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F0644E"/>
+      <stop offset="100%" stop-color="#D9422C"/>
+    </linearGradient>
+    <linearGradient id="goldSpark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F4C15D"/>
+      <stop offset="100%" stop-color="#E8A838"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Emblem: Fanned Storybook Cards + Playful Curled Stamp Ribbon -->
+  <g transform="translate(14, 10)">
+    <!-- Soft warm shadow halo -->
+    <ellipse cx="44" cy="86" rx="34" ry="7" fill="#1B1726" fill-opacity="0.10"/>
+
+    <!-- Back Card (Twilight Plum, tilted -11deg) -->
+    <g transform="rotate(-11 40 48)">
+      <rect x="10" y="10" width="52" height="74" rx="9" fill="url(#plumCard)" stroke="#1B1726" stroke-width="2.5"/>
+      <rect x="16" y="16" width="40" height="62" rx="5" fill="none" stroke="#E8A838" stroke-width="1.2" stroke-opacity="0.75"/>
+      <!-- Little crescent moon motif on back card -->
+      <path d="M29 27a6.5 6.5 0 1 0 7.2 9.4 5.2 5.2 0 1 1-7.2-9.4Z" fill="#E8A838"/>
+    </g>
+
+    <!-- Front Card (Warm Parchment, tilted +5deg) -->
+    <g transform="rotate(5 50 48)">
+      <rect x="26" y="10" width="54" height="76" rx="9.5" fill="#FBF7F0" stroke="#1B1726" stroke-width="2.75"/>
+      <rect x="32.5" y="16.5" width="41" height="63" rx="5.5" fill="#F3ECE0" stroke="#E3D7C3" stroke-width="1.4"/>
+
+      <!-- Decorative inner arch -->
+      <path d="M38 69V37a15 15 0 0 1 30 0v32" fill="none" stroke="#7A63A8" stroke-width="1.25" stroke-opacity="0.55"/>
+
+      <!-- Playful Curled Ribbon / Postage Stamp Flourish -->
+      <path d="M40 53c0-9.5 6.2-16 13-16s13 6.5 13 16c0 8.5-5.5 13.5-13 13.5-5.2 0-9.2-2.6-10.8-6.6" fill="url(#coralRibbon)" stroke="#1B1726" stroke-width="2" stroke-linecap="round"/>
+      <!-- Playful inner curl highlight -->
+      <path d="M53 41v15.5c0 2.6-1.8 4.2-4 4.2" fill="none" stroke="#FBF7F0" stroke-width="2.2" stroke-linecap="round"/>
+      <!-- Stamp scalloped notch accent -->
+      <circle cx="53" cy="27.5" r="3" fill="#2F8F83"/>
+    </g>
+
+    <!-- Floating Marigold Celestial Spark -->
+    <path d="M84 12c.9 5.5 2.5 7.1 8 8-5.5.9-7.1 2.5-8 8-.9-5.5-2.5-7.1-8-8 5.5-.9 7.1-2.5 8-8Z" fill="url(#goldSpark)" stroke="#1B1726" stroke-width="1.5" stroke-linejoin="round"/>
+    <!-- Tiny secondary sparkle -->
+    <circle cx="9" cy="18" r="2.6" fill="#E8543E"/>
+  </g>
+
+  <!-- Editorial Wordmark -->
+  <g transform="translate(126, 0)">
+    <text x="0" y="66" font-family="Fraunces, 'Playfair Display', Georgia, 'Times New Roman', serif" font-size="56" font-weight="800" letter-spacing="1.5" fill="#1B1726">LICK</text>
+    <!-- Coral diamond separator -->
+    <path d="M167 45l6.5 6.5-6.5 6.5-6.5-6.5Z" fill="#E8543E"/>
+    <text x="184" y="66" font-family="Fraunces, 'Playfair Display', Georgia, 'Times New Roman', serif" font-size="56" font-weight="800" font-style="italic" letter-spacing="1" fill="#E8543E">IT</text>
+
+    <!-- Subtle editorial subtitle -->
+    <text x="3" y="90" font-family="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700" letter-spacing="4.2" fill="#2E2640" fill-opacity="0.78">STORIES · CARDS · WONDER</text>
+  </g>
+</svg>

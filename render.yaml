@@ -1,0 +1,43 @@
+# ==============================================================================
+# LICK IT — Render Blueprint (Persistent Node.js + Socket.IO Server)
+# Docs: https://docs.render.com/blueprint-spec
+# Note: Render Free tier spins down after 15 minutes of inactivity. Upgrade
+#       `plan` to `starter` for always-on persistent WebSocket rooms.
+# ==============================================================================
+services:
+  - type: web
+    name: lick-it-server
+    runtime: node
+    plan: free
+    region: oregon
+    branch: main
+    autoDeploy: true
+    buildCommand: >-
+      corepack enable &&
+      pnpm install --frozen-lockfile &&
+      pnpm --filter @lick-it/shared build &&
+      pnpm --filter @lick-it/game-engine build &&
+      pnpm --filter @lick-it/server build
+    startCommand: pnpm --filter @lick-it/server start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "4000"
+      - key: CORS_ORIGIN
+        sync: false
+      - key: OPS_ADMIN_TOKEN
+        generateValue: true
+      - key: CARD_MANIFEST_PATH
+        value: ../../assets/cards/manifest.json
+      - key: RECONNECT_GRACE_MS
+        value: "90000"
+      - key: INACTIVE_ROOM_TTL_MS
+        value: "1800000"
+      - key: TURN_AFK_TIMEOUT_MS
+        value: "120000"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false

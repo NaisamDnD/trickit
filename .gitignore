@@ -1,0 +1,15 @@
+node_modules/
+.next/
+dist/
+build/
+coverage/
+.env
+.env.local
+.env.*.local
+*.log
+playwright-report/
+test-results/
+.DS_Store
+Thumbs.db
+# Keep raw 260MB PNG originals local; optimized WebP & thumbnails are tracked for deployment
+assets/cards/original/

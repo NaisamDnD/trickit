@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200" width="800" height="1200" fill="none" role="img" aria-label="LICK IT Card Back">
+  <title>LICK IT — Official Card Back</title>
+  <defs>
+    <radialGradient id="plumField" cx="50%" cy="50%" r="65%">
+      <stop offset="0%" stop-color="#312749"/>
+      <stop offset="58%" stop-color="#231C35"/>
+      <stop offset="100%" stop-color="#181326"/>
+    </radialGradient>
+    <linearGradient id="goldFoil" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F6CE78"/>
+      <stop offset="45%" stop-color="#E8A838"/>
+      <stop offset="100%" stop-color="#C88422"/>
+    </linearGradient>
+    <linearGradient id="goldSubtle" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F3C76B" stop-opacity="0.9"/>
+      <stop offset="50%" stop-color="#E8A838" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#F3C76B" stop-opacity="0.9"/>
+    </linearGradient>
+    <pattern id="starLattice" width="60" height="60" patternUnits="userSpaceOnUse">
+      <path d="M30 0L60 30L30 60L0 30Z" fill="none" stroke="#E8A838" stroke-width="0.6" stroke-opacity="0.11"/>
+      <circle cx="30" cy="30" r="1.4" fill="#E8A838" fill-opacity="0.16"/>
+      <circle cx="0" cy="0" r="1.2" fill="#7A63A8" fill-opacity="0.22"/>
+    </pattern>
+
+    <!-- Reusable Corner Botanical/Celestial Ornament (Top-Left, mirrored to all 4 corners) -->
+    <g id="cornerOrnament">
+      <path d="M74 166C74 114 114 74 166 74" stroke="url(#goldFoil)" stroke-width="2.4" fill="none"/>
+      <path d="M88 156C88 118 118 88 156 88" stroke="#E8A838" stroke-width="1.2" stroke-opacity="0.65" fill="none"/>
+      <!-- Corner flourish leaf -->
+      <path d="M84 84c14 2 24 12 26 26-14-2-24-12-26-26Z" fill="url(#goldFoil)"/>
+      <path d="M108 78c6 10 4 21-4 29" stroke="#E8A838" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M78 108c10 6 21 4 29-4" stroke="#E8A838" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="118" cy="118" r="3.5" fill="#E8543E"/>
+      <circle cx="136" cy="96" r="2.2" fill="#E8A838"/>
+      <circle cx="96" cy="136" r="2.2" fill="#E8A838"/>
+    </g>
+
+    <!-- Reusable Top Celestial Arch (mirrored to bottom) -->
+    <g id="celestialArch">
+      <!-- Graceful pointed botanical arch -->
+      <path d="M150 380C150 225 262 128 400 112C538 128 650 225 650 380" stroke="url(#goldFoil)" stroke-width="2.4" fill="none"/>
+      <path d="M174 374C174 242 276 154 400 138C524 154 626 242 626 374" stroke="#E8A838" stroke-width="1.1" stroke-opacity="0.55" stroke-dasharray="4 5" fill="none"/>
+
+      <!-- Crown Crescent & Star -->
+      <g transform="translate(400, 198)">
+        <!-- Radiating fine rays -->
+        <line x1="0" y1="-56" x2="0" y2="-32" stroke="#E8A838" stroke-width="1.6" stroke-linecap="round"/>
+        <line x1="-26" y1="-48" x2="-15" y2="-28" stroke="#E8A838" stroke-width="1.2" stroke-opacity="0.7" stroke-linecap="round"/>
+        <line x1="26" y1="-48" x2="15" y2="-28" stroke="#E8A838" stroke-width="1.2" stroke-opacity="0.7" stroke-linecap="round"/>
+        <line x1="-46" y1="-28" x2="-28" y2="-16" stroke="#E8A838" stroke-width="1" stroke-opacity="0.5" stroke-linecap="round"/>
+        <line x1="46" y1="-28" x2="28" y2="-16" stroke="#E8A838" stroke-width="1" stroke-opacity="0.5" stroke-linecap="round"/>
+
+        <!-- Crescent Moon cradling a 4-point star -->
+        <path d="M-24 6A24 24 0 0 0 24 6A19 19 0 0 1-24 6Z" fill="url(#goldFoil)"/>
+        <path d="M0 -22c2 11 5 14 16 16-11 2-14 5-16 16-2-11-5-14-16-16 11-2 14-5 16-16Z" fill="#FBF7F0"/>
+        <circle cx="-48" cy="6" r="3" fill="#2F8F83"/>
+        <circle cx="48" cy="6" r="3" fill="#2F8F83"/>
+      </g>
+
+      <!-- Botanical S-scroll vines flanking the arch -->
+      <path d="M242 292c18-24 44-34 72-24 14 5 24 16 32 28" stroke="#E8A838" stroke-width="1.5" stroke-opacity="0.75" fill="none" stroke-linecap="round"/>
+      <path d="M558 292c-18-24-44-34-72-24-14 5-24 16-32 28" stroke="#E8A838" stroke-width="1.5" stroke-opacity="0.75" fill="none" stroke-linecap="round"/>
+      <path d="M286 276c-10-12-22-14-30-6 8 10 20 12 30 6Z" fill="#E8A838" fill-opacity="0.75"/>
+      <path d="M514 276c10-12 22-14 30-6-8 10-20 12-30 6Z" fill="#E8A838" fill-opacity="0.75"/>
+    </g>
+  </defs>
+
+  <!-- Outer Rounded Ivory Card Stock Border (matches 150 cards) -->
+  <rect x="0" y="0" width="800" height="1200" rx="46" fill="#FBF7F0"/>
+  <rect x="8" y="8" width="784" height="1184" rx="40" fill="none" stroke="#E3D7C3" stroke-width="2"/>
+
+  <!-- Deep Twilight Plum Inner Field -->
+  <rect x="34" y="34" width="732" height="1132" rx="28" fill="url(#plumField)"/>
+  <rect x="34" y="34" width="732" height="1132" rx="28" fill="url(#starLattice)"/>
+
+  <!-- Double Filigree Gold Borders -->
+  <rect x="54" y="54" width="692" height="1092" rx="18" fill="none" stroke="url(#goldFoil)" stroke-width="3"/>
+  <rect x="68" y="68" width="664" height="1064" rx="12" fill="none" stroke="url(#goldSubtle)" stroke-width="1.4"/>
+
+  <!-- 4 Symmetrical Corner Ornaments -->
+  <use href="#cornerOrnament"/>
+  <use href="#cornerOrnament" transform="translate(800 0) scale(-1 1)"/>
+  <use href="#cornerOrnament" transform="translate(0 1200) scale(1 -1)"/>
+  <use href="#cornerOrnament" transform="translate(800 1200) scale(-1 -1)"/>
+
+  <!-- Symmetrical Top & Bottom Celestial Arches -->
+  <use href="#celestialArch"/>
+  <use href="#celestialArch" transform="translate(0 1200) scale(1 -1)"/>
+
+  <!-- Side Vertical Filigree Pillars -->
+  <line x1="112" y1="220" x2="112" y2="980" stroke="#E8A838" stroke-width="1.1" stroke-opacity="0.45"/>
+  <line x1="688" y1="220" x2="688" y2="980" stroke="#E8A838" stroke-width="1.1" stroke-opacity="0.45"/>
+  <!-- Mid-side celestial diamonds -->
+  <g transform="translate(112, 600)">
+    <path d="M0-22L14 0L0 22L-14 0Z" fill="#231C35" stroke="url(#goldFoil)" stroke-width="1.8"/>
+    <path d="M0-9L6 0L0 9L-6 0Z" fill="#E8A838"/>
+  </g>
+  <g transform="translate(688, 600)">
+    <path d="M0-22L14 0L0 22L-14 0Z" fill="#231C35" stroke="url(#goldFoil)" stroke-width="1.8"/>
+    <path d="M0-9L6 0L0 9L-6 0Z" fill="#E8A838"/>
+  </g>
+
+  <!-- Central Gilded Medallion & LICK IT Monogram -->
+  <g transform="translate(400, 600)">
+    <!-- Outer diamond aura -->
+    <path d="M0-228L188 0L0 228L-188 0Z" fill="#1B1726" fill-opacity="0.55" stroke="url(#goldFoil)" stroke-width="2.4"/>
+    <path d="M0-208L170 0L0 208L-170 0Z" fill="none" stroke="#E8A838" stroke-width="1.1" stroke-opacity="0.6" stroke-dasharray="5 5"/>
+
+    <!-- Ornate central oval -->
+    <ellipse cx="0" cy="0" rx="134" ry="164" fill="#231C35" stroke="url(#goldFoil)" stroke-width="3.2"/>
+    <ellipse cx="0" cy="0" rx="120" ry="150" fill="none" stroke="#7A63A8" stroke-width="1.5" stroke-opacity="0.65"/>
+
+    <!-- Compass starburst cardinal ticks -->
+    <path d="M0-182l7 24-7 7-7-7Z" fill="#E8A838"/>
+    <path d="M0 182l7-24-7-7-7 7Z" fill="#E8A838"/>
+    <path d="M-150 0l20-6 6 6-6 6Z" fill="#E8A838"/>
+    <path d="M150 0l-20-6-6 6 6 6Z" fill="#E8A838"/>
+
+    <!-- Subtle decorative curled stamp crest inside medallion -->
+    <circle cx="0" cy="-76" r="5" fill="#E8543E"/>
+    <circle cx="0" cy="76" r="5" fill="#E8543E"/>
+
+    <!-- Refined Monogram -->
+    <text x="0" y="-12" text-anchor="middle" font-family="Fraunces, 'Playfair Display', Georgia, serif" font-size="42" font-weight="800" letter-spacing="6" fill="#FBF7F0">LICK</text>
+    <line x1="-64" y1="6" x2="-14" y2="6" stroke="#E8A838" stroke-width="1.5"/>
+    <path d="M0-1L7 6L0 13L-7 6Z" fill="#E8A838"/>
+    <line x1="14" y1="6" x2="64" y2="6" stroke="#E8A838" stroke-width="1.5"/>
+    <text x="0" y="54" text-anchor="middle" font-family="Fraunces, 'Playfair Display', Georgia, serif" font-size="42" font-weight="800" font-style="italic" letter-spacing="6" fill="#E8A838">IT</text>
+
+    <!-- Corner sparkle dots inside medallion -->
+    <circle cx="-68" cy="-84" r="2.6" fill="#E8A838" fill-opacity="0.75"/>
+    <circle cx="68" cy="-84" r="2.6" fill="#E8A838" fill-opacity="0.75"/>
+    <circle cx="-68" cy="84" r="2.6" fill="#E8A838" fill-opacity="0.75"/>
+    <circle cx="68" cy="84" r="2.6" fill="#E8A838" fill-opacity="0.75"/>
+  </g>
+</svg>

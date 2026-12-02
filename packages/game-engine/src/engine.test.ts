@@ -1,0 +1,606 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addPlayer,
+  beginVoting,
+  castVote,
+  createGameState,
+  GameError,
+  getPlayerView,
+  handleTimeoutAction,
+  kickPlayer,
+  nextRound,
+  playAgain,
+  removePlayer,
+  startGame,
+  submitCards,
+  submitClue,
+  updateRoomSettings,
+  type GameState,
+  type RngFn,
+} from './engine.js';
+
+function createSeededRng(seed = 42): RngFn {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 0x100000000;
+  };
+}
+
+function makeDeck(count: number): string[] {
+  return Array.from({ length: count }, (_, i) => `card_${String(i + 1).padStart(3, '0')}`);
+}
+
+function setupLobby(
+  playerCount: number,
+  deckSize = 120,
+  settingsOverrides: Parameters<typeof createGameState>[0]['settings'] = {},
+): GameState {
+  let state = createGameState({
+    roomId: 'room_1',
+    roomCode: 'LICK42',
+    host: { id: 'p1', name: 'Player 1', avatar: 'fox' },
+    settings: {
+      maxPlayers: Math.max(8, playerCount),
+      ...settingsOverrides,
+    },
+    deckCardIds: makeDeck(deckSize),
+  });
+
+  for (let i = 2; i <= playerCount; i += 1) {
+    state = addPlayer(state, {
+      id: `p${i}`,
+      name: `Player ${i}`,
+      avatar: 'owl',
+    });
+  }
+
+  return state;
+}
+
+describe('LICK IT Game Engine', () => {
+  describe('Lobby & Phase Transitions', () => {
+    it('transitions from WAITING_FOR_PLAYERS to LOBBY at 3 players and back when below 3', () => {
+      let state = createGameState({
+        roomId: 'r1',
+        roomCode: 'ABCD',
+        host: { id: 'p1', name: 'Host', avatar: 'fox' },
+        deckCardIds: makeDeck(60),
+      });
+      expect(state.phase).toBe('WAITING_FOR_PLAYERS');
+
+      state = addPlayer(state, { id: 'p2', name: 'Two', avatar: 'owl' });
+      expect(state.phase).toBe('WAITING_FOR_PLAYERS');
+
+      state = addPlayer(state, { id: 'p3', name: 'Three', avatar: 'moon' });
+      expect(state.phase).toBe('LOBBY');
+
+      state = removePlayer(state, 'p3');
+      expect(state.phase).toBe('WAITING_FOR_PLAYERS');
+    });
+
+    it('migrates host when the host leaves and supports kicking non-host players', () => {
+      let state = setupLobby(4);
+      state = kickPlayer(state, 'p1', 'p4');
+      expect(state.players.map((p) => p.id)).toEqual(['p1', 'p2', 'p3']);
+
+      expect(() => kickPlayer(state, 'p2', 'p3')).toThrow(GameError);
+      expect(() => kickPlayer(state, 'p1', 'p1')).toThrow(GameError);
+
+      state = removePlayer(state, 'p1');
+      expect(state.players[0]?.id).toBe('p2');
+      expect(state.players[0]?.isHost).toBe(true);
+    });
+  });
+
+  describe('Card Dealing Rules', () => {
+    it.each([
+      [3, 7],
+      [4, 6],
+      [6, 6],
+      [8, 6],
+      [12, 6],
+    ])('deals %i players exactly %i unique cards each with zero duplicates', (count, expectedHand) => {
+      const rng = createSeededRng(100 + count);
+      const lobby = setupLobby(count, 120);
+      const started = startGame(lobby, 'p1', { rng });
+
+      expect(started.phase).toBe('CLUE_SUBMISSION');
+      expect(started.roundNumber).toBe(1);
+      expect(started.storytellerId).toBe('p1');
+
+      const seen = new Set<string>();
+      for (const player of started.players) {
+        expect(player.hand).toHaveLength(expectedHand);
+        for (const cardId of player.hand) {
+          expect(seen.has(cardId)).toBe(false);
+          seen.add(cardId);
+        }
+      }
+
+      for (const deckCard of started.deck) {
+        expect(seen.has(deckCard)).toBe(false);
+        seen.add(deckCard);
+      }
+
+      expect(seen.size).toBe(120);
+      expect(started.deck.length).toBe(120 - count * expectedHand);
+    });
+  });
+
+  describe('Storyteller Rotation', () => {
+    it('rotates storyteller strictly clockwise each round', () => {
+      const rng = createSeededRng(7);
+      let state = startGame(setupLobby(4, 100), 'p1', { rng });
+
+      const observedStorytellers: string[] = [];
+      for (let r = 0; r < 5; r += 1) {
+        observedStorytellers.push(state.storytellerId!);
+        state = handleTimeoutAction(state, { rng }); // clue
+        state = handleTimeoutAction(state, { rng }); // cards -> voting
+        state = handleTimeoutAction(state, { rng }); // voting -> round results
+        expect(state.phase).toBe('ROUND_RESULTS');
+        state = nextRound(state, 'p1', { rng });
+      }
+
+      expect(observedStorytellers).toEqual(['p1', 'p2', 'p3', 'p4', 'p1']);
+    });
+  });
+
+  describe('Clue & Card Submission Validation', () => {
+    it('validates phase, storyteller identity, card ownership, count, duplicates, and double-submission', () => {
+      const rng = createSeededRng(11);
+      let state = startGame(setupLobby(4, 80), 'p1', { rng });
+
+      const p1Card = state.players[0]!.hand[0]!;
+      const p2Card = state.players[1]!.hand[0]!;
+      const p3Card = state.players[2]!.hand[0]!;
+
+      // Non-storyteller cannot submit clue
+      expect(() => submitClue(state, 'p2', p2Card, 'Moonlight')).toThrow(/storyteller/i);
+
+      // Storyteller cannot submit card they don't own
+      expect(() => submitClue(state, 'p1', p2Card, 'Moonlight')).toThrow(/not in your hand/i);
+
+      // Empty clue rejected
+      expect(() => submitClue(state, 'p1', p1Card, '   ')).toThrow(/empty/i);
+
+      // Cannot submit cards in CLUE_SUBMISSION
+      expect(() => submitCards(state, 'p2', [p2Card], { rng })).toThrow(/CARD_SUBMISSION/i);
+
+      // Valid clue submission
+      state = submitClue(state, 'p1', p1Card, 'Velvet horizon');
+      expect(state.phase).toBe('CARD_SUBMISSION');
+      expect(state.clue).toBe('Velvet horizon');
+
+      // Storyteller cannot submit cards again
+      expect(() => submitCards(state, 'p1', [state.players[0]!.hand[0]!], { rng })).toThrow(
+        /storyteller/i,
+      );
+
+      // Non-owner card rejected
+      expect(() => submitCards(state, 'p2', [p3Card], { rng })).toThrow(/not in your hand/i);
+
+      // Wrong card count rejected (2 cards in 4-player mode)
+      expect(() =>
+        submitCards(state, 'p2', [state.players[1]!.hand[0]!, state.players[1]!.hand[1]!], { rng }),
+      ).toThrow(/exactly 1 card/i);
+
+      // Valid submission by p2
+      state = submitCards(state, 'p2', [p2Card], { rng });
+
+      // Double submission by p2 rejected
+      expect(() => submitCards(state, 'p2', [state.players[1]!.hand[0]!], { rng })).toThrow(
+        /already submitted/i,
+      );
+    });
+
+    it('rejects duplicate cards and wrong count in 3-player mode', () => {
+      const rng = createSeededRng(12);
+      let state = startGame(setupLobby(3, 80), 'p1', { rng });
+      state = submitClue(state, 'p1', state.players[0]!.hand[0]!, 'Two mirrors');
+
+      const p2Card0 = state.players[1]!.hand[0]!;
+      expect(() => submitCards(state, 'p2', [p2Card0], { rng })).toThrow(/exactly 2 cards/i);
+      expect(() => submitCards(state, 'p2', [p2Card0, p2Card0], { rng })).toThrow(
+        /same card twice/i,
+      );
+    });
+  });
+
+  describe('Reveal Anonymization & Shuffling', () => {
+    it('supports explicit CARD_REVEAL pause, assigns anonymous submissionIds, and shuffles order', () => {
+      const rng = createSeededRng(99);
+      let state = startGame(setupLobby(4, 80), 'p1', { rng });
+      const p1Card = state.players[0]!.hand[0]!;
+      const p2Card = state.players[1]!.hand[0]!;
+      const p3Card = state.players[2]!.hand[0]!;
+      const p4Card = state.players[3]!.hand[0]!;
+
+      state = submitClue(state, 'p1', p1Card, 'Starlight');
+      state = submitCards(state, 'p2', [p2Card], { rng, autoAdvanceReveal: false });
+      state = submitCards(state, 'p3', [p3Card], { rng, autoAdvanceReveal: false });
+      state = submitCards(state, 'p4', [p4Card], { rng, autoAdvanceReveal: false });
+
+      expect(state.phase).toBe('CARD_REVEAL');
+      expect(state.revealedSubmissions).toHaveLength(4);
+      expect(state.revealedSubmissions.map((s) => s.submissionId)).toEqual([
+        'sub_1',
+        'sub_2',
+        'sub_3',
+        'sub_4',
+      ]);
+      expect(new Set(state.revealedSubmissions.map((s) => s.cardId))).toEqual(
+        new Set([p1Card, p2Card, p3Card, p4Card]),
+      );
+
+      // Voting before beginVoting fails
+      expect(() => castVote(state, 'p2', 'sub_1')).toThrow(/VOTING/i);
+
+      state = beginVoting(state);
+      expect(state.phase).toBe('VOTING');
+    });
+  });
+
+  describe('Voting Validation & Classic Dixit Scoring', () => {
+    function setupVotingRound4Players(seed = 21): GameState {
+      const rng = createSeededRng(seed);
+      let state = startGame(setupLobby(4, 80), 'p1', { rng });
+      state = submitClue(state, 'p1', state.players[0]!.hand[0]!, 'Lanterns');
+      state = submitCards(state, 'p2', [state.players[1]!.hand[0]!], { rng });
+      state = submitCards(state, 'p3', [state.players[2]!.hand[0]!], { rng });
+      state = submitCards(state, 'p4', [state.players[3]!.hand[0]!], { rng });
+      expect(state.phase).toBe('VOTING');
+      return state;
+    }
+
+    it('blocks storyteller voting, self-voting, double voting, and invalid submissionIds', () => {
+      let state = setupVotingRound4Players();
+      const p1Sub = state.revealedSubmissions.find((s) => s.ownerId === 'p1')!;
+      const p2Sub = state.revealedSubmissions.find((s) => s.ownerId === 'p2')!;
+
+      expect(() => castVote(state, 'p1', p2Sub.submissionId)).toThrow(/storyteller/i);
+      expect(() => castVote(state, 'p2', p2Sub.submissionId)).toThrow(/own card/i);
+      expect(() => castVote(state, 'p2', 'sub_999')).toThrow(/does not exist/i);
+
+      state = castVote(state, 'p2', p1Sub.submissionId);
+      expect(() => castVote(state, 'p2', p1Sub.submissionId)).toThrow(/already voted/i);
+    });
+
+    it('Case 1 (ALL_GUESSED): storyteller gets 0, every other player gets +2, no storyteller bonus', () => {
+      let state = setupVotingRound4Players();
+      const p1Sub = state.revealedSubmissions.find((s) => s.isStoryteller)!;
+
+      state = castVote(state, 'p2', p1Sub.submissionId);
+      state = castVote(state, 'p3', p1Sub.submissionId);
+      state = castVote(state, 'p4', p1Sub.submissionId);
+
+      expect(state.phase).toBe('ROUND_RESULTS');
+      expect(state.lastRoundSummary?.outcome).toBe('ALL_GUESSED');
+
+      const scores = Object.fromEntries(state.players.map((p) => [p.id, p.score]));
+      expect(scores).toEqual({ p1: 0, p2: 2, p3: 2, p4: 2 });
+    });
+
+    it('Case 2 (NONE_GUESSED): storyteller gets 0, others get +2 plus +1 per decoy vote received', () => {
+      let state = setupVotingRound4Players();
+      const p2Sub = state.revealedSubmissions.find((s) => s.ownerId === 'p2')!;
+      const p3Sub = state.revealedSubmissions.find((s) => s.ownerId === 'p3')!;
+
+      // Nobody votes for storyteller p1:
+      // p2 votes for p3 (+1 bonus to p3)
+      // p3 votes for p2 (+1 bonus to p2)
+      // p4 votes for p2 (+1 bonus to p2)
+      state = castVote(state, 'p2', p3Sub.submissionId);
+      state = castVote(state, 'p3', p2Sub.submissionId);
+      state = castVote(state, 'p4', p2Sub.submissionId);
+
+      expect(state.phase).toBe('ROUND_RESULTS');
+      expect(state.lastRoundSummary?.outcome).toBe('NONE_GUESSED');
+
+      const scores = Object.fromEntries(state.players.map((p) => [p.id, p.score]));
+      // p1: 0
+      // p2: 2 base + 2 bonus = 4
+      // p3: 2 base + 1 bonus = 3
+      // p4: 2 base + 0 bonus = 2
+      expect(scores).toEqual({ p1: 0, p2: 4, p3: 3, p4: 2 });
+    });
+
+    it('Case 3 (SOME_GUESSED): storyteller +3 (no bonus), correct guessers +3, decoy owners +1 per vote', () => {
+      let state = setupVotingRound4Players();
+      const p1Sub = state.revealedSubmissions.find((s) => s.isStoryteller)!;
+      const p2Sub = state.revealedSubmissions.find((s) => s.ownerId === 'p2')!;
+
+      // p2 guesses p1 (+3)
+      // p3 guesses p2 (0 base, +1 bonus to p2)
+      // p4 guesses p2 (0 base, +1 bonus to p2)
+      state = castVote(state, 'p2', p1Sub.submissionId);
+      state = castVote(state, 'p3', p2Sub.submissionId);
+      state = castVote(state, 'p4', p2Sub.submissionId);
+
+      expect(state.phase).toBe('ROUND_RESULTS');
+      expect(state.lastRoundSummary?.outcome).toBe('SOME_GUESSED');
+
+      const scores = Object.fromEntries(state.players.map((p) => [p.id, p.score]));
+      // p1: 3 base + 0 bonus = 3 (storyteller NEVER gets bonus votes)
+      // p2: 3 base + 2 bonus = 5
+      // p3: 0
+      // p4: 0
+      expect(scores).toEqual({ p1: 3, p2: 5, p3: 0, p4: 0 });
+
+      const p1Breakdown = state.lastRoundSummary?.scoreBreakdowns.find((b) => b.playerId === 'p1');
+      expect(p1Breakdown?.bonusPoints).toBe(0);
+    });
+  });
+
+  describe('3-Player Variant Full Round', () => {
+    it('deals 7 cards, reveals 5 cards, blocks voting on BOTH owned cards, and awards bonus across both decoys', () => {
+      const rng = createSeededRng(33);
+      let state = startGame(setupLobby(3, 60), 'p1', { rng });
+
+      expect(state.players.every((p) => p.hand.length === 7)).toBe(true);
+
+      state = submitClue(state, 'p1', state.players[0]!.hand[0]!, 'Three moons');
+      state = submitCards(state, 'p2', [state.players[1]!.hand[0]!, state.players[1]!.hand[1]!], {
+        rng,
+      });
+      state = submitCards(state, 'p3', [state.players[2]!.hand[0]!, state.players[2]!.hand[1]!], {
+        rng,
+      });
+
+      expect(state.phase).toBe('VOTING');
+      expect(state.revealedSubmissions).toHaveLength(5);
+
+      const p2Subs = state.revealedSubmissions.filter((s) => s.ownerId === 'p2');
+      const p3Subs = state.revealedSubmissions.filter((s) => s.ownerId === 'p3');
+      const p1Sub = state.revealedSubmissions.find((s) => s.isStoryteller)!;
+
+      expect(p2Subs).toHaveLength(2);
+      expect(p3Subs).toHaveLength(2);
+
+      // Both of p2's own cards are blocked from self-voting
+      expect(() => castVote(state, 'p2', p2Subs[0]!.submissionId)).toThrow(/own card/i);
+      expect(() => castVote(state, 'p2', p2Subs[1]!.submissionId)).toThrow(/own card/i);
+
+      // p2 guesses p1 (+3), p3 votes for p2's second decoy (+1 bonus to p2)
+      state = castVote(state, 'p2', p1Sub.submissionId);
+      state = castVote(state, 'p3', p2Subs[1]!.submissionId);
+
+      expect(state.phase).toBe('ROUND_RESULTS');
+      const scores = Object.fromEntries(state.players.map((p) => [p.id, p.score]));
+      expect(scores).toEqual({ p1: 3, p2: 4, p3: 0 });
+
+      // Next round replenishes everyone back to 7 cards (1 for p1, 2 for p2, 2 for p3 = 5 cards drawn)
+      const deckBefore = state.deck.length;
+      state = nextRound(state, 'p1', { rng });
+      expect(state.phase).toBe('CLUE_SUBMISSION');
+      expect(state.storytellerId).toBe('p2');
+      expect(state.players.every((p) => p.hand.length === 7)).toBe(true);
+      expect(state.deck.length).toBe(deckBefore - 5);
+    });
+  });
+
+  describe('12-Player Full Round', () => {
+    it('supports a full 12-player round with 12 revealed cards and replenishment', () => {
+      const rng = createSeededRng(120);
+      let state = startGame(setupLobby(12, 120), 'p1', { rng });
+      expect(state.players).toHaveLength(12);
+      expect(state.players.every((p) => p.hand.length === 6)).toBe(true);
+
+      state = submitClue(state, 'p1', state.players[0]!.hand[0]!, 'Grand masquerade');
+      for (let i = 2; i <= 12; i += 1) {
+        const player = state.players.find((p) => p.id === `p${i}`)!;
+        state = submitCards(state, player.id, [player.hand[0]!], { rng });
+      }
+
+      expect(state.phase).toBe('VOTING');
+      expect(state.revealedSubmissions).toHaveLength(12);
+
+      const p1Sub = state.revealedSubmissions.find((s) => s.isStoryteller)!;
+      const p2Sub = state.revealedSubmissions.find((s) => s.ownerId === 'p2')!;
+
+      // p2..p6 guess storyteller (5 players), p7..p12 vote for p2 (6 players)
+      for (let i = 2; i <= 6; i += 1) {
+        state = castVote(state, `p${i}`, p1Sub.submissionId);
+      }
+      for (let i = 7; i <= 12; i += 1) {
+        state = castVote(state, `p${i}`, p2Sub.submissionId);
+      }
+
+      expect(state.phase).toBe('ROUND_RESULTS');
+      expect(state.players.find((p) => p.id === 'p1')?.score).toBe(3);
+      expect(state.players.find((p) => p.id === 'p2')?.score).toBe(3 + 6);
+      expect(state.players.find((p) => p.id === 'p3')?.score).toBe(3);
+      expect(state.players.find((p) => p.id === 'p7')?.score).toBe(0);
+
+      state = nextRound(state, 'p1', { rng });
+      expect(state.phase).toBe('CLUE_SUBMISSION');
+      expect(state.storytellerId).toBe('p2');
+      expect(state.players.every((p) => p.hand.length === 6)).toBe(true);
+    });
+  });
+
+  describe('Game Completion Conditions', () => {
+    it('ends when a player reaches winningScore (default 30) and supports tied winners', () => {
+      const rng = createSeededRng(55);
+      // Configure winningScore = 30, verify game plays until >= 30 and supports ties
+      let state = startGame(setupLobby(4, 150, { winningScore: 30 }), 'p1', { rng });
+
+      // Simulate scores right below threshold (28 each for p2 and p3) to test exact round finish + tie
+      state.players.find((p) => p.id === 'p2')!.score = 28;
+      state.players.find((p) => p.id === 'p3')!.score = 28;
+
+      state = submitClue(state, 'p1', state.players[0]!.hand[0]!, 'Final bell');
+      state = submitCards(state, 'p2', [state.players[1]!.hand[0]!], { rng });
+      state = submitCards(state, 'p3', [state.players[2]!.hand[0]!], { rng });
+      state = submitCards(state, 'p4', [state.players[3]!.hand[0]!], { rng });
+
+      const p1Sub = state.revealedSubmissions.find((s) => s.isStoryteller)!;
+      // Everyone guesses p1 -> p2, p3, p4 each get +2 -> p2=30, p3=30 (tie!)
+      state = castVote(state, 'p2', p1Sub.submissionId);
+      state = castVote(state, 'p3', p1Sub.submissionId);
+      state = castVote(state, 'p4', p1Sub.submissionId);
+
+      // Finishes current round in ROUND_RESULTS first
+      expect(state.phase).toBe('ROUND_RESULTS');
+
+      // Advancing transitions to GAME_RESULTS with both tied winners
+      state = nextRound(state, 'p1', { rng });
+      expect(state.phase).toBe('GAME_RESULTS');
+      expect(state.gameEndReason).toBe('WINNING_SCORE');
+      expect(state.winnerIds).toEqual(['p2', 'p3']);
+
+      // Play again resets cleanly back to LOBBY
+      state = playAgain(state, 'p1');
+      expect(state.phase).toBe('LOBBY');
+      expect(state.roundNumber).toBe(0);
+      expect(state.players.every((p) => p.score === 0 && p.hand.length === 0)).toBe(true);
+    });
+
+    it('ends when optional maxRounds limit is reached', () => {
+      const rng = createSeededRng(66);
+      let state = startGame(setupLobby(4, 100, { maxRounds: 2, winningScore: 50 }), 'p1', { rng });
+
+      // Round 1
+      state = handleTimeoutAction(state, { rng });
+      state = handleTimeoutAction(state, { rng });
+      state = handleTimeoutAction(state, { rng });
+      state = nextRound(state, 'p1', { rng });
+      expect(state.roundNumber).toBe(2);
+
+      // Round 2
+      state = handleTimeoutAction(state, { rng });
+      state = handleTimeoutAction(state, { rng });
+      state = handleTimeoutAction(state, { rng });
+      state = nextRound(state, 'p1', { rng });
+
+      expect(state.phase).toBe('GAME_RESULTS');
+      expect(state.gameEndReason).toBe('MAX_ROUNDS');
+      expect(state.winnerIds.length).toBeGreaterThanOrEqual(1);
+    });
+
+    it('ends cleanly on deck exhaustion when players cannot be replenished', () => {
+      const rng = createSeededRng(77);
+      // 4 players * 6 cards = 24 cards initial deal. With 26 cards total, only 2 cards remain (< 4 needed to replenish).
+      let state = startGame(setupLobby(4, 26, { winningScore: 50 }), 'p1', { rng });
+      expect(state.deck.length).toBe(2);
+
+      state = handleTimeoutAction(state, { rng });
+      state = handleTimeoutAction(state, { rng });
+      state = handleTimeoutAction(state, { rng });
+      expect(state.phase).toBe('ROUND_RESULTS');
+
+      state = nextRound(state, 'p1', { rng });
+      expect(state.phase).toBe('GAME_RESULTS');
+      expect(state.gameEndReason).toBe('DECK_EXHAUSTED');
+      expect(state.winnerIds.length).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  describe('Anti-Cheat Sanitization (getPlayerView)', () => {
+    it('never leaks private hands, storyteller secret card, submission owners, or votes before ROUND_RESULTS', () => {
+      const rng = createSeededRng(88);
+      let state = startGame(setupLobby(4, 80), 'p1', { rng });
+
+      const p1Card = state.players[0]!.hand[0]!;
+      const p2Card = state.players[1]!.hand[0]!;
+      const p3Card = state.players[2]!.hand[0]!;
+      const p4Card = state.players[3]!.hand[0]!;
+
+      // During CLUE_SUBMISSION: p2 cannot see p1's hand
+      const p2ViewClue = getPlayerView(state, 'p2');
+      expect(p2ViewClue.myHand).toEqual(state.players[1]!.hand);
+      expect(p2ViewClue.myHand).not.toContain(p1Card);
+      expect(p2ViewClue.revealedSubmissions).toEqual([]);
+
+      // Storyteller submits clue
+      state = submitClue(state, 'p1', p1Card, 'Secret garden');
+
+      // During CARD_SUBMISSION: p2 cannot see storytellerCardId anywhere in serialized view
+      const p2ViewSubmit = getPlayerView(state, 'p2');
+      expect(JSON.stringify(p2ViewSubmit)).not.toContain(p1Card);
+      expect(p2ViewSubmit.revealedSubmissions).toEqual([]);
+
+      // All non-storytellers submit
+      state = submitCards(state, 'p2', [p2Card], { rng });
+      state = submitCards(state, 'p3', [p3Card], { rng });
+      state = submitCards(state, 'p4', [p4Card], { rng });
+      expect(state.phase).toBe('VOTING');
+
+      // Cast one vote (p2 votes for p1)
+      const p1Sub = state.revealedSubmissions.find((s) => s.isStoryteller)!;
+      state = castVote(state, 'p2', p1Sub.submissionId);
+
+      // During VOTING: p3 sees anonymous revealedSubmissions with NO ownerId, isStoryteller, or voterIds
+      const p3ViewVoting = getPlayerView(state, 'p3');
+      expect(p3ViewVoting.revealedSubmissions).toHaveLength(4);
+      for (const sub of p3ViewVoting.revealedSubmissions) {
+        expect('ownerId' in sub).toBe(false);
+        expect('isStoryteller' in sub).toBe(false);
+        expect('voterIds' in sub).toBe(false);
+        expect(sub.ownerId).toBeUndefined();
+        expect(sub.isStoryteller).toBeUndefined();
+        expect(sub.voterIds).toBeUndefined();
+      }
+      // p3 knows p2 hasVoted, but does NOT know which submission p2 voted for
+      expect(p3ViewVoting.players.find((p) => p.id === 'p2')?.hasVoted).toBe(true);
+      expect(p3ViewVoting.myVotedSubmissionId).toBeNull();
+
+      // Finish voting
+      state = castVote(state, 'p3', p1Sub.submissionId);
+      state = castVote(state, 'p4', p1Sub.submissionId);
+      expect(state.phase).toBe('ROUND_RESULTS');
+
+      // In ROUND_RESULTS: ownerId, isStoryteller, and voterIds ARE revealed
+      const p3ViewResults = getPlayerView(state, 'p3');
+      expect(p3ViewResults.revealedSubmissions.every((s) => typeof s.ownerId === 'string')).toBe(
+        true,
+      );
+      expect(
+        p3ViewResults.revealedSubmissions.some(
+          (s) => s.isStoryteller === true && s.ownerId === 'p1' && s.voterIds?.length === 3,
+        ),
+      ).toBe(true);
+    });
+  });
+
+  describe('Timeout / AFK Auto-Resolution', () => {
+    it('safely auto-resolves CLUE_SUBMISSION, partial CARD_SUBMISSION, and partial VOTING without self-votes', () => {
+      const rng = createSeededRng(101);
+      let state = startGame(setupLobby(3, 60), 'p1', { rng });
+
+      // Timeout during CLUE_SUBMISSION
+      state = handleTimeoutAction(state, { rng });
+      expect(state.phase).toBe('CARD_SUBMISSION');
+      expect(state.clue).toBeTruthy();
+      expect(state.storytellerCardId).toBeTruthy();
+
+      // p2 submits manually, p3 is AFK
+      state = submitCards(state, 'p2', [state.players[1]!.hand[0]!, state.players[1]!.hand[1]!], {
+        rng,
+      });
+      state = handleTimeoutAction(state, { rng });
+      expect(state.phase).toBe('VOTING');
+      expect(state.revealedSubmissions).toHaveLength(5);
+
+      // Timeout during VOTING (both p2 and p3 AFK)
+      state = handleTimeoutAction(state, { rng });
+      expect(state.phase).toBe('ROUND_RESULTS');
+      expect(state.lastRoundSummary).not.toBeNull();
+
+      // Verify no player self-voted
+      for (const sub of state.lastRoundSummary!.revealedSubmissions) {
+        expect(sub.voterIds).not.toContain(sub.ownerId);
+      }
+    });
+
+    it('updates room settings only for host in lobby', () => {
+      let state = setupLobby(4);
+      state = updateRoomSettings(state, 'p1', { winningScore: 40, roomName: 'Twilight Hall' });
+      expect(state.settings.winningScore).toBe(40);
+      expect(state.settings.roomName).toBe('Twilight Hall');
+
+      expect(() => updateRoomSettings(state, 'p2', { winningScore: 20 })).toThrow(/host/i);
+    });
+  });
+});

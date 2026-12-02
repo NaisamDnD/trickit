@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-ink: var(--ink-primary);
+  --color-plum: var(--ink-secondary);
+  --color-card-back: var(--card-back-bg);
+  --color-coral: var(--accent-coral);
+  --color-gold: var(--accent-gold);
+  --color-teal: var(--accent-teal);
+  --color-lavender: var(--accent-lavender);
+  --color-sand: var(--border-sand);
+
+  --font-serif: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  /* Palette */
+  --bg-canvas: #FBF7F0;
+  --bg-surface: #F3ECE0;
+  --ink-primary: #1B1726;
+  --ink-secondary: #2E2640;
+  --card-back-bg: #231C35;
+  --accent-coral: #E8543E;
+  --accent-gold: #E8A838;
+  --accent-teal: #2F8F83;
+  --accent-lavender: #7A63A8;
+  --border-sand: #E3D7C3;
+
+  /* Radii */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-card: 18px;
+  --radius-pill: 9999px;
+
+  /* Tactile Tabletop Shadows */
+  --shadow-card: 0 8px 20px -6px rgba(27, 23, 38, 0.16), 0 2px 6px -1px rgba(27, 23, 38, 0.08);
+  --shadow-card-hover: 0 18px 34px -8px rgba(27, 23, 38, 0.24), 0 6px 12px -2px rgba(27, 23, 38, 0.10);
+  --shadow-panel: 0 4px 16px -4px rgba(27, 23, 38, 0.08);
+
+  /* Motion */
+  --ease-card: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-deal: 380ms;
+  --duration-flip: 480ms;
+}
+
+/* High contrast accessibility mode */
+html[data-high-contrast="true"] {
+  --bg-canvas: #FFFDF8;
+  --bg-surface: #EFE6D5;
+  --ink-primary: #0F0C17;
+  --ink-secondary: #1D172B;
+  --border-sand: #B9A78B;
+  --accent-coral: #C93A25;
+  --accent-teal: #1E6E64;
+}
+
+/* Base layout */
+html {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  min-height: 100dvh;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* Subtle tactile paper grain overlay */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Editorial typography helpers */
+.font-display {
+  font-family: var(--font-serif);
+}
+
+.font-code {
+  font-family: var(--font-mono);
+}
+
+/* Tactile shadows */
+.shadow-card {
+  box-shadow: var(--shadow-card);
+}
+
+.shadow-card-hover {
+  box-shadow: var(--shadow-card-hover);
+}
+
+.shadow-panel {
+  box-shadow: var(--shadow-panel);
+}
+
+/* 3D card flip helpers */
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Custom warm parchment scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-sand);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #cbbba0;
+}
+
+/* Safe-area padding utilities */
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+.px-safe {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+/* Focus ring */
+:focus-visible {
+  outline: 2px solid var(--accent-coral);
+  outline-offset: 2px;
+}
+
+/* Reduced motion support (system or user toggle) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

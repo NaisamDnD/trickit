@@ -1,0 +1,1181 @@
+import { randomInt } from 'node:crypto';
+import {
+  DEFAULT_ROOM_SETTINGS,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  type GameEndReason,
+  type GamePhase,
+  type PlayerPublicState,
+  type PublicRoomSummary,
+  type RevealedSubmission,
+  type RoomSettings,
+  type RoundScoreBreakdown,
+  type RoundSummary,
+  type SanitizedGameState,
+  type ScoringOutcome,
+} from '@lick-it/shared';
+
+export type RngFn = () => number;
+
+export const defaultRng: RngFn = () => randomInt(0, 0x100000000) / 0x100000000;
+
+export class GameError extends Error {
+  public readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'GameError';
+    this.code = code;
+  }
+}
+
+export interface InternalPlayer {
+  id: string;
+  name: string;
+  avatar: string;
+  isHost: boolean;
+  isReady: boolean;
+  isConnected: boolean;
+  score: number;
+  hand: string[];
+  seatIndex: number;
+  isSpectator: boolean;
+}
+
+export interface InternalRevealedSubmission {
+  submissionId: string;
+  cardId: string;
+  ownerId: string;
+  isStoryteller: boolean;
+}
+
+export interface GameState {
+  roomId: string;
+  roomCode: string;
+  phase: GamePhase;
+  settings: RoomSettings;
+  players: InternalPlayer[];
+  roundNumber: number;
+  storytellerIndex: number;
+  storytellerId: string | null;
+  clue: string | null;
+  storytellerCardId: string | null;
+  deck: string[];
+  discardPile: string[];
+  allCardIds: string[];
+  submissions: Record<string, string[]>;
+  revealedSubmissions: InternalRevealedSubmission[];
+  votes: Record<string, string>;
+  lastRoundSummary: RoundSummary | null;
+  roundHistory: RoundSummary[];
+  winnerIds: string[];
+  gameEndReason: GameEndReason;
+  phaseDeadlineAt: number | null;
+}
+
+export interface EngineOptions {
+  rng?: RngFn;
+  now?: number;
+  autoAdvanceReveal?: boolean;
+  reshuffleDiscards?: boolean;
+}
+
+export interface CreateGameOptions {
+  roomId: string;
+  roomCode: string;
+  host: {
+    id: string;
+    name: string;
+    avatar: string;
+  };
+  settings?: Partial<RoomSettings>;
+  deckCardIds: string[];
+}
+
+export const VALID_PHASE_TRANSITIONS: Record<GamePhase, readonly GamePhase[]> = {
+  WAITING_FOR_PLAYERS: ['LOBBY'],
+  LOBBY: ['WAITING_FOR_PLAYERS', 'ROUND_START'],
+  ROUND_START: ['STORYTELLER_SELECTION', 'GAME_RESULTS'],
+  STORYTELLER_SELECTION: ['CLUE_SUBMISSION'],
+  CLUE_SUBMISSION: ['CARD_SUBMISSION'],
+  CARD_SUBMISSION: ['CARD_REVEAL'],
+  CARD_REVEAL: ['VOTING'],
+  VOTING: ['SCORE_CALCULATION'],
+  SCORE_CALCULATION: ['ROUND_RESULTS'],
+  ROUND_RESULTS: ['ROUND_START', 'GAME_RESULTS'],
+  GAME_RESULTS: ['LOBBY', 'WAITING_FOR_PLAYERS', 'ROUND_START'],
+};
+
+const FALLBACK_CLUES = [
+  'A quiet mystery',
+  'Echoes of a dream',
+  'Between shadows and light',
+  'An unspoken story',
+  'Whispers from afar',
+] as const;
+
+export function assertValidTransition(from: GamePhase, to: GamePhase): void {
+  const allowed = VALID_PHASE_TRANSITIONS[from];
+  if (!allowed.includes(to)) {
+    throw new GameError(
+      'INVALID_PHASE_TRANSITION',
+      `Cannot transition from phase ${from} to ${to}.`,
+    );
+  }
+}
+
+export function shuffleArray<T>(items: readonly T[], rng: RngFn = defaultRng): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = copy[i]!;
+    copy[i] = copy[j]!;
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
+export function getHandSize(playerCount: number): number {
+  if (playerCount < MIN_PLAYERS || playerCount > MAX_PLAYERS) {
+    throw new GameError(
+      'INVALID_PLAYER_COUNT',
+      `Player count must be between ${MIN_PLAYERS} and ${MAX_PLAYERS}.`,
+    );
+  }
+  return playerCount === 3 ? 7 : 6;
+}
+
+export function getRequiredSubmissions(playerCount: number, isStoryteller: boolean): number {
+  if (isStoryteller) {
+    return 1;
+  }
+  return playerCount === 3 ? 2 : 1;
+}
+
+export function getActivePlayers(state: GameState): InternalPlayer[] {
+  return state.players.filter((p) => !p.isSpectator);
+}
+
+function cloneState(state: GameState): GameState {
+  return {
+    ...state,
+    settings: { ...state.settings },
+    players: state.players.map((p) => ({ ...p, hand: [...p.hand] })),
+    deck: [...state.deck],
+    discardPile: [...state.discardPile],
+    allCardIds: [...state.allCardIds],
+    submissions: Object.fromEntries(
+      Object.entries(state.submissions).map(([k, v]) => [k, [...v]]),
+    ),
+    revealedSubmissions: state.revealedSubmissions.map((s) => ({ ...s })),
+    votes: { ...state.votes },
+    lastRoundSummary: state.lastRoundSummary
+      ? {
+          ...state.lastRoundSummary,
+          revealedSubmissions: state.lastRoundSummary.revealedSubmissions.map((s) => ({
+            ...s,
+            voterIds: s.voterIds ? [...s.voterIds] : undefined,
+          })),
+          scoreBreakdowns: state.lastRoundSummary.scoreBreakdowns.map((b) => ({ ...b })),
+        }
+      : null,
+    roundHistory: state.roundHistory.map((r) => ({
+      ...r,
+      revealedSubmissions: r.revealedSubmissions.map((s) => ({
+        ...s,
+        voterIds: s.voterIds ? [...s.voterIds] : undefined,
+      })),
+      scoreBreakdowns: r.scoreBreakdowns.map((b) => ({ ...b })),
+    })),
+    winnerIds: [...state.winnerIds],
+  };
+}
+
+function transitionTo(state: GameState, nextPhase: GamePhase): void {
+  assertValidTransition(state.phase, nextPhase);
+  state.phase = nextPhase;
+}
+
+function computeDeadline(settings: RoomSettings, now: number): number {
+  return now + settings.turnTimeoutSeconds * 1000;
+}
+
+function deduplicateCardIds(cardIds: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const id of cardIds) {
+    if (!seen.has(id)) {
+      seen.add(id);
+      unique.push(id);
+    }
+  }
+  return unique;
+}
+
+export function createGameState(options: CreateGameOptions): GameState {
+  const settings: RoomSettings = {
+    ...DEFAULT_ROOM_SETTINGS,
+    ...options.settings,
+  };
+
+  if (settings.maxPlayers < MIN_PLAYERS || settings.maxPlayers > MAX_PLAYERS) {
+    throw new GameError(
+      'INVALID_SETTINGS',
+      `maxPlayers must be between ${MIN_PLAYERS} and ${MAX_PLAYERS}.`,
+    );
+  }
+
+  const uniqueDeck = deduplicateCardIds(options.deckCardIds);
+
+  const hostPlayer: InternalPlayer = {
+    id: options.host.id,
+    name: options.host.name,
+    avatar: options.host.avatar,
+    isHost: true,
+    isReady: true,
+    isConnected: true,
+    score: 0,
+    hand: [],
+    seatIndex: 0,
+    isSpectator: false,
+  };
+
+  return {
+    roomId: options.roomId,
+    roomCode: options.roomCode,
+    phase: 'WAITING_FOR_PLAYERS',
+    settings,
+    players: [hostPlayer],
+    roundNumber: 0,
+    storytellerIndex: -1,
+    storytellerId: null,
+    clue: null,
+    storytellerCardId: null,
+    deck: uniqueDeck,
+    discardPile: [],
+    allCardIds: [...uniqueDeck],
+    submissions: {},
+    revealedSubmissions: [],
+    votes: {},
+    lastRoundSummary: null,
+    roundHistory: [],
+    winnerIds: [],
+    gameEndReason: null,
+    phaseDeadlineAt: null,
+  };
+}
+
+export function addPlayer(
+  state: GameState,
+  player: { id: string; name: string; avatar: string },
+): GameState {
+  const next = cloneState(state);
+
+  if (next.players.some((p) => p.id === player.id)) {
+    throw new GameError('PLAYER_ALREADY_IN_ROOM', 'Player is already in this room.');
+  }
+
+  const isPreGame =
+    next.phase === 'WAITING_FOR_PLAYERS' ||
+    next.phase === 'LOBBY' ||
+    next.phase === 'GAME_RESULTS';
+
+  if (!isPreGame && !next.settings.allowLateJoin) {
+    throw new GameError('GAME_IN_PROGRESS', 'Cannot join a game that is already in progress.');
+  }
+
+  const activePlayers = getActivePlayers(next);
+  if (isPreGame && activePlayers.length >= next.settings.maxPlayers) {
+    throw new GameError('ROOM_FULL', 'This room is full.');
+  }
+
+  const newPlayer: InternalPlayer = {
+    id: player.id,
+    name: player.name,
+    avatar: player.avatar,
+    isHost: false,
+    isReady: false,
+    isConnected: true,
+    score: 0,
+    hand: [],
+    seatIndex: next.players.length,
+    isSpectator: !isPreGame,
+  };
+
+  next.players.push(newPlayer);
+
+  if (next.phase === 'WAITING_FOR_PLAYERS' && getActivePlayers(next).length >= MIN_PLAYERS) {
+    transitionTo(next, 'LOBBY');
+  }
+
+  return next;
+}
+
+export function removePlayer(state: GameState, playerId: string): GameState {
+  const next = cloneState(state);
+  const idx = next.players.findIndex((p) => p.id === playerId);
+  if (idx === -1) {
+    throw new GameError('PLAYER_NOT_FOUND', 'Player not found in room.');
+  }
+
+  const [removed] = next.players.splice(idx, 1);
+
+  // Reassign seat indices cleanly
+  next.players.forEach((p, i) => {
+    p.seatIndex = i;
+  });
+
+  // Migrate host if the host left
+  if (removed?.isHost && next.players.length > 0) {
+    const candidate = next.players.find((p) => p.isConnected) ?? next.players[0]!;
+    candidate.isHost = true;
+    candidate.isReady = true;
+  }
+
+  if (next.phase === 'LOBBY' && getActivePlayers(next).length < MIN_PLAYERS) {
+    transitionTo(next, 'WAITING_FOR_PLAYERS');
+  }
+
+  return next;
+}
+
+export function setPlayerConnected(
+  state: GameState,
+  playerId: string,
+  isConnected: boolean,
+): GameState {
+  const next = cloneState(state);
+  const player = next.players.find((p) => p.id === playerId);
+  if (!player) {
+    throw new GameError('PLAYER_NOT_FOUND', 'Player not found in room.');
+  }
+  player.isConnected = isConnected;
+  return next;
+}
+
+export function setPlayerReady(state: GameState, playerId: string, isReady: boolean): GameState {
+  const next = cloneState(state);
+  if (next.phase !== 'WAITING_FOR_PLAYERS' && next.phase !== 'LOBBY') {
+    throw new GameError('INVALID_PHASE', 'Ready state can only be changed in the lobby.');
+  }
+  const player = next.players.find((p) => p.id === playerId);
+  if (!player) {
+    throw new GameError('PLAYER_NOT_FOUND', 'Player not found in room.');
+  }
+  player.isReady = isReady;
+  return next;
+}
+
+export function updatePlayerProfile(
+  state: GameState,
+  playerId: string,
+  profile: { name?: string; avatar?: string },
+): GameState {
+  const next = cloneState(state);
+  const player = next.players.find((p) => p.id === playerId);
+  if (!player) {
+    throw new GameError('PLAYER_NOT_FOUND', 'Player not found in room.');
+  }
+  if (profile.name !== undefined) {
+    player.name = profile.name;
+  }
+  if (profile.avatar !== undefined) {
+    player.avatar = profile.avatar;
+  }
+  return next;
+}
+
+export function updateRoomSettings(
+  state: GameState,
+  requesterId: string,
+  partial: Partial<RoomSettings>,
+): GameState {
+  const next = cloneState(state);
+  const requester = next.players.find((p) => p.id === requesterId);
+  if (!requester || !requester.isHost) {
+    throw new GameError('NOT_HOST', 'Only the host can update room settings.');
+  }
+
+  if (
+    next.phase !== 'WAITING_FOR_PLAYERS' &&
+    next.phase !== 'LOBBY' &&
+    next.phase !== 'GAME_RESULTS'
+  ) {
+    throw new GameError('INVALID_PHASE', 'Settings can only be changed before a game starts.');
+  }
+
+  const merged: RoomSettings = {
+    ...next.settings,
+    ...partial,
+  };
+
+  if (merged.maxPlayers < MIN_PLAYERS || merged.maxPlayers > MAX_PLAYERS) {
+    throw new GameError(
+      'INVALID_SETTINGS',
+      `maxPlayers must be between ${MIN_PLAYERS} and ${MAX_PLAYERS}.`,
+    );
+  }
+
+  if (merged.maxPlayers < getActivePlayers(next).length) {
+    throw new GameError(
+      'INVALID_SETTINGS',
+      'maxPlayers cannot be smaller than the current number of players.',
+    );
+  }
+
+  next.settings = merged;
+  return next;
+}
+
+export function kickPlayer(state: GameState, hostId: string, targetPlayerId: string): GameState {
+  const host = state.players.find((p) => p.id === hostId);
+  if (!host || !host.isHost) {
+    throw new GameError('NOT_HOST', 'Only the host can kick players.');
+  }
+  if (hostId === targetPlayerId) {
+    throw new GameError('CANNOT_KICK_SELF', 'Host cannot kick themselves.');
+  }
+  return removePlayer(state, targetPlayerId);
+}
+
+function dealInitialHands(state: GameState, rng: RngFn): void {
+  const activePlayers = getActivePlayers(state);
+  const handSize = getHandSize(activePlayers.length);
+  const totalNeeded = activePlayers.length * handSize;
+
+  const shuffledDeck = shuffleArray(deduplicateCardIds(state.allCardIds), rng);
+  if (shuffledDeck.length < totalNeeded) {
+    throw new GameError(
+      'INSUFFICIENT_CARDS',
+      `At least ${totalNeeded} unique cards are required for ${activePlayers.length} players (got ${shuffledDeck.length}).`,
+    );
+  }
+
+  state.deck = shuffledDeck;
+  state.discardPile = [];
+
+  for (const player of activePlayers) {
+    player.hand = state.deck.splice(0, handSize);
+    player.score = 0;
+  }
+}
+
+function beginNextRoundInternal(state: GameState, now: number): void {
+  const activePlayers = getActivePlayers(state);
+  transitionTo(state, 'ROUND_START');
+
+  state.roundNumber += 1;
+  state.clue = null;
+  state.storytellerCardId = null;
+  state.submissions = {};
+  state.revealedSubmissions = [];
+  state.votes = {};
+
+  transitionTo(state, 'STORYTELLER_SELECTION');
+  state.storytellerIndex = (state.storytellerIndex + 1) % activePlayers.length;
+  state.storytellerId = activePlayers[state.storytellerIndex]!.id;
+
+  transitionTo(state, 'CLUE_SUBMISSION');
+  state.phaseDeadlineAt = computeDeadline(state.settings, now);
+}
+
+export function startGame(
+  state: GameState,
+  requesterId: string,
+  options: EngineOptions = {},
+): GameState {
+  const next = cloneState(state);
+  const rng = options.rng ?? defaultRng;
+  const now = options.now ?? Date.now();
+
+  const requester = next.players.find((p) => p.id === requesterId);
+  if (!requester || !requester.isHost) {
+    throw new GameError('NOT_HOST', 'Only the host can start the game.');
+  }
+
+  if (next.phase !== 'LOBBY') {
+    throw new GameError(
+      'INVALID_PHASE',
+      `Cannot start game from phase ${next.phase}. At least ${MIN_PLAYERS} players are required.`,
+    );
+  }
+
+  // Promote any spectators to active if room has space
+  for (const p of next.players) {
+    p.isSpectator = false;
+  }
+
+  const activePlayers = getActivePlayers(next);
+  if (activePlayers.length < MIN_PLAYERS || activePlayers.length > next.settings.maxPlayers) {
+    throw new GameError(
+      'INVALID_PLAYER_COUNT',
+      `Need between ${MIN_PLAYERS} and ${next.settings.maxPlayers} players to start.`,
+    );
+  }
+
+  next.roundNumber = 0;
+  next.storytellerIndex = -1;
+  next.storytellerId = null;
+  next.lastRoundSummary = null;
+  next.roundHistory = [];
+  next.winnerIds = [];
+  next.gameEndReason = null;
+
+  dealInitialHands(next, rng);
+  beginNextRoundInternal(next, now);
+
+  return next;
+}
+
+export function submitClue(
+  state: GameState,
+  playerId: string,
+  cardId: string,
+  clue: string,
+  options: EngineOptions = {},
+): GameState {
+  const next = cloneState(state);
+  const now = options.now ?? Date.now();
+
+  if (next.phase !== 'CLUE_SUBMISSION') {
+    throw new GameError('INVALID_PHASE', 'Clue can only be submitted during CLUE_SUBMISSION.');
+  }
+
+  if (next.storytellerId !== playerId) {
+    throw new GameError('NOT_STORYTELLER', 'Only the storyteller can submit a clue.');
+  }
+
+  const trimmedClue = clue.trim();
+  if (trimmedClue.length === 0) {
+    throw new GameError('EMPTY_CLUE', 'Clue cannot be empty.');
+  }
+
+  const storyteller = next.players.find((p) => p.id === playerId && !p.isSpectator);
+  if (!storyteller) {
+    throw new GameError('PLAYER_NOT_FOUND', 'Storyteller not found.');
+  }
+
+  const cardIdx = storyteller.hand.indexOf(cardId);
+  if (cardIdx === -1) {
+    throw new GameError('CARD_NOT_IN_HAND', 'Selected card is not in your hand.');
+  }
+
+  storyteller.hand.splice(cardIdx, 1);
+  next.storytellerCardId = cardId;
+  next.clue = trimmedClue;
+  next.submissions[playerId] = [cardId];
+
+  transitionTo(next, 'CARD_SUBMISSION');
+  next.phaseDeadlineAt = computeDeadline(next.settings, now);
+
+  return next;
+}
+
+function buildRevealedSubmissions(state: GameState, rng: RngFn): InternalRevealedSubmission[] {
+  const entries: Array<{ cardId: string; ownerId: string; isStoryteller: boolean }> = [];
+
+  for (const [ownerId, cardIds] of Object.entries(state.submissions)) {
+    const isStoryteller = ownerId === state.storytellerId;
+    for (const cardId of cardIds) {
+      entries.push({ cardId, ownerId, isStoryteller });
+    }
+  }
+
+  const shuffled = shuffleArray(entries, rng);
+  return shuffled.map((entry, idx) => ({
+    submissionId: `sub_${idx + 1}`,
+    cardId: entry.cardId,
+    ownerId: entry.ownerId,
+    isStoryteller: entry.isStoryteller,
+  }));
+}
+
+export function beginVoting(state: GameState, options: EngineOptions = {}): GameState {
+  const next = cloneState(state);
+  const now = options.now ?? Date.now();
+
+  if (next.phase !== 'CARD_REVEAL') {
+    throw new GameError('INVALID_PHASE', 'Can only begin voting from CARD_REVEAL.');
+  }
+
+  transitionTo(next, 'VOTING');
+  next.phaseDeadlineAt = computeDeadline(next.settings, now);
+  return next;
+}
+
+export function submitCards(
+  state: GameState,
+  playerId: string,
+  cardIds: readonly string[],
+  options: EngineOptions = {},
+): GameState {
+  const next = cloneState(state);
+  const rng = options.rng ?? defaultRng;
+  const now = options.now ?? Date.now();
+  const autoAdvanceReveal = options.autoAdvanceReveal ?? true;
+
+  if (next.phase !== 'CARD_SUBMISSION') {
+    throw new GameError('INVALID_PHASE', 'Cards can only be submitted during CARD_SUBMISSION.');
+  }
+
+  if (next.storytellerId === playerId) {
+    throw new GameError(
+      'STORYTELLER_CANNOT_SUBMIT_CARDS',
+      'The storyteller has already submitted their card.',
+    );
+  }
+
+  const activePlayers = getActivePlayers(next);
+  const player = activePlayers.find((p) => p.id === playerId);
+  if (!player) {
+    throw new GameError('PLAYER_NOT_FOUND', 'Active player not found.');
+  }
+
+  if (next.submissions[playerId]) {
+    throw new GameError('ALREADY_SUBMITTED', 'You have already submitted your card(s) this round.');
+  }
+
+  const required = getRequiredSubmissions(activePlayers.length, false);
+  if (cardIds.length !== required) {
+    throw new GameError(
+      'INVALID_CARD_COUNT',
+      `You must submit exactly ${required} card${required === 1 ? '' : 's'}.`,
+    );
+  }
+
+  if (new Set(cardIds).size !== cardIds.length) {
+    throw new GameError('DUPLICATE_CARD_SUBMISSION', 'Cannot submit the same card twice.');
+  }
+
+  for (const cardId of cardIds) {
+    if (!player.hand.includes(cardId)) {
+      throw new GameError('CARD_NOT_IN_HAND', `Card ${cardId} is not in your hand.`);
+    }
+  }
+
+  // Remove cards from player's hand and lock submission
+  player.hand = player.hand.filter((id) => !cardIds.includes(id));
+  next.submissions[playerId] = [...cardIds];
+
+  // Check if all active non-storytellers have submitted
+  const nonStorytellers = activePlayers.filter((p) => p.id !== next.storytellerId);
+  const allSubmitted = nonStorytellers.every((p) => Boolean(next.submissions[p.id]));
+
+  if (allSubmitted) {
+    next.revealedSubmissions = buildRevealedSubmissions(next, rng);
+    transitionTo(next, 'CARD_REVEAL');
+    if (autoAdvanceReveal) {
+      transitionTo(next, 'VOTING');
+      next.phaseDeadlineAt = computeDeadline(next.settings, now);
+    } else {
+      next.phaseDeadlineAt = null;
+    }
+  }
+
+  return next;
+}
+
+function calculateRoundScores(state: GameState): void {
+  transitionTo(state, 'SCORE_CALCULATION');
+
+  const activePlayers = getActivePlayers(state);
+  const storytellerId = state.storytellerId!;
+  const nonStorytellers = activePlayers.filter((p) => p.id !== storytellerId);
+  const storytellerSubmission = state.revealedSubmissions.find((s) => s.isStoryteller);
+
+  if (!storytellerSubmission) {
+    throw new GameError('CORRUPT_STATE', 'Storyteller submission missing during scoring.');
+  }
+
+  const votersBySubmission: Record<string, string[]> = {};
+  for (const sub of state.revealedSubmissions) {
+    votersBySubmission[sub.submissionId] = [];
+  }
+
+  for (const [voterId, submissionId] of Object.entries(state.votes)) {
+    votersBySubmission[submissionId]?.push(voterId);
+  }
+
+  const correctVoterIds = new Set(votersBySubmission[storytellerSubmission.submissionId] ?? []);
+  const allGuessed = correctVoterIds.size === nonStorytellers.length;
+  const noneGuessed = correctVoterIds.size === 0;
+
+  let outcome: ScoringOutcome;
+  if (allGuessed) {
+    outcome = 'ALL_GUESSED';
+  } else if (noneGuessed) {
+    outcome = 'NONE_GUESSED';
+  } else {
+    outcome = 'SOME_GUESSED';
+  }
+
+  // Bonus votes received by each non-storyteller across all of their submitted cards
+  const bonusByPlayer: Record<string, number> = {};
+  for (const p of activePlayers) {
+    bonusByPlayer[p.id] = 0;
+  }
+
+  for (const sub of state.revealedSubmissions) {
+    if (sub.isStoryteller) {
+      // Storyteller NEVER receives bonus points for votes on their own card
+      continue;
+    }
+    const voteCount = votersBySubmission[sub.submissionId]?.length ?? 0;
+    bonusByPlayer[sub.ownerId] = (bonusByPlayer[sub.ownerId] ?? 0) + voteCount;
+  }
+
+  const scoreBreakdowns: RoundScoreBreakdown[] = [];
+
+  for (const player of activePlayers) {
+    let basePoints = 0;
+    let reason = '';
+
+    if (player.id === storytellerId) {
+      if (outcome === 'SOME_GUESSED') {
+        basePoints = 3;
+        reason = 'Storyteller: some players found your card (+3)';
+      } else if (outcome === 'ALL_GUESSED') {
+        basePoints = 0;
+        reason = 'Storyteller: everyone guessed your card (+0)';
+      } else {
+        basePoints = 0;
+        reason = 'Storyteller: nobody guessed your card (+0)';
+      }
+    } else {
+      if (outcome === 'ALL_GUESSED' || outcome === 'NONE_GUESSED') {
+        basePoints = 2;
+        reason =
+          outcome === 'ALL_GUESSED'
+            ? 'Everyone guessed the storyteller (+2)'
+            : 'Nobody guessed the storyteller (+2)';
+      } else if (correctVoterIds.has(player.id)) {
+        basePoints = 3;
+        reason = 'Guessed the storyteller card (+3)';
+      } else {
+        basePoints = 0;
+        reason = 'Missed the storyteller card (+0)';
+      }
+    }
+
+    const bonusPoints = player.id === storytellerId ? 0 : (bonusByPlayer[player.id] ?? 0);
+    if (bonusPoints > 0) {
+      reason += `, +${bonusPoints} decoy bonus`;
+    }
+
+    const totalDelta = basePoints + bonusPoints;
+    player.score += totalDelta;
+
+    scoreBreakdowns.push({
+      playerId: player.id,
+      basePoints,
+      bonusPoints,
+      totalDelta,
+      newScore: player.score,
+      reason,
+    });
+  }
+
+  const fullRevealed: RevealedSubmission[] = state.revealedSubmissions.map((sub) => ({
+    submissionId: sub.submissionId,
+    cardId: sub.cardId,
+    ownerId: sub.ownerId,
+    isStoryteller: sub.isStoryteller,
+    voterIds: [...(votersBySubmission[sub.submissionId] ?? [])],
+  }));
+
+  const summary: RoundSummary = {
+    roundNumber: state.roundNumber,
+    storytellerId,
+    clue: state.clue ?? '',
+    storytellerSubmissionId: storytellerSubmission.submissionId,
+    storytellerCardId: storytellerSubmission.cardId,
+    outcome,
+    revealedSubmissions: fullRevealed,
+    scoreBreakdowns,
+  };
+
+  // Move played cards into discard pile
+  for (const sub of state.revealedSubmissions) {
+    state.discardPile.push(sub.cardId);
+  }
+
+  state.lastRoundSummary = summary;
+  state.roundHistory.push(summary);
+
+  transitionTo(state, 'ROUND_RESULTS');
+  state.phaseDeadlineAt = null;
+}
+
+export function castVote(state: GameState, playerId: string, submissionId: string): GameState {
+  const next = cloneState(state);
+
+  if (next.phase !== 'VOTING') {
+    throw new GameError('INVALID_PHASE', 'Votes can only be cast during VOTING.');
+  }
+
+  if (next.storytellerId === playerId) {
+    throw new GameError('STORYTELLER_CANNOT_VOTE', 'The storyteller cannot vote.');
+  }
+
+  const activePlayers = getActivePlayers(next);
+  const player = activePlayers.find((p) => p.id === playerId);
+  if (!player) {
+    throw new GameError('PLAYER_NOT_FOUND', 'Active player not found.');
+  }
+
+  if (next.votes[playerId]) {
+    throw new GameError('ALREADY_VOTED', 'You have already voted this round.');
+  }
+
+  const submission = next.revealedSubmissions.find((s) => s.submissionId === submissionId);
+  if (!submission) {
+    throw new GameError('INVALID_SUBMISSION', 'Selected submission does not exist.');
+  }
+
+  if (submission.ownerId === playerId) {
+    throw new GameError('CANNOT_VOTE_OWN_CARD', 'You cannot vote for your own card.');
+  }
+
+  next.votes[playerId] = submissionId;
+
+  const nonStorytellers = activePlayers.filter((p) => p.id !== next.storytellerId);
+  const allVoted = nonStorytellers.every((p) => Boolean(next.votes[p.id]));
+
+  if (allVoted) {
+    calculateRoundScores(next);
+  }
+
+  return next;
+}
+
+export function checkGameEndCondition(
+  state: GameState,
+  options: { reshuffleDiscards?: boolean } = {},
+): GameEndReason {
+  const activePlayers = getActivePlayers(state);
+  if (activePlayers.length === 0) {
+    return 'MANUAL';
+  }
+
+  // 1. Winning score reached
+  if (activePlayers.some((p) => p.score >= state.settings.winningScore)) {
+    return 'WINNING_SCORE';
+  }
+
+  // 2. Max rounds reached
+  if (state.settings.maxRounds !== null && state.roundNumber >= state.settings.maxRounds) {
+    return 'MAX_ROUNDS';
+  }
+
+  // 3. Deck exhaustion check (cannot replenish players to full hand size)
+  const handSize = getHandSize(activePlayers.length);
+  const cardsNeeded = activePlayers.reduce(
+    (sum, p) => sum + Math.max(0, handSize - p.hand.length),
+    0,
+  );
+  const available = options.reshuffleDiscards
+    ? state.deck.length + state.discardPile.length
+    : state.deck.length;
+
+  if (available < cardsNeeded) {
+    return 'DECK_EXHAUSTED';
+  }
+
+  return null;
+}
+
+function finalizeGame(state: GameState, reason: GameEndReason): void {
+  const activePlayers = getActivePlayers(state);
+  const highestScore = activePlayers.reduce((max, p) => Math.max(max, p.score), -Infinity);
+  state.winnerIds = activePlayers.filter((p) => p.score === highestScore).map((p) => p.id);
+  state.gameEndReason = reason;
+  transitionTo(state, 'GAME_RESULTS');
+  state.phaseDeadlineAt = null;
+}
+
+function replenishHands(state: GameState, rng: RngFn, reshuffleDiscards: boolean): void {
+  const activePlayers = getActivePlayers(state);
+  const handSize = getHandSize(activePlayers.length);
+
+  for (const player of activePlayers) {
+    const needed = Math.max(0, handSize - player.hand.length);
+    for (let i = 0; i < needed; i += 1) {
+      if (state.deck.length === 0 && reshuffleDiscards && state.discardPile.length > 0) {
+        state.deck = shuffleArray(state.discardPile, rng);
+        state.discardPile = [];
+      }
+      const card = state.deck.shift();
+      if (!card) {
+        throw new GameError('DECK_EXHAUSTED', 'Deck ran out while replenishing hands.');
+      }
+      player.hand.push(card);
+    }
+  }
+}
+
+export function nextRound(
+  state: GameState,
+  requesterId?: string,
+  options: EngineOptions = {},
+): GameState {
+  const next = cloneState(state);
+  const rng = options.rng ?? defaultRng;
+  const now = options.now ?? Date.now();
+  const reshuffleDiscards = options.reshuffleDiscards ?? false;
+
+  if (next.phase !== 'ROUND_RESULTS') {
+    throw new GameError('INVALID_PHASE', 'Can only advance to next round from ROUND_RESULTS.');
+  }
+
+  if (requesterId !== undefined) {
+    const requester = next.players.find((p) => p.id === requesterId);
+    if (!requester || !requester.isHost) {
+      throw new GameError('NOT_HOST', 'Only the host can advance to the next round.');
+    }
+  }
+
+  const endReason = checkGameEndCondition(next, { reshuffleDiscards });
+  if (endReason !== null) {
+    finalizeGame(next, endReason);
+    return next;
+  }
+
+  replenishHands(next, rng, reshuffleDiscards);
+  beginNextRoundInternal(next, now);
+  return next;
+}
+
+export function playAgain(
+  state: GameState,
+  requesterId: string,
+  newDeckCardIds?: string[],
+): GameState {
+  const next = cloneState(state);
+  const requester = next.players.find((p) => p.id === requesterId);
+  if (!requester || !requester.isHost) {
+    throw new GameError('NOT_HOST', 'Only the host can reset the game.');
+  }
+
+  if (next.phase !== 'GAME_RESULTS') {
+    throw new GameError('INVALID_PHASE', 'Can only play again from GAME_RESULTS.');
+  }
+
+  const deckSource = newDeckCardIds ? deduplicateCardIds(newDeckCardIds) : [...next.allCardIds];
+  next.allCardIds = deckSource;
+  next.deck = [...deckSource];
+  next.discardPile = [];
+  next.roundNumber = 0;
+  next.storytellerIndex = -1;
+  next.storytellerId = null;
+  next.clue = null;
+  next.storytellerCardId = null;
+  next.submissions = {};
+  next.revealedSubmissions = [];
+  next.votes = {};
+  next.lastRoundSummary = null;
+  next.roundHistory = [];
+  next.winnerIds = [];
+  next.gameEndReason = null;
+  next.phaseDeadlineAt = null;
+
+  for (const player of next.players) {
+    player.score = 0;
+    player.hand = [];
+    player.isSpectator = false;
+    player.isReady = player.isHost;
+  }
+
+  const targetPhase: GamePhase =
+    getActivePlayers(next).length >= MIN_PLAYERS ? 'LOBBY' : 'WAITING_FOR_PLAYERS';
+  transitionTo(next, targetPhase);
+
+  return next;
+}
+
+/**
+ * Deterministic safe fallback when a phase timer expires and AFK/disconnected players
+ * have not acted yet. Never leaks secrets or corrupts state.
+ */
+export function handleTimeoutAction(
+  state: GameState,
+  options: EngineOptions = {},
+): GameState {
+  const rng = options.rng ?? defaultRng;
+
+  if (state.phase === 'CLUE_SUBMISSION') {
+    const storyteller = state.players.find((p) => p.id === state.storytellerId && !p.isSpectator);
+    if (!storyteller || storyteller.hand.length === 0) {
+      return state;
+    }
+    const cardIdx = Math.floor(rng() * storyteller.hand.length);
+    const clueIdx = Math.floor(rng() * FALLBACK_CLUES.length);
+    const chosenCard = storyteller.hand[cardIdx]!;
+    const fallbackClue = FALLBACK_CLUES[clueIdx]!;
+    return submitClue(state, storyteller.id, chosenCard, fallbackClue, options);
+  }
+
+  if (state.phase === 'CARD_SUBMISSION') {
+    let current = state;
+    const activePlayers = getActivePlayers(current);
+    const required = getRequiredSubmissions(activePlayers.length, false);
+    const pendingPlayers = activePlayers.filter(
+      (p) => p.id !== current.storytellerId && !current.submissions[p.id],
+    );
+
+    for (const pending of pendingPlayers) {
+      const livePlayer = current.players.find((p) => p.id === pending.id);
+      if (!livePlayer || livePlayer.hand.length < required) {
+        continue;
+      }
+      const shuffledHand = shuffleArray(livePlayer.hand, rng);
+      const chosen = shuffledHand.slice(0, required);
+      current = submitCards(current, pending.id, chosen, options);
+      if (current.phase !== 'CARD_SUBMISSION') {
+        break;
+      }
+    }
+    return current;
+  }
+
+  if (state.phase === 'VOTING') {
+    let current = state;
+    const activePlayers = getActivePlayers(current);
+    const pendingVoters = activePlayers.filter(
+      (p) => p.id !== current.storytellerId && !current.votes[p.id],
+    );
+
+    for (const voter of pendingVoters) {
+      const eligibleSubmissions = current.revealedSubmissions.filter(
+        (sub) => sub.ownerId !== voter.id,
+      );
+      if (eligibleSubmissions.length === 0) {
+        continue;
+      }
+      const pickIdx = Math.floor(rng() * eligibleSubmissions.length);
+      const chosenSub = eligibleSubmissions[pickIdx]!;
+      current = castVote(current, voter.id, chosenSub.submissionId);
+      if (current.phase !== 'VOTING') {
+        break;
+      }
+    }
+    return current;
+  }
+
+  return state;
+}
+
+/**
+ * Projects the authoritative server state into a strictly sanitized per-player view.
+ * NEVER leaks:
+ * - Other players' hands
+ * - Secret storyteller card before reveal
+ * - Submission owners before ROUND_RESULTS / GAME_RESULTS
+ * - Other players' votes before ROUND_RESULTS / GAME_RESULTS
+ */
+export function getPlayerView(state: GameState, playerId: string): SanitizedGameState {
+  const viewer = state.players.find((p) => p.id === playerId);
+  const activePlayers = getActivePlayers(state);
+  const isResultsPhase = state.phase === 'ROUND_RESULTS' || state.phase === 'GAME_RESULTS';
+  const isRevealOrLater =
+    state.phase === 'CARD_REVEAL' || state.phase === 'VOTING' || isResultsPhase;
+
+  const players: PlayerPublicState[] = state.players.map((p) => ({
+    id: p.id,
+    name: p.name,
+    avatar: p.avatar,
+    isHost: p.isHost,
+    isReady: p.isReady,
+    isConnected: p.isConnected,
+    score: p.score,
+    handCount: p.hand.length,
+    hasSubmitted: Boolean(state.submissions[p.id]),
+    hasVoted: Boolean(state.votes[p.id]),
+    seatIndex: p.seatIndex,
+    isSpectator: p.isSpectator || undefined,
+  }));
+
+  let revealedSubmissions: RevealedSubmission[] = [];
+  if (isResultsPhase && state.lastRoundSummary) {
+    revealedSubmissions = state.lastRoundSummary.revealedSubmissions.map((sub) => ({
+      submissionId: sub.submissionId,
+      cardId: sub.cardId,
+      ownerId: sub.ownerId,
+      isStoryteller: sub.isStoryteller,
+      voterIds: sub.voterIds ? [...sub.voterIds] : [],
+    }));
+  } else if (isRevealOrLater) {
+    // Strictly anonymous during CARD_REVEAL and VOTING — no ownerId, isStoryteller, or voterIds
+    revealedSubmissions = state.revealedSubmissions.map((sub) => ({
+      submissionId: sub.submissionId,
+      cardId: sub.cardId,
+    }));
+  }
+
+  const isStoryteller = state.storytellerId === playerId;
+  const requiredSubmissions =
+    activePlayers.length >= MIN_PLAYERS
+      ? getRequiredSubmissions(activePlayers.length, isStoryteller)
+      : 1;
+
+  return {
+    roomId: state.roomId,
+    roomCode: state.roomCode,
+    phase: state.phase,
+    settings: { ...state.settings },
+    roundNumber: state.roundNumber,
+    storytellerId: state.storytellerId,
+    clue: state.clue,
+    players,
+    myPlayerId: playerId,
+    myHand: viewer ? [...viewer.hand] : [],
+    mySubmittedCardIds: state.submissions[playerId] ? [...state.submissions[playerId]!] : [],
+    myVotedSubmissionId: state.votes[playerId] ?? null,
+    isHost: viewer?.isHost ?? false,
+    isStoryteller,
+    requiredSubmissions,
+    revealedSubmissions,
+    lastRoundSummary: state.lastRoundSummary
+      ? {
+          ...state.lastRoundSummary,
+          revealedSubmissions: state.lastRoundSummary.revealedSubmissions.map((s) => ({
+            ...s,
+            voterIds: s.voterIds ? [...s.voterIds] : undefined,
+          })),
+          scoreBreakdowns: state.lastRoundSummary.scoreBreakdowns.map((b) => ({ ...b })),
+        }
+      : null,
+    roundHistory: state.roundHistory.map((r) => ({
+      ...r,
+      revealedSubmissions: r.revealedSubmissions.map((s) => ({
+        ...s,
+        voterIds: s.voterIds ? [...s.voterIds] : undefined,
+      })),
+      scoreBreakdowns: r.scoreBreakdowns.map((b) => ({ ...b })),
+    })),
+    winnerIds: [...state.winnerIds],
+    gameEndReason: state.gameEndReason,
+    deckRemaining: state.deck.length,
+    phaseDeadlineAt: state.phaseDeadlineAt,
+  };
+}
+
+export function getPublicRoomSummary(state: GameState): PublicRoomSummary {
+  const host = state.players.find((p) => p.isHost) ?? state.players[0];
+  const inProgress =
+    state.phase !== 'WAITING_FOR_PLAYERS' &&
+    state.phase !== 'LOBBY' &&
+    state.phase !== 'GAME_RESULTS';
+
+  return {
+    roomId: state.roomId,
+    roomCode: state.roomCode,
+    roomName: state.settings.roomName,
+    hostName: host?.name ?? 'Unknown',
+    playerCount: getActivePlayers(state).length,
+    maxPlayers: state.settings.maxPlayers,
+    phase: state.phase,
+    inProgress,
+    allowLateJoin: state.settings.allowLateJoin,
+    winningScore: state.settings.winningScore,
+  };
+}
