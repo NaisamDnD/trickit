@@ -16,22 +16,29 @@ export interface CardUrlEntry {
   height: number;
 }
 
+export const CARD_DECK_VERSION = 'v2';
+
 let manifestPromise: Promise<Map<string, CardUrlEntry>> | null = null;
 let cachedMap: Map<string, CardUrlEntry> | null = null;
 const preloadedUrls = new Set<string>();
 
+function withVersion(url: string, version: string): string {
+  return url.includes('?') ? url : `${url}?v=${version}`;
+}
+
 export async function loadCardManifest(): Promise<Map<string, CardUrlEntry>> {
   if (cachedMap) return cachedMap;
   if (!manifestPromise) {
-    manifestPromise = fetch('/cards/manifest.json')
+    manifestPromise = fetch(`/cards/manifest.json?v=${CARD_DECK_VERSION}`)
       .then(async (res) => {
         if (!res.ok) throw new Error(`Failed to load card manifest (${res.status})`);
         const data = (await res.json()) as CardManifest;
         const map = new Map<string, CardUrlEntry>();
         for (const card of data.cards) {
+          const v = card.sha256 ? card.sha256.slice(0, 8) : CARD_DECK_VERSION;
           map.set(card.id, {
-            optimizedUrl: card.optimizedUrl,
-            thumbnailUrl: card.thumbnailUrl,
+            optimizedUrl: withVersion(card.optimizedUrl, v),
+            thumbnailUrl: withVersion(card.thumbnailUrl, v),
             width: card.width,
             height: card.height,
           });
@@ -56,8 +63,8 @@ export function getCardUrls(cardId: string): CardUrlEntry {
 
   const safeId = cardId.replace(/[^a-zA-Z0-9_-]/g, '');
   return {
-    optimizedUrl: `/cards/optimized/${safeId}.webp`,
-    thumbnailUrl: `/cards/thumbnails/${safeId}.webp`,
+    optimizedUrl: `/cards/optimized/${safeId}.webp?v=${CARD_DECK_VERSION}`,
+    thumbnailUrl: `/cards/thumbnails/${safeId}.webp?v=${CARD_DECK_VERSION}`,
     width: 800,
     height: 1200,
   };

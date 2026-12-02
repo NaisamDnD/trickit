@@ -35,6 +35,7 @@ import {
   WoodlandHorizon,
 } from '@/components/StorybookOrnaments';
 import { playSound } from '@/lib/sound';
+import { CARD_DECK_VERSION } from '@/lib/cards';
 
 const SHOWCASE_CARDS = [
   { id: 'card_001', rotate: -18, y: 26, z: 1, floatDelay: 0 },
@@ -242,7 +243,7 @@ export default function HomePage() {
                     }`}
                   >
                     <img
-                      src={`/cards/thumbnails/${card.id}.webp`}
+                      src={`/cards/thumbnails/${card.id}.webp?v=${CARD_DECK_VERSION}`}
                       alt={`LICK IT illustrated card ${card.id}`}
                       className="h-full w-full object-cover"
                       draggable={false}
@@ -727,7 +728,7 @@ export default function HomePage() {
                 >
                   <div className="w-full aspect-[2/3] overflow-hidden rounded-xl border border-[#B69A62]/65 bg-[#172B27] shadow-card transition-transform duration-300 group-hover:-translate-y-1.5">
                     <img
-                      src={`/cards/thumbnails/${plate.id}.webp`}
+                      src={`/cards/thumbnails/${plate.id}.webp?v=${CARD_DECK_VERSION}`}
                       alt={`Storybook gallery ${plate.caption}`}
                       loading="lazy"
                       className="h-full w-full object-cover"
