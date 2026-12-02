@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { MessageCircle, Send } from 'lucide-react';
+import { Feather, Send } from 'lucide-react';
 import type { ChatMessage } from '@lick-it/shared';
 import { AvatarBadge } from './AvatarBadge';
+import { ParchmentSheet } from './StorybookOrnaments';
 
 interface RoomChatPanelProps {
   messages: ChatMessage[];
@@ -31,75 +32,87 @@ export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelPro
   };
 
   return (
-    <div className="flex flex-col rounded-3xl border border-sand bg-surface/80 p-4 shadow-panel h-[320px] lg:h-[360px]">
-      <div className="flex items-center gap-2 pb-2.5 border-b border-sand">
-        <MessageCircle className="h-4 w-4 text-lavender" />
-        <h3 className="font-display text-base font-bold text-ink">Table Chat</h3>
-      </div>
+    <ParchmentSheet className="p-4">
+      <div className="flex flex-col h-[310px] lg:h-[350px]">
+        <div className="flex items-center gap-2 pb-2.5">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#172B27] text-[#D4BA82] border border-[#B69A62]/50 shadow-xs">
+            <Feather className="h-3.5 w-3.5" />
+          </span>
+          <h3 className="font-display text-base font-bold text-[#342820]">
+            Table Whispers
+          </h3>
+        </div>
 
-      <div className="flex-1 overflow-y-auto py-3 space-y-2.5 pr-1">
-        {messages.length === 0 ? (
-          <p className="text-center text-xs text-plum/60 py-8">
-            Say hello to the table! Clues are given separately in the game.
-          </p>
-        ) : (
-          messages.map((msg) => {
-            if (msg.isSystem) {
+        <div className="gold-hairline" />
+
+        <div className="flex-1 overflow-y-auto py-3 space-y-2.5 pr-1">
+          {messages.length === 0 ? (
+            <p className="text-center font-literary italic text-sm text-[#645244]/80 py-8 px-2">
+              Share a quiet word with the table. Clues are whispered separately during the tale.
+            </p>
+          ) : (
+            messages.map((msg) => {
+              if (msg.isSystem) {
+                return (
+                  <div
+                    key={msg.id}
+                    className="flex items-center gap-2 py-0.5 text-center text-[11px] font-literary italic text-[#645244] px-2"
+                  >
+                    <span className="gold-hairline flex-1 opacity-60" />
+                    <span>{msg.text}</span>
+                    <span className="gold-hairline flex-1 opacity-60" />
+                  </div>
+                );
+              }
+              const isMe = msg.playerId === myPlayerId;
               return (
                 <div
                   key={msg.id}
-                  className="text-center text-[11px] font-medium text-plum/65 italic px-2"
+                  className={`flex items-start gap-2 ${isMe ? 'flex-row-reverse' : ''}`}
                 >
-                  {msg.text}
+                  <AvatarBadge avatarId={msg.avatar} name={msg.playerName} size="xs" />
+                  <div
+                    className={`max-w-[78%] rounded-2xl px-3 py-1.5 text-xs leading-relaxed ${
+                      isMe
+                        ? 'bg-[#172B27] text-[#F0E5CF] border border-[#B69A62]/40 rounded-tr-xs'
+                        : 'bg-[#F7EFE0] border border-[#D8C5A5] text-[#342820] rounded-tl-xs'
+                    }`}
+                  >
+                    {!isMe && (
+                      <div className="font-display font-bold text-[10px] text-[#713D46] mb-0.5">
+                        {msg.playerName}
+                      </div>
+                    )}
+                    <p className="break-words">{msg.text}</p>
+                  </div>
                 </div>
               );
-            }
-            const isMe = msg.playerId === myPlayerId;
-            return (
-              <div
-                key={msg.id}
-                className={`flex items-start gap-2 ${isMe ? 'flex-row-reverse' : ''}`}
-              >
-                <AvatarBadge avatarId={msg.avatar} name={msg.playerName} size="xs" />
-                <div
-                  className={`max-w-[78%] rounded-2xl px-3 py-1.5 text-xs leading-relaxed ${
-                    isMe
-                      ? 'bg-ink text-canvas rounded-tr-xs'
-                      : 'bg-canvas border border-sand text-ink rounded-tl-xs'
-                  }`}
-                >
-                  {!isMe && (
-                    <div className="font-bold text-[10px] text-plum/75 mb-0.5">
-                      {msg.playerName}
-                    </div>
-                  )}
-                  <p className="break-words">{msg.text}</p>
-                </div>
-              </div>
-            );
-          })
-        )}
-        <div ref={endRef} />
-      </div>
+            })
+          )}
+          <div ref={endRef} />
+        </div>
 
-      <form onSubmit={handleSubmit} className="mt-2 flex items-center gap-1.5">
-        <input
-          type="text"
-          maxLength={240}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Message table..."
-          className="flex-1 min-w-0 rounded-full border border-sand bg-canvas px-3.5 py-2 text-xs font-medium text-ink placeholder:text-plum/45 focus:border-coral focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={!text.trim() || sending}
-          aria-label="Send chat message"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-coral text-canvas hover:brightness-105 disabled:opacity-45 transition cursor-pointer"
-        >
-          <Send className="h-3.5 w-3.5" />
-        </button>
-      </form>
-    </div>
+        <div className="gold-hairline mb-2.5" />
+
+        <form onSubmit={handleSubmit} className="flex items-center gap-2">
+          <input
+            type="text"
+            maxLength={240}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Whisper to the table..."
+            className="flex-1 min-w-0 rounded-full border border-[#D8C5A5] bg-[#F7EFE0] px-3.5 py-2 text-xs font-medium text-[#342820] placeholder:text-[#645244]/55 focus:border-[#713D46] focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={!text.trim() || sending}
+            aria-label="Send chat message"
+            className="wax-seal-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full disabled:opacity-45 cursor-pointer"
+          >
+            <Send className="h-3.5 w-3.5" />
+          </button>
+        </form>
+      </div>
+    </ParchmentSheet>
   );
 }

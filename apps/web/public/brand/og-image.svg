@@ -1,96 +1,106 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" fill="none" role="img" aria-label="LICK IT — Online Storytelling Card Game">
-  <title>LICK IT — OpenGraph Social Preview</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" fill="none">
   <defs>
-    <radialGradient id="ogGlow" cx="76%" cy="46%" r="52%">
-      <stop offset="0%" stop-color="#E8A838" stop-opacity="0.22"/>
-      <stop offset="55%" stop-color="#7A63A8" stop-opacity="0.10"/>
-      <stop offset="100%" stop-color="#FBF7F0" stop-opacity="0"/>
+    <radialGradient id="og-bg" cx="42%" cy="45%" r="75%">
+      <stop offset="0%" stop-color="#223C36"/>
+      <stop offset="60%" stop-color="#172B27"/>
+      <stop offset="100%" stop-color="#0F1F1C"/>
     </radialGradient>
-    <linearGradient id="ogPlum" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#352A4E"/>
-      <stop offset="100%" stop-color="#1B1726"/>
+    <linearGradient id="og-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E5CFA0"/>
+      <stop offset="50%" stop-color="#D4BA82"/>
+      <stop offset="100%" stop-color="#B69A62"/>
     </linearGradient>
-    <linearGradient id="ogCoral" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#F26B56"/>
-      <stop offset="100%" stop-color="#E8543E"/>
-    </linearGradient>
-    <linearGradient id="ogGold" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#F5C96D"/>
-      <stop offset="100%" stop-color="#E8A838"/>
-    </linearGradient>
+    <radialGradient id="og-burgundy" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#8C4E59"/>
+      <stop offset="100%" stop-color="#572C34"/>
+    </radialGradient>
+    <pattern id="og-lattice" width="56" height="56" patternUnits="userSpaceOnUse">
+      <path d="M28 0 L56 28 L28 56 L0 28 Z" fill="none" stroke="#B69A62" stroke-width="0.7" stroke-opacity="0.12"/>
+    </pattern>
   </defs>
 
-  <!-- Warm Parchment Background -->
-  <rect width="1200" height="630" fill="#FBF7F0"/>
-  <rect width="1200" height="630" fill="url(#ogGlow)"/>
+  <!-- Midnight Forest Canvas -->
+  <rect width="1200" height="630" fill="url(#og-bg)"/>
+  <rect width="1200" height="630" fill="url(#og-lattice)"/>
 
-  <!-- Editorial Gallery Frame -->
-  <rect x="28" y="28" width="1144" height="574" rx="26" fill="none" stroke="#E3D7C3" stroke-width="2.5"/>
-  <rect x="40" y="40" width="1120" height="550" rx="18" fill="none" stroke="#E3D7C3" stroke-width="1" stroke-dasharray="6 6"/>
+  <!-- Subtle Woodland Horizon Silhouette -->
+  <path d="M0 560 Q140 500 280 545 T580 530 T900 548 T1200 515 L1200 630 L0 630 Z" fill="#0F1F1C" fill-opacity="0.72"/>
 
-  <!-- Left Column: Brand Identity & Tagline -->
-  <g transform="translate(86, 118)">
-    <!-- Pill Eyebrow -->
-    <rect x="0" y="0" width="276" height="36" rx="18" fill="#F3ECE0" stroke="#E3D7C3" stroke-width="1.5"/>
-    <circle cx="22" cy="18" r="5" fill="#2F8F83"/>
-    <text x="38" y="23" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="13" font-weight="700" letter-spacing="2.2" fill="#2E2640">ONLINE STORYTELLING GAME</text>
+  <!-- Gilded Storybook Border -->
+  <rect x="28" y="28" width="1144" height="574" rx="22" fill="none" stroke="url(#og-gold)" stroke-width="2.5"/>
+  <rect x="42" y="42" width="1116" height="546" rx="16" fill="none" stroke="#B69A62" stroke-width="1" stroke-opacity="0.6"/>
 
-    <!-- Main Wordmark -->
-    <text x="0" y="156" font-family="Fraunces, 'Playfair Display', Georgia, serif" font-size="112" font-weight="800" letter-spacing="-1" fill="#1B1726">LICK <tspan fill="#E8543E" font-style="italic">IT</tspan></text>
+  <!-- Corner Stars -->
+  <g fill="#D4BA82">
+    <circle cx="64" cy="64" r="4"/>
+    <circle cx="1136" cy="64" r="4"/>
+    <circle cx="64" cy="566" r="4"/>
+    <circle cx="1136" cy="566" r="4"/>
+  </g>
 
-    <!-- Editorial Subtitle -->
-    <text x="4" y="220" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="27" font-weight="500" fill="#2E2640" fill-opacity="0.88">Tell a tale. Bluff the table.</text>
-    <text x="4" y="256" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="27" font-weight="500" fill="#2E2640" fill-opacity="0.88">Guess the true dream.</text>
+  <!-- Left Editorial Typography Column -->
+  <g transform="translate(96, 132)">
+    <!-- Chapter Eyebrow -->
+    <rect x="0" y="0" width="290" height="34" rx="17" fill="#713D46" stroke="#B69A62" stroke-width="1.2"/>
+    <text x="145" y="22" text-anchor="middle" font-family="'Cormorant Garamond', Georgia, serif" font-size="14" font-weight="700" letter-spacing="3.5" fill="#F0E5CF">STORYTELLING PARTY GAME</text>
 
-    <!-- Feature Chips -->
-    <g transform="translate(0, 304)">
-      <rect x="0" y="0" width="154" height="44" rx="12" fill="#1B1726"/>
-      <text x="77" y="27" text-anchor="middle" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="15" font-weight="700" fill="#FBF7F0">150 Art Cards</text>
+    <!-- Main Title -->
+    <text x="0" y="152" font-family="Fraunces, 'Playfair Display', Georgia, serif" font-size="112" font-weight="700" letter-spacing="4" fill="#F0E5CF">LICK <tspan fill="#D4BA82">IT</tspan></text>
 
-      <rect x="168" y="0" width="160" height="44" rx="12" fill="#F3ECE0" stroke="#E3D7C3" stroke-width="1.5"/>
-      <text x="248" y="27" text-anchor="middle" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="15" font-weight="700" fill="#1B1726">3–8 Players</text>
+    <!-- Gold Divider -->
+    <line x1="2" y1="184" x2="210" y2="184" stroke="#B69A62" stroke-width="1.5"/>
+    <path d="M230 176 L238 184 L230 192 L222 184 Z" fill="#D4BA82"/>
+    <line x1="250" y1="184" x2="510" y2="184" stroke="#B69A62" stroke-width="1.5"/>
 
-      <rect x="342" y="0" width="164" height="44" rx="12" fill="#F3ECE0" stroke="#E3D7C3" stroke-width="1.5"/>
-      <text x="424" y="27" text-anchor="middle" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="15" font-weight="700" fill="#1B1726">Live Rooms</text>
+    <!-- Subtitle -->
+    <text x="2" y="236" font-family="'Cormorant Garamond', Georgia, serif" font-size="30" font-style="italic" font-weight="500" fill="#F0E5CF">Give clever clues, weave decoys, and uncover</text>
+    <text x="2" y="274" font-family="'Cormorant Garamond', Georgia, serif" font-size="30" font-style="italic" font-weight="500" fill="#D8C5A5">the Storyteller’s enchanted card.</text>
+
+    <!-- Feature Pills -->
+    <g transform="translate(0, 322)">
+      <rect x="0" y="0" width="160" height="40" rx="20" fill="#0F1F1C" stroke="#B69A62" stroke-width="1.2"/>
+      <text x="80" y="25" text-anchor="middle" font-family="Manrope, system-ui, sans-serif" font-size="14" font-weight="600" fill="#F0E5CF">3–12 Players</text>
+
+      <rect x="176" y="0" width="196" height="40" rx="20" fill="#0F1F1C" stroke="#B69A62" stroke-width="1.2"/>
+      <text x="274" y="25" text-anchor="middle" font-family="Manrope, system-ui, sans-serif" font-size="14" font-weight="600" fill="#F0E5CF">150 Illustrated Cards</text>
+
+      <rect x="388" y="0" width="174" height="40" rx="20" fill="#0F1F1C" stroke="#B69A62" stroke-width="1.2"/>
+      <text x="475" y="25" text-anchor="middle" font-family="Manrope, system-ui, sans-serif" font-size="14" font-weight="600" fill="#D4BA82">Live Online Table</text>
     </g>
   </g>
 
-  <!-- Right Column: Fanned Storybook Tarot Cards Showcase -->
-  <g transform="translate(888, 326)">
-    <!-- Back Left Card (Twilight Plum Card Back) -->
-    <g transform="translate(-108, 12) rotate(-16)">
-      <rect x="-92" y="-138" width="184" height="276" rx="22" fill="#FBF7F0" stroke="#1B1726" stroke-width="3.5"/>
-      <rect x="-78" y="-124" width="156" height="248" rx="14" fill="url(#ogPlum)"/>
-      <rect x="-66" y="-112" width="132" height="224" rx="10" fill="none" stroke="#E8A838" stroke-width="1.8" stroke-opacity="0.8"/>
-      <path d="M0-68L48 0L0 68L-48 0Z" fill="none" stroke="#E8A838" stroke-width="1.8"/>
-      <path d="M0-24c2.4 12 6 15.6 18 18-12 2.4-15.6 6-18 18-2.4-12-6-15.6-18-18 12-2.4 15.6-6 18-18Z" fill="#E8A838"/>
+  <!-- Right Fanned Storybook Cards -->
+  <g transform="translate(860, 318)">
+    <!-- Back Left Card -->
+    <g transform="rotate(-16) translate(-115, -165)">
+      <rect width="210" height="315" rx="18" fill="#F0E5CF" stroke="#D8C5A5" stroke-width="3"/>
+      <rect x="12" y="12" width="186" height="291" rx="12" fill="#223C36" stroke="#B69A62" stroke-width="1.6"/>
+      <circle cx="105" cy="158" r="44" fill="none" stroke="#D4BA82" stroke-width="1.4" stroke-dasharray="3 4"/>
     </g>
 
-    <!-- Back Right Card (Sage Teal Illustrated Card) -->
-    <g transform="translate(106, 18) rotate(15)">
-      <rect x="-92" y="-138" width="184" height="276" rx="22" fill="#FBF7F0" stroke="#1B1726" stroke-width="3.5"/>
-      <rect x="-78" y="-124" width="156" height="248" rx="14" fill="#2F8F83"/>
-      <circle cx="0" cy="-34" r="42" fill="#E8A838" fill-opacity="0.9"/>
-      <path d="M-78 46c36-38 78-38 156 0v78h-156Z" fill="#1B1726" fill-opacity="0.32"/>
-      <path d="M-78 76c48-28 96-28 156 0v48h-156Z" fill="#231C35" fill-opacity="0.55"/>
+    <!-- Back Right Card -->
+    <g transform="rotate(14) translate(-90, -150)">
+      <rect width="210" height="315" rx="18" fill="#F0E5CF" stroke="#D8C5A5" stroke-width="3"/>
+      <rect x="12" y="12" width="186" height="291" rx="12" fill="#0F1F1C" stroke="#B69A62" stroke-width="1.6"/>
+      <path d="M105 90 L145 158 L105 226 L65 158 Z" fill="none" stroke="#B69A62" stroke-width="1.4"/>
     </g>
 
-    <!-- Center Hero Card (Warm Parchment + Coral Emblem) -->
-    <g transform="translate(0, -14) rotate(-2)">
-      <rect x="-104" y="-156" width="208" height="312" rx="24" fill="#FBF7F0" stroke="#1B1726" stroke-width="4"/>
-      <rect x="-88" y="-140" width="176" height="280" rx="16" fill="#F3ECE0" stroke="#E3D7C3" stroke-width="2"/>
-      <!-- Arch motif -->
-      <path d="M-64 116V-44a64 64 0 0 1 128 0v160" fill="none" stroke="#7A63A8" stroke-width="2" stroke-opacity="0.55"/>
-      <!-- Playful Coral Ribbon Stamp -->
-      <path d="M-48 20c0-36 22-60 48-60s48 24 48 60c0 32-20 52-48 52-20 0-36-10-42-25" fill="url(#ogCoral)" stroke="#1B1726" stroke-width="5" stroke-linecap="round"/>
-      <path d="M0-24v56c0 10-6.5 16.5-15 16.5" fill="none" stroke="#FBF7F0" stroke-width="6" stroke-linecap="round"/>
-      <circle cx="0" cy="-76" r="10" fill="#2F8F83"/>
-      <text x="0" y="114" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-size="22" font-weight="800" letter-spacing="3" fill="#1B1726">LICK IT</text>
-    </g>
+    <!-- Hero Center Card -->
+    <g transform="rotate(-2) translate(-108, -172)">
+      <rect width="224" height="336" rx="20" fill="#F0E5CF" stroke="#D8C5A5" stroke-width="3"/>
+      <rect x="12" y="12" width="200" height="312" rx="14" fill="#172B27" stroke="url(#og-gold)" stroke-width="2.5"/>
+      <rect x="22" y="22" width="180" height="292" rx="10" fill="none" stroke="#B69A62" stroke-width="1" stroke-opacity="0.7"/>
 
-    <!-- Floating Marigold Celestial Spark -->
-    <path d="M138-184c4 22 10 28 32 32-22 4-28 10-32 32-4-22-10-28-32-32 22-4 28-10 32-32Z" fill="url(#ogGold)" stroke="#1B1726" stroke-width="2.5" stroke-linejoin="round"/>
-    <circle cx="-174" cy="-148" r="8" fill="#E8543E"/>
-    <circle cx="176" cy="156" r="6" fill="#7A63A8"/>
+      <!-- Crescent -->
+      <path d="M116 56 A20 20 0 1 0 116 96 A15 15 0 1 1 116 56 Z" fill="url(#og-gold)"/>
+
+      <!-- Burgundy Center Medallion -->
+      <ellipse cx="112" cy="178" rx="54" ry="70" fill="url(#og-burgundy)" stroke="url(#og-gold)" stroke-width="2.5"/>
+      <text x="112" y="174" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-size="28" font-weight="700" letter-spacing="2" fill="#F0E5CF">LICK</text>
+      <text x="112" y="206" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-size="25" font-weight="700" letter-spacing="4" fill="#D4BA82">IT</text>
+
+      <!-- Bottom star -->
+      <path d="M112 270 L115 278 L123 281 L115 284 L112 292 L109 284 L101 281 L109 278 Z" fill="#D4BA82"/>
+    </g>
   </g>
 </svg>

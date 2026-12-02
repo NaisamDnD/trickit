@@ -1,34 +1,64 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-canvas: var(--bg-canvas);
-  --color-surface: var(--bg-surface);
-  --color-ink: var(--ink-primary);
-  --color-plum: var(--ink-secondary);
-  --color-card-back: var(--card-back-bg);
-  --color-coral: var(--accent-coral);
-  --color-gold: var(--accent-gold);
-  --color-teal: var(--accent-teal);
-  --color-lavender: var(--accent-lavender);
-  --color-sand: var(--border-sand);
+  /* Enchanted Storybook Tokens */
+  --color-forest: var(--forest);
+  --color-forest-deep: var(--forest-deep);
+  --color-forest-light: var(--forest-light);
+  --color-parchment: var(--parchment);
+  --color-parchment-light: var(--parchment-light);
+  --color-aged-paper: var(--aged-paper);
+  --color-gold: var(--gold);
+  --color-gold-light: var(--gold-light);
+  --color-burgundy: var(--burgundy);
+  --color-burgundy-deep: var(--burgundy-deep);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
 
-  --font-serif: var(--font-fraunces), Georgia, "Times New Roman", serif;
-  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+  /* Backward-compatible semantic aliases */
+  --color-canvas: var(--parchment);
+  --color-surface: var(--parchment-light);
+  --color-plum: var(--ink-muted);
+  --color-card-back: var(--forest);
+  --color-coral: var(--burgundy);
+  --color-teal: var(--forest-light);
+  --color-lavender: var(--gold);
+  --color-sand: var(--aged-paper);
+
+  /* Typography */
+  --font-display: var(--font-display), Georgia, "Times New Roman", serif;
+  --font-literary: var(--font-literary), Georgia, "Times New Roman", serif;
+  --font-serif: var(--font-display), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-sans), system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 :root {
-  /* Palette */
-  --bg-canvas: #FBF7F0;
-  --bg-surface: #F3ECE0;
-  --ink-primary: #1B1726;
-  --ink-secondary: #2E2640;
-  --card-back-bg: #231C35;
-  --accent-coral: #E8543E;
-  --accent-gold: #E8A838;
-  --accent-teal: #2F8F83;
-  --accent-lavender: #7A63A8;
-  --border-sand: #E3D7C3;
+  /* Enchanted Storybook Palette */
+  --forest: #172B27;
+  --forest-deep: #0F1F1C;
+  --forest-light: #223C36;
+  --parchment: #F0E5CF;
+  --parchment-light: #F7EFE0;
+  --aged-paper: #D8C5A5;
+  --gold: #B69A62;
+  --gold-light: #D4BA82;
+  --burgundy: #713D46;
+  --burgundy-deep: #572C34;
+  --ink: #342820;
+  --ink-muted: #645244;
+
+  /* Legacy CSS variable aliases */
+  --bg-canvas: var(--parchment);
+  --bg-surface: var(--parchment-light);
+  --ink-primary: var(--ink);
+  --ink-secondary: var(--ink-muted);
+  --card-back-bg: var(--forest);
+  --accent-coral: var(--burgundy);
+  --accent-gold: var(--gold);
+  --accent-teal: var(--forest-light);
+  --accent-lavender: var(--gold);
+  --border-sand: var(--aged-paper);
 
   /* Radii */
   --radius-sm: 10px;
@@ -37,10 +67,11 @@
   --radius-card: 18px;
   --radius-pill: 9999px;
 
-  /* Tactile Tabletop Shadows */
-  --shadow-card: 0 8px 20px -6px rgba(27, 23, 38, 0.16), 0 2px 6px -1px rgba(27, 23, 38, 0.08);
-  --shadow-card-hover: 0 18px 34px -8px rgba(27, 23, 38, 0.24), 0 6px 12px -2px rgba(27, 23, 38, 0.10);
-  --shadow-panel: 0 4px 16px -4px rgba(27, 23, 38, 0.08);
+  /* Tactile Tabletop & Folio Shadows */
+  --shadow-card: 0 10px 24px -6px rgba(15, 31, 28, 0.36), 0 3px 8px -2px rgba(15, 31, 28, 0.22);
+  --shadow-card-hover: 0 22px 38px -8px rgba(15, 31, 28, 0.48), 0 8px 16px -4px rgba(15, 31, 28, 0.28);
+  --shadow-panel: 0 10px 30px -10px rgba(15, 31, 28, 0.32), 0 2px 8px -2px rgba(52, 40, 32, 0.12);
+  --shadow-wax: 0 6px 16px -4px rgba(87, 44, 52, 0.55), inset 0 1px 0 rgba(247, 239, 224, 0.28);
 
   /* Motion */
   --ease-card: cubic-bezier(0.22, 1, 0.36, 1);
@@ -50,26 +81,31 @@
 
 /* High contrast accessibility mode */
 html[data-high-contrast="true"] {
-  --bg-canvas: #FFFDF8;
-  --bg-surface: #EFE6D5;
-  --ink-primary: #0F0C17;
-  --ink-secondary: #1D172B;
-  --border-sand: #B9A78B;
-  --accent-coral: #C93A25;
-  --accent-teal: #1E6E64;
+  --forest: #0E1D1A;
+  --forest-deep: #07110F;
+  --forest-light: #1A332D;
+  --parchment: #FAF4E8;
+  --parchment-light: #FFFDF7;
+  --aged-paper: #A9936F;
+  --gold: #9E7E42;
+  --gold-light: #E2C687;
+  --burgundy: #622B35;
+  --burgundy-deep: #461C24;
+  --ink: #1B130D;
+  --ink-muted: #423328;
 }
 
 /* Base layout */
 html {
-  background-color: var(--bg-canvas);
-  color: var(--ink-primary);
+  background-color: var(--forest);
+  color: var(--ink);
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background-color: var(--bg-canvas);
-  color: var(--ink-primary);
+  background-color: var(--forest);
+  color: var(--ink);
   font-family: var(--font-sans);
   min-height: 100dvh;
   overflow-x: hidden;
@@ -83,13 +119,87 @@ body::before {
   inset: 0;
   pointer-events: none;
   z-index: 40;
-  opacity: 0.035;
+  opacity: 0.032;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ============================================================
+   Enchanted Storybook Surfaces & Ornamental Utilities
+   ============================================================ */
+
+/* Tactile Antique Parchment fiber texture */
+.surface-parchment {
+  background-color: var(--parchment);
+  background-image:
+    radial-gradient(ellipse at 20% 0%, rgba(247, 239, 224, 0.75) 0%, transparent 60%),
+    radial-gradient(ellipse at 85% 100%, rgba(216, 197, 165, 0.48) 0%, transparent 62%),
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)' opacity='0.045'/%3E%3C/svg%3E");
+  color: var(--ink);
+}
+
+/* Deep Atmospheric Woodland Velvet Tabletop */
+.surface-forest {
+  background-color: var(--forest);
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(34, 60, 54, 0.85) 0%, rgba(23, 43, 39, 0.94) 55%, rgba(15, 31, 28, 1) 100%),
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='v'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23v)' opacity='0.05'/%3E%3C/svg%3E");
+  color: var(--parchment);
+}
+
+/* Gilded Ornamental Double Frame */
+.storybook-frame {
+  position: relative;
+  border: 1px solid rgba(182, 154, 98, 0.55);
+  box-shadow:
+    inset 0 0 0 4px rgba(240, 229, 207, 0.06),
+    inset 0 0 0 5px rgba(182, 154, 98, 0.25),
+    var(--shadow-panel);
+}
+
+/* Embossed Burgundy Wax-Seal Primary Button */
+.wax-seal-btn {
+  background: linear-gradient(160deg, #834853 0%, var(--burgundy) 52%, var(--burgundy-deep) 100%);
+  color: var(--parchment-light);
+  border: 1px solid rgba(212, 186, 130, 0.45);
+  box-shadow: var(--shadow-wax);
+  transition: transform 180ms var(--ease-card), filter 180ms ease, box-shadow 180ms ease;
+}
+
+.wax-seal-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow: 0 10px 22px -4px rgba(87, 44, 52, 0.65), inset 0 1px 0 rgba(247, 239, 224, 0.35);
+  transform: translateY(-1px);
+}
+
+.wax-seal-btn:active:not(:disabled) {
+  transform: translateY(0.5px);
+  filter: brightness(0.97);
+}
+
+/* Antique Gold Hairline Rule */
+.gold-hairline {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(182, 154, 98, 0.35) 15%,
+    rgba(212, 186, 130, 0.8) 50%,
+    rgba(182, 154, 98, 0.35) 85%,
+    transparent 100%
+  );
 }
 
 /* Editorial typography helpers */
 .font-display {
-  font-family: var(--font-serif);
+  font-family: var(--font-display), Georgia, "Times New Roman", serif;
+}
+
+.font-literary {
+  font-family: var(--font-literary), Georgia, "Times New Roman", serif;
+}
+
+.font-sans {
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
 }
 
 .font-code {
@@ -127,23 +237,23 @@ body::before {
   transform: rotateY(180deg);
 }
 
-/* Custom warm parchment scrollbar */
+/* Custom warm storybook scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--bg-canvas);
+  background: var(--forest-deep);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border-sand);
+  background: rgba(182, 154, 98, 0.45);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #cbbba0;
+  background: rgba(212, 186, 130, 0.7);
 }
 
 /* Safe-area padding utilities */
@@ -162,7 +272,7 @@ body::before {
 
 /* Focus ring */
 :focus-visible {
-  outline: 2px solid var(--accent-coral);
+  outline: 2px solid var(--gold-light);
   outline-offset: 2px;
 }
 

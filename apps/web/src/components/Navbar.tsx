@@ -36,22 +36,25 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-sand bg-canvas/92 backdrop-blur-md pt-safe">
+      <header className="sticky top-0 z-30 border-b border-[#B69A62]/30 bg-[#172B27]/95 backdrop-blur-md pt-safe shadow-[0_6px_24px_-10px_rgba(15,31,28,0.85)]">
+        {/* Top delicate gilded book-spine hairline */}
+        <div className="gold-hairline opacity-70" />
+
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           {/* Brand Logo */}
           <Link
             href="/"
-            className="flex items-center gap-2 focus-visible:rounded-lg"
+            className="flex items-center gap-2 focus-visible:rounded-lg transition-opacity hover:opacity-95"
             aria-label="LICK IT Home"
           >
             <img
-              src="/brand/logo-primary.svg"
+              src="/brand/logo-primary-light.svg"
               alt="LICK IT"
               className="h-9 sm:h-10 w-auto"
             />
           </Link>
 
-          {/* Desktop Nav */}
+          {/* Desktop Literary Navigation */}
           <nav className="hidden md:flex items-center gap-1" aria-label="Primary navigation">
             {navLinks.map(({ href, label, icon: Icon }) => {
               const active = pathname === href;
@@ -59,36 +62,38 @@ export function Navbar() {
                 <Link
                   key={href}
                   href={href}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition-all ${
                     active
-                      ? 'bg-surface text-coral border border-sand'
-                      : 'text-plum hover:bg-surface/70 hover:text-ink'
+                      ? 'bg-[#223C36] text-[#F7EFE0] border border-[#B69A62]/55 shadow-[inset_0_1px_0_rgba(247,239,224,0.12)]'
+                      : 'text-[#D8C5A5] border border-transparent hover:bg-[#223C36]/60 hover:text-[#F7EFE0]'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className={`h-4 w-4 ${active ? 'text-[#D4BA82]' : 'text-[#B69A62]'}`} />
                   {label}
                 </Link>
               );
             })}
 
+            <span aria-hidden="true" className="mx-1 h-4 w-px bg-[#B69A62]/30" />
+
             <button
               type="button"
               onClick={() => setHowToOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold text-plum hover:bg-surface/70 hover:text-ink transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium text-[#D8C5A5] border border-transparent hover:bg-[#223C36]/60 hover:text-[#F7EFE0] transition-colors cursor-pointer"
             >
-              <BookOpen className="h-4 w-4" />
+              <BookOpen className="h-4 w-4 text-[#B69A62]" />
               How to Play
             </button>
           </nav>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             {gameState && !pathname.startsWith('/room/') && (
               <Link
                 href={`/room/${gameState.roomCode}`}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-teal/15 border border-teal/30 px-3 py-1.5 text-xs font-bold text-teal hover:bg-teal/20 transition"
+                className="wax-seal-btn hidden sm:inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-wide"
               >
-                <span className="h-2 w-2 rounded-full bg-teal animate-pulse" />
+                <span className="h-2 w-2 rounded-full bg-[#D4BA82] animate-pulse" />
                 Return to {gameState.roomCode}
               </Link>
             )}
@@ -98,12 +103,12 @@ export function Navbar() {
               onClick={toggleMute}
               aria-label={preferences.muted ? 'Unmute sound effects' : 'Mute sound effects'}
               title={preferences.muted ? 'Sound Muted' : 'Sound On'}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-sand bg-surface text-ink hover:bg-sand/50 transition-colors cursor-pointer"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#B69A62]/40 bg-[#0F1F1C]/80 text-[#F0E5CF] hover:border-[#D4BA82]/75 hover:bg-[#223C36] transition-colors cursor-pointer"
             >
               {preferences.muted ? (
-                <VolumeX className="h-4 w-4 text-plum/60" />
+                <VolumeX className="h-4 w-4 text-[#D8C5A5]/60" />
               ) : (
-                <Volume2 className="h-4 w-4 text-coral" />
+                <Volume2 className="h-4 w-4 text-[#D4BA82]" />
               )}
             </button>
 
@@ -112,7 +117,7 @@ export function Navbar() {
               onClick={() => setMobileOpen((v) => !v)}
               aria-label="Toggle navigation menu"
               aria-expanded={mobileOpen}
-              className="flex md:hidden h-10 w-10 items-center justify-center rounded-full border border-sand bg-surface text-ink hover:bg-sand/50 transition-colors cursor-pointer"
+              className="flex md:hidden h-10 w-10 items-center justify-center rounded-full border border-[#B69A62]/40 bg-[#0F1F1C]/80 text-[#F0E5CF] hover:border-[#D4BA82]/75 hover:bg-[#223C36] transition-colors cursor-pointer"
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -121,7 +126,7 @@ export function Navbar() {
 
         {/* Mobile Drawer */}
         {mobileOpen && (
-          <div className="md:hidden border-t border-sand bg-canvas px-4 py-3 space-y-1 shadow-lg">
+          <div className="md:hidden border-t border-[#B69A62]/30 bg-[#0F1F1C] px-4 py-3.5 space-y-1.5 shadow-2xl">
             {navLinks.map(({ href, label, icon: Icon }) => {
               const active = pathname === href;
               return (
@@ -129,11 +134,13 @@ export function Navbar() {
                   key={href}
                   href={href}
                   onClick={() => setMobileOpen(false)}
-                  className={`flex items-center gap-2.5 rounded-2xl px-4 py-2.5 text-sm font-semibold ${
-                    active ? 'bg-surface text-coral' : 'text-ink hover:bg-surface/60'
+                  className={`flex items-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
+                    active
+                      ? 'bg-[#223C36] text-[#F7EFE0] border border-[#B69A62]/50'
+                      : 'text-[#D8C5A5] hover:bg-[#223C36]/60 hover:text-[#F7EFE0]'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className={`h-4 w-4 ${active ? 'text-[#D4BA82]' : 'text-[#B69A62]'}`} />
                   {label}
                 </Link>
               );
@@ -144,17 +151,18 @@ export function Navbar() {
                 setMobileOpen(false);
                 setHowToOpen(true);
               }}
-              className="flex w-full items-center gap-2.5 rounded-2xl px-4 py-2.5 text-sm font-semibold text-ink hover:bg-surface/60 cursor-pointer"
+              className="flex w-full items-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-[#D8C5A5] hover:bg-[#223C36]/60 hover:text-[#F7EFE0] cursor-pointer"
             >
-              <BookOpen className="h-4 w-4" />
+              <BookOpen className="h-4 w-4 text-[#B69A62]" />
               How to Play
             </button>
             {gameState && !pathname.startsWith('/room/') && (
               <Link
                 href={`/room/${gameState.roomCode}`}
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center justify-center gap-2 rounded-2xl bg-teal/15 border border-teal/30 px-4 py-2.5 text-sm font-bold text-teal"
+                className="wax-seal-btn mt-2 flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold"
               >
+                <span className="h-2 w-2 rounded-full bg-[#D4BA82] animate-pulse" />
                 Return to Room {gameState.roomCode}
               </Link>
             )}

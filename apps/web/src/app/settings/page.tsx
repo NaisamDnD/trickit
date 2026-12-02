@@ -3,16 +3,22 @@
 import React from 'react';
 import Link from 'next/link';
 import {
+  ArrowRight,
   Contrast,
   Eye,
-  Settings as SettingsIcon,
   Sparkles,
-  User,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { useGame } from '@/lib/game-store';
 import { playSound, type SoundEffect } from '@/lib/sound';
+import { AvatarBadge } from '@/components/AvatarBadge';
+import {
+  ChapterDivider,
+  PageTurnShell,
+  ParchmentSheet,
+  WoodlandHorizon,
+} from '@/components/StorybookOrnaments';
 
 const PREVIEW_SOUNDS: { effect: SoundEffect; label: string }[] = [
   { effect: 'cardSelect', label: 'Card Tap' },
@@ -26,172 +32,218 @@ export default function SettingsPage() {
   const { preferences, updatePreferences, identity } = useGame();
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-      <div>
-        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em] text-coral">
-          <SettingsIcon className="h-3.5 w-3.5" />
-          Preferences
-        </span>
-        <h1 className="mt-1 font-display text-3xl sm:text-4xl font-extrabold text-ink">
-          Tabletop Settings
-        </h1>
-        <p className="mt-1.5 text-sm text-plum/80">
-          Tailor sound effects, motion, and contrast for your ideal game night.
-        </p>
-      </div>
-
-      {/* Sound Controls */}
-      <section className="rounded-3xl border border-sand bg-surface/80 p-6 shadow-panel space-y-5">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-coral/15 text-coral">
-              {preferences.muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
-            </div>
-            <div>
-              <h2 className="font-display text-lg font-bold text-ink">Sound Effects</h2>
-              <p className="text-xs text-plum/75">
-                Synthesized Web Audio chimes for card flips, votes, and victories.
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            role="switch"
-            aria-checked={!preferences.muted}
-            onClick={() => updatePreferences({ muted: !preferences.muted })}
-            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-              !preferences.muted ? 'bg-teal' : 'bg-sand'
-            }`}
-          >
-            <span
-              className={`inline-block h-5 w-5 transform rounded-full bg-canvas shadow-sm transition-transform ${
-                !preferences.muted ? 'translate-x-6' : 'translate-x-1'
-              }`}
-            />
-          </button>
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-plum/80">
-            <label htmlFor="settings-volume">Master Volume</label>
-            <span className="font-code text-ink">{Math.round(preferences.volume * 100)}%</span>
-          </div>
-          <input
-            id="settings-volume"
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            disabled={preferences.muted}
-            value={preferences.volume}
-            onChange={(e) => updatePreferences({ volume: Number(e.target.value) })}
-            className="mt-2 w-full accent-coral disabled:opacity-40 cursor-pointer"
+    <PageTurnShell chapterKey="settings" className="min-h-[calc(100dvh-4rem)] bg-[#0F1F1C] overflow-x-hidden">
+      {/* Midnight Forest Header Band */}
+      <section className="surface-forest relative overflow-hidden border-b border-[#B69A62]/35 px-4 sm:px-6 lg:px-8 pt-10 pb-14 sm:pt-12 sm:pb-16">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-0 h-56 w-[min(90vw,680px)] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(212,186,130,0.18)_0%,transparent_70%)] blur-2xl"
+        />
+        <div className="relative z-10 mx-auto max-w-3xl">
+          <ChapterDivider
+            label="TABLETOP PREFERENCES"
+            tone="dark"
+            className="max-w-md mx-auto sm:mx-0"
           />
+          <h1 className="mt-5 font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-[#F7EFE0]">
+            Tabletop Settings
+          </h1>
+          <p className="mt-2 max-w-xl font-literary text-lg sm:text-xl italic text-[#D8C5A5]">
+            Tailor chimes, gentle motion, and reading contrast for your evening around the cards.
+          </p>
         </div>
+        <WoodlandHorizon className="opacity-70" />
+      </section>
 
-        <div>
-          <span className="block text-xs font-bold uppercase tracking-wider text-plum/75 mb-2">
-            Preview Sounds
-          </span>
-          <div className="flex flex-wrap gap-2">
-            {PREVIEW_SOUNDS.map(({ effect, label }) => (
-              <button
-                key={effect}
-                type="button"
-                onClick={() => playSound(effect, true)}
-                className="rounded-full border border-sand bg-canvas px-3.5 py-1.5 text-xs font-bold text-ink hover:border-coral hover:text-coral transition cursor-pointer"
+      <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-6">
+        {/* Sound Effects */}
+        <ParchmentSheet ornate className="p-6 sm:p-8 space-y-6">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#B69A62]/55 bg-[#172B27] text-[#D4BA82]">
+                {preferences.muted ? (
+                  <VolumeX className="h-5 w-5 text-[#D8C5A5]/65" />
+                ) : (
+                  <Volume2 className="h-5 w-5" />
+                )}
+              </div>
+              <div>
+                <h2 className="font-display text-xl font-bold text-[#172B27]">Sound Effects</h2>
+                <p className="font-literary text-sm italic text-[#645244]">
+                  Synthesized tabletop chimes for card flips, votes, and chapter victories.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-label="Toggle sound effects"
+              aria-checked={!preferences.muted}
+              onClick={() => updatePreferences({ muted: !preferences.muted })}
+              className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+                !preferences.muted
+                  ? 'border-[#B69A62] bg-[#172B27]'
+                  : 'border-[#B69A62]/50 bg-[#D8C5A5]'
+              }`}
+            >
+              <span
+                className={`inline-block h-6 w-6 transform rounded-full shadow-sm transition-transform ${
+                  !preferences.muted
+                    ? 'translate-x-7 bg-[#D4BA82]'
+                    : 'translate-x-1 bg-[#F7EFE0]'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="rounded-2xl border border-[#D8C5A5] bg-[#F7EFE0]/80 p-4">
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="settings-volume"
+                className="font-literary text-xs font-bold uppercase tracking-[0.18em] text-[#645244]"
               >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Accessibility & Motion */}
-      <section className="rounded-3xl border border-sand bg-surface/80 p-6 shadow-panel space-y-5">
-        <div className="flex items-center gap-2">
-          <Eye className="h-4 w-4 text-teal" />
-          <h2 className="font-display text-lg font-bold text-ink">Motion &amp; Accessibility</h2>
-        </div>
-
-        <div className="flex items-center justify-between gap-4 rounded-2xl border border-sand bg-canvas p-4">
-          <div className="flex items-start gap-3">
-            <Sparkles className="h-5 w-5 text-gold mt-0.5 shrink-0" />
-            <div>
-              <h3 className="text-sm font-bold text-ink">Reduced Motion</h3>
-              <p className="text-xs text-plum/75">
-                Minimizes card flip animations and floating transitions across the table.
-              </p>
+                Master Volume
+              </label>
+              <span className="font-code text-xs font-bold text-[#172B27]">
+                {Math.round(preferences.volume * 100)}%
+              </span>
             </div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={preferences.reducedMotion}
-            onClick={() => updatePreferences({ reducedMotion: !preferences.reducedMotion })}
-            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-              preferences.reducedMotion ? 'bg-teal' : 'bg-sand'
-            }`}
-          >
-            <span
-              className={`inline-block h-5 w-5 transform rounded-full bg-canvas shadow-sm transition-transform ${
-                preferences.reducedMotion ? 'translate-x-6' : 'translate-x-1'
-              }`}
+            <input
+              id="settings-volume"
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              disabled={preferences.muted}
+              value={preferences.volume}
+              onChange={(e) => updatePreferences({ volume: Number(e.target.value) })}
+              className="mt-2.5 w-full accent-[#713D46] disabled:opacity-40 cursor-pointer"
             />
-          </button>
-        </div>
-
-        <div className="flex items-center justify-between gap-4 rounded-2xl border border-sand bg-canvas p-4">
-          <div className="flex items-start gap-3">
-            <Contrast className="h-5 w-5 text-lavender mt-0.5 shrink-0" />
-            <div>
-              <h3 className="text-sm font-bold text-ink">High Contrast Mode</h3>
-              <p className="text-xs text-plum/75">
-                Deepens ink tones, borders, and button accents for extra visual clarity.
-              </p>
-            </div>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={preferences.highContrast}
-            onClick={() => updatePreferences({ highContrast: !preferences.highContrast })}
-            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-              preferences.highContrast ? 'bg-teal' : 'bg-sand'
-            }`}
-          >
-            <span
-              className={`inline-block h-5 w-5 transform rounded-full bg-canvas shadow-sm transition-transform ${
-                preferences.highContrast ? 'translate-x-6' : 'translate-x-1'
-              }`}
-            />
-          </button>
-        </div>
-      </section>
 
-      {/* Identity Shortcut */}
-      <section className="rounded-3xl border border-sand bg-surface/80 p-6 shadow-panel flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-lavender/15 text-lavender">
-            <User className="h-5 w-5" />
-          </div>
           <div>
-            <h2 className="font-display text-lg font-bold text-ink">Identity &amp; Account</h2>
-            <p className="text-xs text-plum/75">
-              Currently playing as <strong className="text-ink">{identity.displayName || 'Guest'}</strong>
-              {identity.email ? ` (${identity.email})` : ' (Guest mode)'}.
-            </p>
+            <span className="block font-literary text-xs font-bold uppercase tracking-[0.18em] text-[#645244] mb-2.5">
+              Preview Chimes
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {PREVIEW_SOUNDS.map(({ effect, label }) => (
+                <button
+                  key={effect}
+                  type="button"
+                  onClick={() => playSound(effect, true)}
+                  className="min-h-[40px] rounded-full border border-[#B69A62]/65 bg-[#F7EFE0] px-4 py-1.5 text-xs font-bold text-[#172B27] hover:border-[#713D46] hover:bg-[#713D46] hover:text-[#F7EFE0] transition cursor-pointer"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-        <Link
-          href="/account"
-          className="inline-flex items-center justify-center rounded-full border border-sand bg-canvas px-4 py-2 text-xs font-bold text-ink hover:border-coral transition"
-        >
-          Manage Profile
-        </Link>
-      </section>
-    </div>
+        </ParchmentSheet>
+
+        {/* Motion & Reading Comfort */}
+        <ParchmentSheet ornate className="p-6 sm:p-8 space-y-5">
+          <div className="flex items-center gap-2.5">
+            <Eye className="h-5 w-5 text-[#713D46]" />
+            <h2 className="font-display text-xl font-bold text-[#172B27]">
+              Motion &amp; Reading Comfort
+            </h2>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#D8C5A5] bg-[#F7EFE0]/85 p-4">
+            <div className="flex items-start gap-3">
+              <Sparkles className="h-5 w-5 text-[#B69A62] mt-0.5 shrink-0" />
+              <div>
+                <h3 className="font-display text-base font-bold text-[#172B27]">Reduced Motion</h3>
+                <p className="font-literary text-sm italic text-[#645244]">
+                  Quiets card flip animations, page turns, and floating motions across the table.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-label="Toggle reduced motion"
+              aria-checked={preferences.reducedMotion}
+              onClick={() => updatePreferences({ reducedMotion: !preferences.reducedMotion })}
+              className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+                preferences.reducedMotion
+                  ? 'border-[#B69A62] bg-[#172B27]'
+                  : 'border-[#B69A62]/50 bg-[#D8C5A5]'
+              }`}
+            >
+              <span
+                className={`inline-block h-6 w-6 transform rounded-full shadow-sm transition-transform ${
+                  preferences.reducedMotion
+                    ? 'translate-x-7 bg-[#D4BA82]'
+                    : 'translate-x-1 bg-[#F7EFE0]'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#D8C5A5] bg-[#F7EFE0]/85 p-4">
+            <div className="flex items-start gap-3">
+              <Contrast className="h-5 w-5 text-[#713D46] mt-0.5 shrink-0" />
+              <div>
+                <h3 className="font-display text-base font-bold text-[#172B27]">
+                  High Contrast Mode
+                </h3>
+                <p className="font-literary text-sm italic text-[#645244]">
+                  Deepens ink tones, parchment luminance, and gilded borders for crisp legibility.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-label="Toggle high contrast mode"
+              aria-checked={preferences.highContrast}
+              onClick={() => updatePreferences({ highContrast: !preferences.highContrast })}
+              className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+                preferences.highContrast
+                  ? 'border-[#B69A62] bg-[#172B27]'
+                  : 'border-[#B69A62]/50 bg-[#D8C5A5]'
+              }`}
+            >
+              <span
+                className={`inline-block h-6 w-6 transform rounded-full shadow-sm transition-transform ${
+                  preferences.highContrast
+                    ? 'translate-x-7 bg-[#D4BA82]'
+                    : 'translate-x-1 bg-[#F7EFE0]'
+                }`}
+              />
+            </button>
+          </div>
+        </ParchmentSheet>
+
+        {/* Link to Chronicler's Profile */}
+        <ParchmentSheet className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <AvatarBadge
+              avatarId={identity.avatarId || 'fox'}
+              name={identity.displayName || 'Guest'}
+              size="md"
+            />
+            <div>
+              <h2 className="font-display text-lg font-bold text-[#172B27]">
+                Chronicler&apos;s Profile
+              </h2>
+              <p className="font-literary text-sm italic text-[#645244]">
+                Seated as <strong className="not-italic text-[#172B27]">{identity.displayName || 'Guest'}</strong>
+                {identity.email ? ` (${identity.email})` : ' (Guest mode)'}.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/account"
+            className="wax-seal-btn inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold"
+          >
+            Open Ledger
+            <ArrowRight className="h-4 w-4 text-[#D4BA82]" />
+          </Link>
+        </ParchmentSheet>
+      </div>
+    </PageTurnShell>
   );
 }

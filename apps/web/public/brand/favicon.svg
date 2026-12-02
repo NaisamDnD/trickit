@@ -1,14 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="LICK IT">
-  <title>LICK IT — Favicon</title>
-  <!-- Crisp minimal dark rounded tile -->
-  <rect x="2" y="2" width="60" height="60" rx="15" fill="#1B1726"/>
-  <!-- Back Lavender Card -->
-  <rect x="12" y="13" width="26" height="37" rx="5" transform="rotate(-12 25 31)" fill="#7A63A8"/>
-  <!-- Front Parchment Card -->
-  <rect x="23" y="12" width="28" height="39" rx="5.5" transform="rotate(6 37 31)" fill="#FBF7F0"/>
-  <!-- Bold Coral Curled Mark -->
-  <path d="M29.5 34c0-5.4 3.4-9 7.5-9s7.5 3.6 7.5 9c0 4.8-3.1 7.8-7.5 7.8-3 0-5.4-1.5-6.3-3.8" fill="#E8543E"/>
-  <path d="M37 27.5v8.5c0 1.4-1 2.4-2.2 2.4" stroke="#FBF7F0" stroke-width="2.2" stroke-linecap="round"/>
-  <!-- Gold Spark -->
-  <path d="M51 9c.8 4.4 2 5.6 6.4 6.4-4.4.8-5.6 2-6.4 6.4-.8-4.4-2-5.6-6.4-6.4 4.4-.8 5.6-2 6.4-6.4Z" fill="#E8A838"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <defs>
+    <radialGradient id="fav-bg" cx="50%" cy="38%" r="70%">
+      <stop offset="0%" stop-color="#223C36"/>
+      <stop offset="100%" stop-color="#172B27"/>
+    </radialGradient>
+    <linearGradient id="fav-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E5CFA0"/>
+      <stop offset="100%" stop-color="#B69A62"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Midnight Forest Rounded Crest -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#fav-bg)" stroke="url(#fav-gold)" stroke-width="2.5"/>
+  <rect x="6.5" y="6.5" width="51" height="51" rx="10" fill="none" stroke="#B69A62" stroke-width="1" stroke-opacity="0.65"/>
+
+  <!-- Stylized Card & Crescent -->
+  <rect x="17" y="11" width="30" height="42" rx="5" fill="#0F1F1C" stroke="url(#fav-gold)" stroke-width="1.8"/>
+  <path d="M35 17 A10 10 0 1 0 35 37 A7.4 7.4 0 1 1 35 17 Z" fill="url(#fav-gold)"/>
+  <path d="M37 22 L38.2 25 L41.2 26.2 L38.2 27.4 L37 30.4 L35.8 27.4 L32.8 26.2 L35.8 25 Z" fill="#F7EFE0"/>
+
+  <!-- Burgundy Wax-Seal Diamond -->
+  <path d="M32 39 L37 44 L32 49 L27 44 Z" fill="#713D46" stroke="#D4BA82" stroke-width="1.2"/>
 </svg>

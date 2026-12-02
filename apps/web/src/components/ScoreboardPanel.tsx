@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, Trophy, History } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronUp, Trophy } from 'lucide-react';
 import type { PlayerPublicState, RoundSummary } from '@lick-it/shared';
 import { AvatarBadge } from './AvatarBadge';
+import { ParchmentSheet } from './StorybookOrnaments';
 
 interface ScoreboardPanelProps {
   players: PlayerPublicState[];
@@ -39,16 +40,22 @@ export function ScoreboardPanel({
   }
 
   return (
-    <div className="rounded-3xl border border-sand bg-surface/80 p-4 shadow-panel">
-      <div className="flex items-center justify-between gap-2 mb-3">
+    <ParchmentSheet className="p-4">
+      <div className="flex items-center justify-between gap-2 pb-2.5">
         <div className="flex items-center gap-2">
-          <Trophy className="h-4 w-4 text-gold" />
-          <h3 className="font-display text-base font-bold text-ink">Scoreboard</h3>
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#172B27] text-[#D4BA82] border border-[#B69A62]/50 shadow-xs">
+            <Trophy className="h-3.5 w-3.5" />
+          </span>
+          <h3 className="font-display text-base font-bold text-[#342820]">
+            Chronicle Ledger
+          </h3>
         </div>
-        <span className="font-code text-xs font-semibold text-plum/75 rounded-full bg-canvas border border-sand px-2.5 py-0.5">
-          Goal: {winningScore}
+        <span className="font-code text-[11px] font-bold text-[#645244] rounded-full bg-[#F7EFE0] border border-[#D8C5A5] px-2.5 py-0.5">
+          Goal {winningScore}
         </span>
       </div>
+
+      <div className="gold-hairline mb-3" />
 
       <ul className="space-y-2">
         {sortedPlayers.map((player, index) => {
@@ -60,15 +67,15 @@ export function ScoreboardPanel({
           return (
             <li
               key={player.id}
-              className={`rounded-2xl border p-2.5 transition-colors ${
+              className={`rounded-xl border p-2.5 transition-colors ${
                 isMe
-                  ? 'border-coral/40 bg-canvas'
-                  : 'border-sand/80 bg-canvas/65'
+                  ? 'border-[#713D46]/45 bg-[#F7EFE0]'
+                  : 'border-[#D8C5A5]/85 bg-[#F7EFE0]/55'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="font-code text-xs font-bold text-plum/60 w-4 text-center">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-literary text-xs font-bold text-[#645244]/80 w-4 text-center">
                     {index + 1}
                   </span>
                   <AvatarBadge
@@ -82,11 +89,11 @@ export function ScoreboardPanel({
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate text-sm font-semibold text-ink">
+                      <span className="truncate font-display text-sm font-semibold text-[#342820]">
                         {player.name}
                       </span>
                       {isMe && (
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-coral">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#713D46]">
                           You
                         </span>
                       )}
@@ -96,21 +103,25 @@ export function ScoreboardPanel({
 
                 <div className="flex items-center gap-1.5 shrink-0">
                   {delta !== undefined && delta > 0 && (
-                    <span className="font-code rounded-full bg-teal/15 px-1.5 py-0.5 text-[11px] font-bold text-teal">
+                    <span className="font-code rounded-full bg-[#172B27] border border-[#B69A62]/50 px-1.5 py-0.5 text-[11px] font-bold text-[#D4BA82]">
                       +{delta}
                     </span>
                   )}
-                  <span className="font-code text-sm font-bold text-ink min-w-[2ch] text-right">
+                  <span className="font-code text-sm font-bold text-[#342820] min-w-[2ch] text-right">
                     {player.score}
                   </span>
                 </div>
               </div>
 
               {!compact && (
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-sand/60">
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#D8C5A5]/65">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${
-                      isSt ? 'bg-gold' : isMe ? 'bg-coral' : 'bg-teal'
+                      isSt
+                        ? 'bg-gradient-to-r from-[#B69A62] to-[#D4BA82]'
+                        : isMe
+                          ? 'bg-gradient-to-r from-[#713D46] to-[#9B5865]'
+                          : 'bg-gradient-to-r from-[#223C36] to-[#3B6B5F]'
                     }`}
                     style={{ width: `${pct}%` }}
                   />
@@ -121,22 +132,22 @@ export function ScoreboardPanel({
         })}
       </ul>
 
-      {/* Collapsible Round History */}
+      {/* Collapsible Chapter History */}
       {roundHistory.length > 0 && (
-        <div className="mt-4 border-t border-sand pt-3">
+        <div className="mt-4 pt-3 border-t border-[#D8C5A5]">
           <button
             type="button"
             onClick={() => setShowHistory((s) => !s)}
-            className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-plum/80 hover:text-ink transition cursor-pointer"
+            className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-[0.14em] text-[#645244] hover:text-[#342820] transition cursor-pointer"
           >
             <span className="inline-flex items-center gap-1.5">
-              <History className="h-3.5 w-3.5" />
-              Round History ({roundHistory.length})
+              <BookOpen className="h-3.5 w-3.5 text-[#B69A62]" />
+              Chapter History ({roundHistory.length})
             </span>
             {showHistory ? (
-              <ChevronUp className="h-4 w-4" />
+              <ChevronUp className="h-4 w-4 text-[#B69A62]" />
             ) : (
-              <ChevronDown className="h-4 w-4" />
+              <ChevronDown className="h-4 w-4 text-[#B69A62]" />
             )}
           </button>
 
@@ -144,20 +155,26 @@ export function ScoreboardPanel({
             <div className="mt-2.5 max-h-64 space-y-2 overflow-y-auto pr-1">
               {[...roundHistory].reverse().map((round) => {
                 const st = players.find((p) => p.id === round.storytellerId);
+                const outcomeLabel =
+                  round.outcome === 'ALL_GUESSED'
+                    ? 'All guessed'
+                    : round.outcome === 'NONE_GUESSED'
+                      ? 'None guessed'
+                      : 'Split';
                 return (
                   <div
                     key={round.roundNumber}
-                    className="rounded-xl border border-sand bg-canvas p-2.5 text-xs"
+                    className="rounded-xl border border-[#D8C5A5] bg-[#F7EFE0]/85 p-2.5 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-code font-bold text-plum/70">
-                        R{round.roundNumber}
+                      <span className="font-literary font-bold uppercase tracking-wider text-[#713D46]">
+                        Ch. {round.roundNumber} · {outcomeLabel}
                       </span>
-                      <span className="truncate font-semibold text-ink">
+                      <span className="truncate font-semibold text-[#645244]">
                         {st?.name ?? 'Storyteller'}
                       </span>
                     </div>
-                    <p className="mt-1 font-display italic text-sm text-ink">
+                    <p className="mt-1 font-literary italic text-[15px] leading-snug text-[#342820]">
                       &ldquo;{round.clue}&rdquo;
                     </p>
                     <div className="mt-1.5 flex flex-wrap gap-1">
@@ -168,7 +185,7 @@ export function ScoreboardPanel({
                           return (
                             <span
                               key={b.playerId}
-                              className="rounded-full bg-surface border border-sand px-2 py-0.5 text-[10px] font-semibold text-ink"
+                              className="rounded-full bg-[#F0E5CF] border border-[#D8C5A5] px-2 py-0.5 text-[10px] font-semibold text-[#342820]"
                             >
                               {p?.name ?? 'Player'} +{b.totalDelta}
                             </span>
@@ -182,6 +199,6 @@ export function ScoreboardPanel({
           )}
         </div>
       )}
-    </div>
+    </ParchmentSheet>
   );
 }
