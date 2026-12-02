@@ -1,22 +1,14 @@
 import type { Metadata, Viewport } from 'next';
-import { Fraunces, Cormorant_Garamond, Manrope } from 'next/font/google';
+import { Fraunces, Manrope } from 'next/font/google';
 import './globals.css';
 import { GameProvider } from '@/lib/game-store';
 import { Navbar } from '@/components/Navbar';
 
 const fraunces = Fraunces({
   subsets: ['latin'],
-  weight: ['600', '700', '800'],
-  style: ['normal', 'italic'],
+  weight: ['400', '500'],
+  style: ['normal'],
   variable: '--font-display',
-  display: 'swap',
-});
-
-const cormorantGaramond = Cormorant_Garamond({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  style: ['normal', 'italic'],
-  variable: '--font-literary',
   display: 'swap',
 });
 
@@ -66,10 +58,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${fraunces.variable} ${cormorantGaramond.variable} ${manrope.variable}`}
-    >
+    <html lang="en" className={`${fraunces.variable} ${manrope.variable}`}>
       <body className="antialiased min-h-dvh flex flex-col bg-[#172B27] text-[#342820]">
         <GameProvider>
           <Navbar />

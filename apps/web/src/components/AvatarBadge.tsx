@@ -332,7 +332,7 @@ export function AvatarBadge({
     <div
       className={`relative inline-flex shrink-0 items-center justify-center rounded-full border-2 select-none transition-transform ${SIZE_CLASSES[size]} ${
         isStoryteller
-          ? 'border-[#D4BA82] ring-2 ring-[#B69A62]/45 shadow-[0_0_12px_rgba(212,186,130,0.4)]'
+          ? 'border-[#D4BA82] ring-2 ring-[#B69A62]/45'
           : 'border-[#B69A62]/70 shadow-sm'
       } ${!connected ? 'opacity-60 grayscale' : ''} ${className}`}
       title={name ? `${name} (${preset.name})` : preset.name}
@@ -346,7 +346,7 @@ export function AvatarBadge({
           className="absolute -top-1.5 -right-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#D4BA82]/70 bg-[#172B27] text-[#D4BA82] shadow-sm"
           title="Room Host"
         >
-          <Crown className="h-2.5 w-2.5" />
+          <Crown className="h-2.5 w-2.5" strokeWidth={1.5} />
         </span>
       )}
 
@@ -355,7 +355,7 @@ export function AvatarBadge({
           className="absolute -top-1.5 -left-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#F7EFE0]/70 bg-[#B69A62] text-[#172B27] shadow-sm"
           title="Storyteller"
         >
-          <Sparkles className="h-2.5 w-2.5" />
+          <Sparkles className="h-2.5 w-2.5" strokeWidth={1.5} />
         </span>
       )}
 
@@ -366,7 +366,7 @@ export function AvatarBadge({
           }`}
           title={connected ? 'Online' : 'Disconnected'}
         >
-          {!connected && <WifiOff className="h-2 w-2 text-[#F0E5CF]" />}
+          {!connected && <WifiOff className="h-2 w-2 text-[#F0E5CF]" strokeWidth={1.5} />}
         </span>
       )}
     </div>

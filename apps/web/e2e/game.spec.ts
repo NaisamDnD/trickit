@@ -45,7 +45,7 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
 
     await page.goto('/');
     await expect(page.getByAltText('LICK IT', { exact: true })).toBeVisible();
-    await expect(page.getByText('Server Ready')).toBeVisible();
+    await expect(page.getByText('Server ready')).toBeVisible();
 
     // Sample fanned illustrated cards on landing page
     const showcaseCards = page.locator('img[alt^="LICK IT illustrated card "]');
@@ -94,9 +94,9 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
     try {
       // Player 1 creates a room
       await p1.goto('/');
-      await expect(p1.getByText('Server Ready')).toBeVisible();
+      await expect(p1.getByText('Server ready')).toBeVisible();
       await p1.locator('#home-nickname').fill('Alice');
-      await p1.getByRole('button', { name: 'Create Game Room' }).click();
+      await p1.getByRole('button', { name: 'Create table' }).click();
 
       await expect(p1).toHaveURL(/\/room\/[A-Z0-9]{6}$/);
       const roomUrl = p1.url();
@@ -249,7 +249,7 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
     try {
       // Landing page
       await page.goto('/');
-      await expect(page.getByText('Server Ready')).toBeVisible();
+      await expect(page.getByText('Server ready')).toBeVisible();
       await assertNoHorizontalOverflow(page, 'Landing (/)');
 
       // Mobile nav button is visible & touch-friendly (>= 40px)
@@ -261,7 +261,7 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
       expect(menuBox!.width).toBeGreaterThanOrEqual(40);
 
       // Primary CTA button is touch-friendly (>= 44px)
-      const createBtn = page.getByRole('button', { name: 'Create Game Room' });
+      const createBtn = page.getByRole('button', { name: 'Create table' });
       const createBox = await createBtn.boundingBox();
       expect(createBox).not.toBeNull();
       expect(createBox!.height).toBeGreaterThanOrEqual(44);
@@ -273,9 +273,9 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
 
       // Create an active room on mobile and check zero horizontal overflow
       await page.goto('/');
-      await expect(page.getByText('Server Ready')).toBeVisible();
+      await expect(page.getByText('Server ready')).toBeVisible();
       await page.locator('#home-nickname').fill('MobileHost');
-      await page.getByRole('button', { name: 'Create Game Room' }).click();
+      await page.getByRole('button', { name: 'Create table' }).click();
       await expect(page).toHaveURL(/\/room\/[A-Z0-9]{6}$/);
       await expect(page.getByText('Seated Players (1 /')).toBeVisible();
       await assertNoHorizontalOverflow(page, 'Active Room (/room/[code])');

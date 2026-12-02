@@ -63,62 +63,36 @@ export function BotanicalCorner({ position, className = '' }: BotanicalCornerPro
 export interface ChapterDividerProps {
   label?: string;
   tone?: 'light' | 'dark';
+  serif?: boolean;
   className?: string;
 }
 
 export function ChapterDivider({
   label,
   tone = 'dark',
+  serif = true,
   className = '',
 }: ChapterDividerProps) {
   const isLight = tone === 'light';
-  const strokeColor = isLight ? 'text-[#B69A62]' : 'text-[#D4BA82]';
-  const textColor = isLight ? 'text-[#645244]' : 'text-[#D8C5A5]';
+  const textColor = isLight ? 'text-[#8A6F3E]' : 'text-[#B69A62]';
 
   return (
     <div
-      className={`flex items-center justify-center gap-3 select-none ${className}`}
+      className={`flex items-center justify-center select-none ${className}`}
       role={label ? 'separator' : undefined}
       aria-label={label}
     >
-      <div className="gold-hairline flex-1 max-w-[140px]" />
-      <div className={`flex items-center gap-2 ${strokeColor}`}>
-        <svg aria-hidden="true" viewBox="0 0 24 16" className="h-3.5 w-5" fill="none">
-          <path
-            d="M10 2 A6 6 0 1 0 10 14 A4.5 4.5 0 1 1 10 2 Z"
-            fill="currentColor"
-          />
-          <path
-            d="M17 4 L18 7 L21 8 L18 9 L17 12 L16 9 L13 8 L16 7 Z"
-            fill="currentColor"
-          />
-        </svg>
-        {label && (
-          <span
-            className={`font-literary text-xs sm:text-sm font-semibold uppercase tracking-[0.22em] ${textColor}`}
-          >
-            {label}
-          </span>
-        )}
-        {label && (
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 16"
-            className="h-3.5 w-5 -scale-x-100"
-            fill="none"
-          >
-            <path
-              d="M10 2 A6 6 0 1 0 10 14 A4.5 4.5 0 1 1 10 2 Z"
-              fill="currentColor"
-            />
-            <path
-              d="M17 4 L18 7 L21 8 L18 9 L17 12 L16 9 L13 8 L16 7 Z"
-              fill="currentColor"
-            />
-          </svg>
-        )}
-      </div>
-      <div className="gold-hairline flex-1 max-w-[140px]" />
+      {label && (
+        <span
+          className={
+            serif
+              ? `font-display text-[15px] font-normal ${textColor}`
+              : `font-sans text-sm font-medium ${textColor}`
+          }
+        >
+          {label}
+        </span>
+      )}
     </div>
   );
 }
@@ -271,11 +245,6 @@ export function ParchmentSheet({
     <div
       className={`surface-parchment relative rounded-2xl border border-[#D8C5A5] text-[#342820] shadow-[0_14px_34px_-12px_rgba(15,31,28,0.45),0_2px_8px_-2px_rgba(52,40,32,0.16)] ${className}`}
     >
-      {/* Subtle inner aged-paper double rule */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-[6px] rounded-[12px] border border-[#B69A62]/30"
-      />
       {ornate && (
         <>
           <BotanicalCorner position="tl" />

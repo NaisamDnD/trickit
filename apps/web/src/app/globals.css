@@ -27,7 +27,6 @@
 
   /* Typography */
   --font-display: var(--font-display), Georgia, "Times New Roman", serif;
-  --font-literary: var(--font-literary), Georgia, "Times New Roman", serif;
   --font-serif: var(--font-display), Georgia, "Times New Roman", serif;
   --font-sans: var(--font-sans), system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -71,7 +70,6 @@
   --shadow-card: 0 10px 24px -6px rgba(15, 31, 28, 0.36), 0 3px 8px -2px rgba(15, 31, 28, 0.22);
   --shadow-card-hover: 0 22px 38px -8px rgba(15, 31, 28, 0.48), 0 8px 16px -4px rgba(15, 31, 28, 0.28);
   --shadow-panel: 0 10px 30px -10px rgba(15, 31, 28, 0.32), 0 2px 8px -2px rgba(52, 40, 32, 0.12);
-  --shadow-wax: 0 6px 16px -4px rgba(87, 44, 52, 0.55), inset 0 1px 0 rgba(247, 239, 224, 0.28);
 
   /* Motion */
   --ease-card: cubic-bezier(0.22, 1, 0.36, 1);
@@ -161,18 +159,15 @@ body::before {
   background: linear-gradient(160deg, #834853 0%, var(--burgundy) 52%, var(--burgundy-deep) 100%);
   color: var(--parchment-light);
   border: 1px solid rgba(212, 186, 130, 0.45);
-  box-shadow: var(--shadow-wax);
-  transition: transform 180ms var(--ease-card), filter 180ms ease, box-shadow 180ms ease;
+  box-shadow: 0 1px 2px rgba(10, 18, 16, 0.35), inset 0 1px 0 rgba(247, 239, 224, 0.18);
+  transition: filter 160ms ease;
 }
 
 .wax-seal-btn:hover:not(:disabled) {
-  filter: brightness(1.08);
-  box-shadow: 0 10px 22px -4px rgba(87, 44, 52, 0.65), inset 0 1px 0 rgba(247, 239, 224, 0.35);
-  transform: translateY(-1px);
+  filter: brightness(1.07);
 }
 
 .wax-seal-btn:active:not(:disabled) {
-  transform: translateY(0.5px);
   filter: brightness(0.97);
 }
 
@@ -192,10 +187,6 @@ body::before {
 /* Editorial typography helpers */
 .font-display {
   font-family: var(--font-display), Georgia, "Times New Roman", serif;
-}
-
-.font-literary {
-  font-family: var(--font-literary), Georgia, "Times New Roman", serif;
 }
 
 .font-sans {
