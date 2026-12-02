@@ -13,10 +13,18 @@ export interface MusicSettings {
   volume: number;
 }
 
+const UNLOCK_EVENTS: Array<keyof DocumentEventMap> = [
+  'click',
+  'pointerdown',
+  'touchend',
+  'keydown',
+];
+
 let audioEl: HTMLAudioElement | null = null;
 let unlockAttached = false;
 let desiredEnabled = DEFAULT_MUSIC_ENABLED;
 let desiredVolume = DEFAULT_MUSIC_VOLUME;
+let syncGeneration = 0;
 
 export function getMusicSettings(): MusicSettings {
   if (typeof window === 'undefined') {
@@ -55,38 +63,68 @@ function ensureAudio(): HTMLAudioElement | null {
   return audioEl;
 }
 
-function handleUserUnlock(): void {
-  detachUnlockListeners();
+function attemptPlay(gen: number): void {
   if (!desiredEnabled || desiredVolume <= 0.001) return;
   const el = ensureAudio();
   if (!el) return;
+
+  el.muted = false;
   el.volume = desiredVolume;
-  void el.play().catch(() => {
-    // Re-attach if playback was still blocked
-    attachUnlockListeners();
-  });
+
+  if (!el.paused) {
+    detachUnlockListeners();
+    return;
+  }
+
+  const playPromise = el.play();
+  if (playPromise && typeof playPromise.then === 'function') {
+    playPromise
+      .then(() => {
+        if (gen !== syncGeneration || !desiredEnabled || desiredVolume <= 0.001) {
+          el.pause();
+          return;
+        }
+        detachUnlockListeners();
+      })
+      .catch(() => {
+        if (gen !== syncGeneration || !desiredEnabled || desiredVolume <= 0.001) return;
+        attachUnlockListeners();
+      });
+  }
+}
+
+function handleUserUnlock(): void {
+  if (!desiredEnabled || desiredVolume <= 0.001) {
+    detachUnlockListeners();
+    return;
+  }
+  attemptPlay(syncGeneration);
 }
 
 function attachUnlockListeners(): void {
-  if (typeof window === 'undefined' || unlockAttached) return;
+  if (typeof document === 'undefined' || unlockAttached) return;
   unlockAttached = true;
-  window.addEventListener('pointerdown', handleUserUnlock, { passive: true });
-  window.addEventListener('keydown', handleUserUnlock, { passive: true });
+  for (const evt of UNLOCK_EVENTS) {
+    document.addEventListener(evt, handleUserUnlock, { capture: true, passive: true });
+  }
 }
 
 function detachUnlockListeners(): void {
-  if (typeof window === 'undefined' || !unlockAttached) return;
+  if (typeof document === 'undefined' || !unlockAttached) return;
   unlockAttached = false;
-  window.removeEventListener('pointerdown', handleUserUnlock);
-  window.removeEventListener('keydown', handleUserUnlock);
+  for (const evt of UNLOCK_EVENTS) {
+    document.removeEventListener(evt, handleUserUnlock, { capture: true });
+  }
 }
 
 /**
  * Synchronize the persistent background soundtrack player with user preferences.
- * Respects browser autoplay policies by seamlessly starting on the first interaction
- * if autoplay is blocked.
+ * Attempts immediate playback on load; if blocked by browser autoplay policy,
+ * starts seamlessly on the very first click, tap, or keypress anywhere on the page.
  */
 export function syncBackgroundMusic(settings: MusicSettings): void {
+  syncGeneration += 1;
+  const gen = syncGeneration;
   desiredEnabled = settings.enabled;
   desiredVolume = Math.min(1, Math.max(0, settings.volume));
 
@@ -103,22 +141,13 @@ export function syncBackgroundMusic(settings: MusicSettings): void {
     return;
   }
 
-  const el = ensureAudio();
-  if (!el) return;
-  el.volume = desiredVolume;
-
-  if (el.paused) {
-    const playPromise = el.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch(() => {
-        // Browser blocked autoplay before user gesture — start on first click/tap/key
-        attachUnlockListeners();
-      });
-    }
-  }
+  // Attach gesture unlock proactively so even a fast first click before play() rejects starts playback
+  attachUnlockListeners();
+  attemptPlay(gen);
 }
 
 export function stopBackgroundMusic(): void {
+  syncGeneration += 1;
   detachUnlockListeners();
   if (audioEl && !audioEl.paused) {
     audioEl.pause();
