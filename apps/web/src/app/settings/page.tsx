@@ -6,11 +6,13 @@ import {
   ArrowRight,
   Contrast,
   Eye,
+  Music,
   Sparkles,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { useGame } from '@/lib/game-store';
+import { SOUNDTRACK_TITLE } from '@/lib/music';
 import { playSound, type SoundEffect } from '@/lib/sound';
 import { AvatarBadge } from '@/components/AvatarBadge';
 import {
@@ -56,6 +58,74 @@ export default function SettingsPage() {
       </section>
 
       <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-6">
+        {/* Background Soundtrack */}
+        <ParchmentSheet className="p-6 sm:p-8 space-y-5">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#B69A62]/55 bg-[#172B27] text-[#D4BA82]">
+                <Music
+                  className={`h-5 w-5 ${preferences.musicEnabled ? '' : 'opacity-50'}`}
+                  strokeWidth={1.5}
+                />
+              </div>
+              <div>
+                <h2 className="font-display text-xl font-medium text-[#172B27]">
+                  Background Music
+                </h2>
+                <p className="font-sans text-sm text-[#645244]">
+                  Looping ambient soundtrack — {SOUNDTRACK_TITLE}.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-label="Toggle background music"
+              aria-checked={preferences.musicEnabled}
+              onClick={() => updatePreferences({ musicEnabled: !preferences.musicEnabled })}
+              className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+                preferences.musicEnabled
+                  ? 'border-[#B69A62] bg-[#172B27]'
+                  : 'border-[#B69A62]/50 bg-[#D8C5A5]'
+              }`}
+            >
+              <span
+                className={`inline-block h-6 w-6 transform rounded-full shadow-sm transition-transform ${
+                  preferences.musicEnabled
+                    ? 'translate-x-7 bg-[#D4BA82]'
+                    : 'translate-x-1 bg-[#F7EFE0]'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="rounded-2xl border border-[#D8C5A5] bg-[#F7EFE0]/80 p-4">
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="settings-music-volume"
+                className="font-sans text-[13px] font-medium text-[#645244]"
+              >
+                Music volume
+              </label>
+              <span className="font-sans text-[13px] font-medium tabular-nums text-[#172B27]">
+                {Math.round(preferences.musicVolume * 100)}%
+              </span>
+            </div>
+            <input
+              id="settings-music-volume"
+              type="range"
+              min={0}
+              max={1}
+              step={0.02}
+              disabled={!preferences.musicEnabled}
+              value={preferences.musicVolume}
+              onChange={(e) => updatePreferences({ musicVolume: Number(e.target.value) })}
+              className="mt-2.5 w-full accent-[#713D46] disabled:opacity-40 cursor-pointer"
+            />
+          </div>
+        </ParchmentSheet>
+
         {/* Sound Effects */}
         <ParchmentSheet ornate className="p-6 sm:p-8 space-y-6">
           <div className="flex items-center justify-between gap-4">

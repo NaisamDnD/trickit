@@ -32,12 +32,22 @@ import {
   type PlayerIdentity,
 } from './identity';
 import { getSoundSettings, playSound, setSoundSettings } from './sound';
+import {
+  DEFAULT_MUSIC_ENABLED,
+  DEFAULT_MUSIC_VOLUME,
+  getMusicSettings,
+  setMusicSettings,
+  stopBackgroundMusic,
+  syncBackgroundMusic,
+} from './music';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
 export interface UserPreferences {
   muted: boolean;
   volume: number;
+  musicEnabled: boolean;
+  musicVolume: number;
   reducedMotion: boolean;
   highContrast: boolean;
 }
@@ -113,6 +123,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const [preferences, setPreferences] = useState<UserPreferences>({
     muted: false,
     volume: 0.65,
+    musicEnabled: DEFAULT_MUSIC_ENABLED,
+    musicVolume: DEFAULT_MUSIC_VOLUME,
     reducedMotion: false,
     highContrast: false,
   });
@@ -128,6 +140,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   // Load persisted preferences, card manifest, and Supabase identity on mount
   useEffect(() => {
     const sound = getSoundSettings();
+    const music = getMusicSettings();
     const reducedMotion =
       typeof window !== 'undefined' &&
       window.localStorage.getItem(STORAGE_KEY_REDUCED_MOTION) === 'true';
@@ -138,9 +151,13 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     setPreferences({
       muted: sound.muted,
       volume: sound.volume,
+      musicEnabled: music.enabled,
+      musicVolume: music.volume,
       reducedMotion,
       highContrast,
     });
+
+    syncBackgroundMusic(music);
 
     if (typeof document !== 'undefined') {
       document.documentElement.dataset.reducedMotion = String(reducedMotion);
@@ -153,12 +170,18 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       setIdentity(synced);
       setIdentityLoaded(true);
     });
+
+    return () => {
+      stopBackgroundMusic();
+    };
   }, []);
 
   const updatePreferences = useCallback((updates: Partial<UserPreferences>) => {
     setPreferences((prev) => {
       const next = { ...prev, ...updates };
       setSoundSettings({ muted: next.muted, volume: next.volume });
+      setMusicSettings({ enabled: next.musicEnabled, volume: next.musicVolume });
+      syncBackgroundMusic({ enabled: next.musicEnabled, volume: next.musicVolume });
       if (typeof window !== 'undefined') {
         window.localStorage.setItem(STORAGE_KEY_REDUCED_MOTION, String(next.reducedMotion));
         window.localStorage.setItem(STORAGE_KEY_HIGH_CONTRAST, String(next.highContrast));
