@@ -117,6 +117,11 @@ export function BoardLegend({
                         You
                       </span>
                     )}
+                    {player.isBot && (
+                      <span className="rounded-full bg-[#E9DBBF]/90 border border-[#B69A62]/65 px-1.5 py-[1px] text-[9px] font-extrabold uppercase tracking-wider text-[#5F4D3E]">
+                        Bot
+                      </span>
+                    )}
                     {isSt && (
                       <span
                         title="Storyteller"

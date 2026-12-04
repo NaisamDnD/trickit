@@ -3,6 +3,7 @@ import type { Server, Socket } from 'socket.io';
 import { ZodError, type ZodTypeAny, type z } from 'zod';
 import {
   AVATAR_PRESETS,
+  addBotSchema,
   castVoteSchema,
   chatMessageSchema,
   createRoomSchema,
@@ -11,6 +12,7 @@ import {
   nextRoundSchema,
   playAgainSchema,
   readySchema,
+  removeBotSchema,
   submitCardsSchema,
   submitClueSchema,
   updateProfileSchema,
@@ -25,19 +27,24 @@ import {
 } from '@lick-it/shared';
 import {
   GameError,
+  addBot,
   addPlayer,
   beginVoting,
   castVote,
   createGameState,
+  getActivePlayers,
   getPlayerView,
   getPublicRoomSummary,
+  getRequiredSubmissions,
   handleTimeoutAction,
   kickPlayer,
   nextRound,
   playAgain,
+  removeBot,
   removePlayer,
   setPlayerConnected,
   setPlayerReady,
+  shuffleArray,
   startGame,
   submitCards,
   submitClue,
@@ -45,6 +52,13 @@ import {
   updateRoomSettings,
   type GameState,
 } from '@lick-it/game-engine';
+import {
+  computeBotDelayMs,
+  pickBotClue,
+  pickBotName,
+  pickPreferredBotAvatar,
+  pickRandomItem,
+} from './bots.js';
 import type { ServerConfig } from './config.js';
 import { RATE_LIMIT_RULES, SlidingWindowRateLimiter } from './rate-limiter.js';
 import { isValidUuid, type GamePersistence } from './supabase.js';
@@ -73,6 +87,8 @@ interface ManagedRoom {
   chatHistory: ChatMessage[];
   revealTimer?: ReturnType<typeof setTimeout>;
   turnTimer?: ReturnType<typeof setTimeout>;
+  botTimers: Map<string, ReturnType<typeof setTimeout>>;
+  botTimerPhaseKey: string | null;
   gamePersisted: boolean;
 }
 
@@ -300,6 +316,19 @@ export class RoomManager {
       this.handleKickPlayer(socket, payload, ack);
     });
 
+    socket.on('host:add_bot', (payloadOrAck, maybeAck) => {
+      const ack =
+        typeof payloadOrAck === 'function'
+          ? (payloadOrAck as (res: AckResponse<void>) => void)
+          : maybeAck;
+      const rawPayload = typeof payloadOrAck === 'function' ? {} : (payloadOrAck ?? {});
+      this.handleAddBot(socket, rawPayload, ack);
+    });
+
+    socket.on('host:remove_bot', (payload, ack) => {
+      this.handleRemoveBot(socket, payload, ack);
+    });
+
     socket.on('player:update_profile', (payload, ack) => {
       this.handleRoomAction(socket, ack, () => {
         const parsed = parsePayload(updateProfileSchema, payload);
@@ -462,6 +491,8 @@ export class RoomManager {
         playersById: new Map([[playerId, session]]),
         tokenToPlayerId: new Map([[reconnectToken, playerId]]),
         chatHistory: [],
+        botTimers: new Map(),
+        botTimerPhaseKey: null,
         gamePersisted: false,
       };
 
@@ -717,6 +748,7 @@ export class RoomManager {
 
       const targetSession = room.playersById.get(parsed.targetPlayerId);
       room.state = kickPlayer(room.state, playerId, parsed.targetPlayerId);
+      this.clearSingleBotTimer(room, parsed.targetPlayerId);
 
       if (targetSession) {
         if (targetSession.disconnectTimer) {
@@ -738,6 +770,83 @@ export class RoomManager {
           }
         }
       }
+
+      if (!this.hasHumanPlayers(room)) {
+        this.deleteRoom(room);
+      } else {
+        this.touchRoom(room);
+        this.broadcastRoomState(room);
+      }
+      if (room.state.settings.visibility === 'public') {
+        this.broadcastPublicRooms();
+      }
+
+      safeAck(ack, { ok: true, data: undefined });
+    } catch (err) {
+      safeAck(ack, toErrorResponse(err));
+    }
+  }
+
+  private handleAddBot(
+    socket: TypedSocket,
+    rawPayload: unknown,
+    ack?: (res: AckResponse<void>) => void,
+  ): void {
+    const rateErr = this.checkRateLimit(
+      `bot_manage:${socket.id}`,
+      RATE_LIMIT_RULES.botManage,
+    );
+    if (rateErr) {
+      safeAck(ack, rateErr);
+      return;
+    }
+
+    try {
+      const { room, playerId } = this.requireMembership(socket);
+      parsePayload(addBotSchema, rawPayload);
+
+      const botName = pickBotName(room.state.players.map((p) => p.name));
+      const preferredAvatar = pickPreferredBotAvatar(room.state.players);
+      const botAvatar = resolveDistinctAvatar(preferredAvatar, room.state.players);
+
+      room.state = addBot(room.state, playerId, {
+        id: randomUUID(),
+        name: botName,
+        avatar: botAvatar,
+      });
+
+      this.touchRoom(room);
+      this.broadcastRoomState(room);
+      if (room.state.settings.visibility === 'public') {
+        this.broadcastPublicRooms();
+      }
+
+      safeAck(ack, { ok: true, data: undefined });
+    } catch (err) {
+      safeAck(ack, toErrorResponse(err));
+    }
+  }
+
+  private handleRemoveBot(
+    socket: TypedSocket,
+    rawPayload: unknown,
+    ack?: (res: AckResponse<void>) => void,
+  ): void {
+    const rateErr = this.checkRateLimit(
+      `bot_manage:${socket.id}`,
+      RATE_LIMIT_RULES.botManage,
+    );
+    if (rateErr) {
+      safeAck(ack, rateErr);
+      return;
+    }
+
+    try {
+      const { room, playerId } = this.requireMembership(socket);
+      const parsed = parsePayload(removeBotSchema, rawPayload);
+
+      room.state = removeBot(room.state, playerId, parsed.playerId);
+      this.clearSingleBotTimer(room, parsed.playerId);
 
       this.touchRoom(room);
       this.broadcastRoomState(room);
@@ -866,7 +975,7 @@ export class RoomManager {
       room.tokenToPlayerId.delete(session.reconnectToken);
     }
 
-    if (room.state.players.length === 0) {
+    if (!this.hasHumanPlayers(room)) {
       this.deleteRoom(room);
     } else {
       this.touchRoom(room);
@@ -928,9 +1037,11 @@ export class RoomManager {
 
     const nextHost =
       room.state.players.find(
-        (p) => p.id !== disconnectedPlayerId && p.isConnected && !p.isSpectator,
+        (p) => p.id !== disconnectedPlayerId && !p.isBot && p.isConnected && !p.isSpectator,
       ) ??
-      room.state.players.find((p) => p.id !== disconnectedPlayerId && p.isConnected);
+      room.state.players.find(
+        (p) => p.id !== disconnectedPlayerId && !p.isBot && p.isConnected,
+      );
 
     if (!nextHost) {
       return;
@@ -960,7 +1071,15 @@ export class RoomManager {
 
     // During an active game, preserve the player's seat/hand so scoring stays intact
     // and AFK timeouts auto-play for them; remove only in lobby/post-game.
+    // However, if no human sessions remain connected or within grace, bots must not keep the room alive.
     if (!isPreOrPostGame) {
+      if (!this.hasLiveHumanSession(room)) {
+        const wasPublic = room.state.settings.visibility === 'public';
+        this.deleteRoom(room);
+        if (wasPublic) {
+          this.broadcastPublicRooms();
+        }
+      }
       return;
     }
 
@@ -972,7 +1091,7 @@ export class RoomManager {
     room.playersById.delete(playerId);
     room.tokenToPlayerId.delete(session.reconnectToken);
 
-    if (room.state.players.length === 0) {
+    if (!this.hasHumanPlayers(room)) {
       this.deleteRoom(room);
     } else {
       this.touchRoom(room);
@@ -984,8 +1103,30 @@ export class RoomManager {
     }
   }
 
+  private hasHumanPlayers(room: ManagedRoom): boolean {
+    return room.state.players.some((p) => !p.isBot);
+  }
+
+  private hasConnectedHumanPlayers(room: ManagedRoom): boolean {
+    for (const session of room.playersById.values()) {
+      if (session.socketId !== null) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private hasLiveHumanSession(room: ManagedRoom): boolean {
+    for (const session of room.playersById.values()) {
+      if (session.socketId !== null || session.disconnectTimer !== undefined) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private schedulePhaseTimers(room: ManagedRoom): void {
-    this.clearRoomPhaseTimers(room);
+    this.clearRevealAndTurnTimers(room);
 
     const roomId = room.state.roomId;
 
@@ -998,7 +1139,9 @@ export class RoomManager {
         }
         try {
           liveRoom.state = beginVoting(liveRoom.state);
-          this.touchRoom(liveRoom);
+          if (this.hasConnectedHumanPlayers(liveRoom)) {
+            this.touchRoom(liveRoom);
+          }
           this.schedulePhaseTimers(liveRoom);
           this.broadcastRoomState(liveRoom);
         } catch (err) {
@@ -1006,10 +1149,7 @@ export class RoomManager {
         }
       }, this.config.cardRevealDelayMs);
       room.revealTimer.unref();
-      return;
-    }
-
-    if (
+    } else if (
       room.state.phase === 'CLUE_SUBMISSION' ||
       room.state.phase === 'CARD_SUBMISSION' ||
       room.state.phase === 'VOTING'
@@ -1031,7 +1171,9 @@ export class RoomManager {
             autoAdvanceReveal: false,
           });
           if (liveRoom.state.phase !== prevPhase) {
-            this.touchRoom(liveRoom);
+            if (this.hasConnectedHumanPlayers(liveRoom)) {
+              this.touchRoom(liveRoom);
+            }
             this.schedulePhaseTimers(liveRoom);
             this.broadcastRoomState(liveRoom);
           }
@@ -1041,9 +1183,181 @@ export class RoomManager {
       }, delayMs);
       room.turnTimer.unref();
     }
+
+    this.syncBotTimers(room);
   }
 
-  private clearRoomPhaseTimers(room: ManagedRoom): void {
+  private syncBotTimers(room: ManagedRoom): void {
+    const { phase, roundNumber } = room.state;
+    const isBotActionPhase =
+      phase === 'CLUE_SUBMISSION' ||
+      phase === 'CARD_SUBMISSION' ||
+      phase === 'VOTING';
+
+    if (!isBotActionPhase) {
+      this.clearBotTimers(room);
+      return;
+    }
+
+    const phaseKey = `${roundNumber}:${phase}`;
+    if (room.botTimerPhaseKey !== phaseKey) {
+      this.clearBotTimers(room);
+      room.botTimerPhaseKey = phaseKey;
+    }
+
+    const activePlayers = getActivePlayers(room.state);
+    const pendingBotIds: string[] = [];
+
+    if (phase === 'CLUE_SUBMISSION') {
+      const storyteller = activePlayers.find(
+        (p) => p.id === room.state.storytellerId && p.isBot,
+      );
+      if (storyteller && storyteller.hand.length > 0 && room.state.clue === null) {
+        pendingBotIds.push(storyteller.id);
+      }
+    } else if (phase === 'CARD_SUBMISSION') {
+      for (const player of activePlayers) {
+        if (
+          player.isBot &&
+          player.id !== room.state.storytellerId &&
+          !room.state.submissions[player.id]
+        ) {
+          pendingBotIds.push(player.id);
+        }
+      }
+    } else if (phase === 'VOTING') {
+      for (const player of activePlayers) {
+        if (
+          player.isBot &&
+          player.id !== room.state.storytellerId &&
+          !room.state.votes[player.id]
+        ) {
+          pendingBotIds.push(player.id);
+        }
+      }
+    }
+
+    const pendingSet = new Set(pendingBotIds);
+    for (const [scheduledBotId, timer] of [...room.botTimers.entries()]) {
+      if (!pendingSet.has(scheduledBotId)) {
+        clearTimeout(timer);
+        room.botTimers.delete(scheduledBotId);
+      }
+    }
+
+    const roomId = room.state.roomId;
+    for (const botId of pendingBotIds) {
+      if (room.botTimers.has(botId)) {
+        continue;
+      }
+      const delayMs = computeBotDelayMs(
+        this.config.botDelayMinMs,
+        this.config.botDelayMaxMs,
+      );
+      const timer = setTimeout(() => {
+        this.executeBotAction(roomId, botId, roundNumber, phase);
+      }, delayMs);
+      timer.unref();
+      room.botTimers.set(botId, timer);
+    }
+  }
+
+  private executeBotAction(
+    roomId: string,
+    botId: string,
+    expectedRound: number,
+    expectedPhase: GamePhase,
+  ): void {
+    const liveRoom = this.roomsById.get(roomId);
+    if (!liveRoom) {
+      return;
+    }
+
+    liveRoom.botTimers.delete(botId);
+
+    // Guard against stale timers after phase or round changes
+    if (
+      liveRoom.state.roundNumber !== expectedRound ||
+      liveRoom.state.phase !== expectedPhase
+    ) {
+      return;
+    }
+
+    const activePlayers = getActivePlayers(liveRoom.state);
+    const bot = activePlayers.find((p) => p.id === botId && p.isBot);
+    if (!bot) {
+      return;
+    }
+
+    try {
+      let acted = false;
+
+      if (expectedPhase === 'CLUE_SUBMISSION') {
+        if (
+          liveRoom.state.storytellerId !== botId ||
+          liveRoom.state.clue !== null ||
+          bot.hand.length === 0
+        ) {
+          return;
+        }
+        const cardId = pickRandomItem(bot.hand);
+        const clue = pickBotClue(liveRoom.state.roundHistory);
+        liveRoom.state = submitClue(liveRoom.state, botId, cardId, clue);
+        acted = true;
+      } else if (expectedPhase === 'CARD_SUBMISSION') {
+        if (
+          liveRoom.state.storytellerId === botId ||
+          Boolean(liveRoom.state.submissions[botId])
+        ) {
+          return;
+        }
+        const required = getRequiredSubmissions(activePlayers.length, false);
+        if (bot.hand.length < required) {
+          return;
+        }
+        const chosenCards = shuffleArray(bot.hand).slice(0, required);
+        liveRoom.state = submitCards(liveRoom.state, botId, chosenCards, {
+          autoAdvanceReveal: false,
+        });
+        acted = true;
+      } else if (expectedPhase === 'VOTING') {
+        if (
+          liveRoom.state.storytellerId === botId ||
+          Boolean(liveRoom.state.votes[botId])
+        ) {
+          return;
+        }
+        const eligibleSubmissions = liveRoom.state.revealedSubmissions.filter(
+          (sub) => sub.ownerId !== botId,
+        );
+        if (eligibleSubmissions.length === 0) {
+          return;
+        }
+        const chosenSubmission = pickRandomItem(eligibleSubmissions);
+        liveRoom.state = castVote(liveRoom.state, botId, chosenSubmission.submissionId);
+        acted = true;
+      }
+
+      if (!acted) {
+        return;
+      }
+
+      if (this.hasConnectedHumanPlayers(liveRoom)) {
+        this.touchRoom(liveRoom);
+      }
+      if (liveRoom.state.phase !== expectedPhase) {
+        this.schedulePhaseTimers(liveRoom);
+      }
+      this.broadcastRoomState(liveRoom);
+    } catch (err) {
+      console.error(
+        `[room-manager] Bot action failed (room=${roomId}, bot=${botId}, phase=${expectedPhase}, round=${expectedRound}):`,
+        err,
+      );
+    }
+  }
+
+  private clearRevealAndTurnTimers(room: ManagedRoom): void {
     if (room.revealTimer) {
       clearTimeout(room.revealTimer);
       room.revealTimer = undefined;
@@ -1052,6 +1366,27 @@ export class RoomManager {
       clearTimeout(room.turnTimer);
       room.turnTimer = undefined;
     }
+  }
+
+  private clearSingleBotTimer(room: ManagedRoom, botId: string): void {
+    const timer = room.botTimers.get(botId);
+    if (timer) {
+      clearTimeout(timer);
+      room.botTimers.delete(botId);
+    }
+  }
+
+  private clearBotTimers(room: ManagedRoom): void {
+    for (const timer of room.botTimers.values()) {
+      clearTimeout(timer);
+    }
+    room.botTimers.clear();
+    room.botTimerPhaseKey = null;
+  }
+
+  private clearRoomPhaseTimers(room: ManagedRoom): void {
+    this.clearRevealAndTurnTimers(room);
+    this.clearBotTimers(room);
   }
 
   private onGameCompleted(room: ManagedRoom): void {
@@ -1065,10 +1400,14 @@ export class RoomManager {
       return;
     }
 
+    const botIds = new Set(room.state.players.filter((p) => p.isBot).map((p) => p.id));
     const userIdsByPlayerId = new Map<string, string>();
     const guestTokensByPlayerId = new Map<string, string>();
 
     for (const session of room.playersById.values()) {
+      if (botIds.has(session.playerId)) {
+        continue;
+      }
       if (session.userId) {
         userIdsByPlayerId.set(session.playerId, session.userId);
       } else {

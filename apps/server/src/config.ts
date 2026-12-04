@@ -23,6 +23,8 @@ export interface ServerConfig {
   inactiveRoomTtlMs: number;
   turnAfkTimeoutMs: number;
   cardRevealDelayMs: number;
+  botDelayMinMs: number;
+  botDelayMaxMs: number;
   cleanupIntervalMs: number;
   supabaseUrl?: string;
   supabaseServiceRoleKey?: string;
@@ -90,16 +92,21 @@ export function loadConfig(overrides: Partial<ServerConfig> = {}): ServerConfig 
     inactiveRoomTtlMs: parseIntEnv(process.env.INACTIVE_ROOM_TTL_MS, 1_800_000, 1_000),
     turnAfkTimeoutMs: parseIntEnv(process.env.TURN_AFK_TIMEOUT_MS, 120_000, 50),
     cardRevealDelayMs: parseIntEnv(process.env.CARD_REVEAL_DELAY_MS, 2_500, 0),
+    botDelayMinMs: parseIntEnv(process.env.BOT_DELAY_MIN_MS, 1_500, 0),
+    botDelayMaxMs: parseIntEnv(process.env.BOT_DELAY_MAX_MS, 4_000, 0),
     cleanupIntervalMs: parseIntEnv(process.env.CLEANUP_INTERVAL_MS, 60_000, 1_000),
     supabaseUrl: parseOptionalString(process.env.SUPABASE_URL),
     supabaseServiceRoleKey: parseOptionalString(process.env.SUPABASE_SERVICE_ROLE_KEY),
   };
 
-  return {
+  const merged = {
     ...base,
     ...overrides,
     cardManifestPath: overrides.cardManifestPath
       ? resolveCardManifestPath(overrides.cardManifestPath)
       : base.cardManifestPath,
   };
+  merged.botDelayMinMs = Math.max(0, merged.botDelayMinMs);
+  merged.botDelayMaxMs = Math.max(merged.botDelayMinMs, merged.botDelayMaxMs);
+  return merged;
 }

@@ -10,6 +10,7 @@ import {
   type SessionJoinResult,
 } from '@lick-it/shared';
 import { createServer, type ServerInstance } from './app.js';
+import type { GamePersistence, PersistCompletedGameInput } from './supabase.js';
 
 type ClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -821,4 +822,327 @@ describe('LICK IT Multiplayer Server Integration', () => {
       }
     },
   );
+});
+
+describe('LICK IT Server-Driven Bots Integration', () => {
+  let server: ServerInstance;
+  let baseUrl: string;
+  const openSockets: ClientSocket[] = [];
+  const persistedGames: PersistCompletedGameInput[] = [];
+
+  const trackSocket = async (): Promise<ClientSocket> => {
+    const s = await connectClient(baseUrl);
+    openSockets.push(s);
+    return s;
+  };
+
+  beforeEach(async () => {
+    persistedGames.length = 0;
+    const mockPersistence: GamePersistence = {
+      isEnabled: () => true,
+      persistCompletedGame: async (input) => {
+        persistedGames.push(input);
+      },
+    };
+
+    server = createServer({
+      config: {
+        port: 0,
+        cardRevealDelayMs: 30,
+        reconnectGraceMs: 30_000,
+        turnAfkTimeoutMs: 60_000,
+        supabaseUrl: undefined,
+        supabaseServiceRoleKey: undefined,
+      },
+      botDelayMs: { min: 15, max: 40 },
+      persistence: mockPersistence,
+    });
+    const started = await server.start(0);
+    baseUrl = started.url;
+  });
+
+  afterEach(async () => {
+    for (const s of openSockets.splice(0, openSockets.length)) {
+      if (s.connected) {
+        s.disconnect();
+      }
+    }
+    await server.stop();
+  });
+
+  it('plays full rounds with 1 human host + 2 bots (both human and bot storytellers), never auto-advances results, and excludes bots from persistence', async () => {
+    const host = await trackSocket();
+    let latestState: SanitizedGameState | null = null;
+    host.on('game:state', (st) => {
+      latestState = st;
+    });
+
+    const created = await emitWithAck<SessionJoinResult>((ack) =>
+      host.emit(
+        'room:create',
+        {
+          playerName: 'Alice',
+          avatar: 'fox',
+          settings: { maxPlayers: 3, maxRounds: 2, winningScore: 50, visibility: 'public' },
+        },
+        ack,
+      ),
+    );
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    latestState = created.data.state;
+    expect(latestState.phase).toBe('WAITING_FOR_PLAYERS');
+
+    // Add 2 bots to reach MIN_PLAYERS (3) and fill the 3-seat room
+    const bot1StatePromise = waitForState(host, (st) => st.players.length === 2);
+    const add1 = await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+    expect(add1.ok).toBe(true);
+    const afterBot1 = await bot1StatePromise;
+    expect(afterBot1.phase).toBe('WAITING_FOR_PLAYERS');
+
+    const bot2StatePromise = waitForState(host, (st) => st.players.length === 3);
+    const add2 = await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+    expect(add2.ok).toBe(true);
+    const lobbyState = await bot2StatePromise;
+    expect(lobbyState.phase).toBe('LOBBY');
+
+    // Distinct names, distinct avatars, bots flagged with isBot: true & ready & connected
+    const bots = lobbyState.players.filter((p) => p.isBot);
+    expect(bots).toHaveLength(2);
+    expect(new Set(lobbyState.players.map((p) => p.name)).size).toBe(3);
+    expect(new Set(lobbyState.players.map((p) => p.avatar)).size).toBe(3);
+    for (const bot of bots) {
+      expect(bot.isBot).toBe(true);
+      expect(bot.isReady).toBe(true);
+      expect(bot.isConnected).toBe(true);
+      expect(bot.isHost).toBe(false);
+    }
+
+    // Cannot exceed maxPlayers (3)
+    const addOverflow = await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+    expect(addOverflow.ok).toBe(false);
+    if (!addOverflow.ok) {
+      expect(addOverflow.code).toBe('ROOM_FULL');
+    }
+
+    // Start game
+    const r1CluePromise = waitForState(
+      host,
+      (st) => st.roundNumber === 1 && st.phase === 'CLUE_SUBMISSION',
+    );
+    const startRes = await emitWithAck<void>((ack) => host.emit('room:start_game', ack));
+    expect(startRes.ok).toBe(true);
+    const r1Clue = await r1CluePromise;
+
+    // Bots cannot be added or removed mid-game
+    const midGameAdd = await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+    expect(midGameAdd.ok).toBe(false);
+    if (!midGameAdd.ok) {
+      expect(midGameAdd.code).toBe('INVALID_PHASE');
+    }
+    const midGameRemove = await emitWithAck<void>((ack) =>
+      host.emit('host:remove_bot', { playerId: bots[0]!.id }, ack),
+    );
+    expect(midGameRemove.ok).toBe(false);
+    if (!midGameRemove.ok) {
+      expect(midGameRemove.code).toBe('INVALID_PHASE');
+    }
+
+    // Helper to complete a full round (handles either human or bot storyteller)
+    const playRoundToResults = async (
+      roundNum: number,
+      clueState: SanitizedGameState,
+    ): Promise<SanitizedGameState> => {
+      const resultsPromise = waitForState(
+        host,
+        (st) => st.roundNumber === roundNum && st.phase === 'ROUND_RESULTS',
+        5000,
+      );
+
+      if (clueState.isStoryteller) {
+        // Human submits clue; bots automatically submit 2 cards each and vote!
+        const clueRes = await emitWithAck<void>((ack) =>
+          host.emit(
+            'game:submit_clue',
+            { cardId: clueState.myHand[0]!, clue: `Host clue round ${roundNum}` },
+            ack,
+          ),
+        );
+        expect(clueRes.ok).toBe(true);
+      } else {
+        // Bot storyteller automatically submits clue -> wait for CARD_SUBMISSION
+        const cardSubState = await waitForState(
+          host,
+          (st) => st.roundNumber === roundNum && st.phase === 'CARD_SUBMISSION',
+          5000,
+        );
+        expect(cardSubState.clue).toBeTruthy();
+        expect(cardSubState.requiredSubmissions).toBe(2);
+
+        const votingPromise = waitForState(
+          host,
+          (st) => st.roundNumber === roundNum && st.phase === 'VOTING',
+          5000,
+        );
+
+        // Human submits 2 cards (3-player rule); other bot submits automatically
+        const chosenCards = [cardSubState.myHand[0]!, cardSubState.myHand[1]!];
+        const subRes = await emitWithAck<void>((ack) =>
+          host.emit('game:submit_cards', { cardIds: chosenCards }, ack),
+        );
+        expect(subRes.ok).toBe(true);
+
+        const votingState = await votingPromise;
+        expect(votingState.revealedSubmissions).toHaveLength(5);
+
+        // Human votes for an eligible card (not own); other bot votes automatically
+        const eligible = votingState.revealedSubmissions.find(
+          (s) => !votingState.mySubmittedCardIds.includes(s.cardId),
+        )!;
+        const voteRes = await emitWithAck<void>((ack) =>
+          host.emit('game:cast_vote', { submissionId: eligible.submissionId }, ack),
+        );
+        expect(voteRes.ok).toBe(true);
+      }
+
+      const roundResults = await resultsPromise;
+      expect(roundResults.lastRoundSummary).not.toBeNull();
+      expect(roundResults.revealedSubmissions).toHaveLength(5);
+      // Verify no bot self-voted
+      for (const sub of roundResults.lastRoundSummary!.revealedSubmissions) {
+        expect(sub.voterIds).not.toContain(sub.ownerId);
+      }
+      return roundResults;
+    };
+
+    // Round 1 (human storyteller)
+    const r1Results = await playRoundToResults(1, r1Clue);
+    expect(r1Results.phase).toBe('ROUND_RESULTS');
+
+    // Wait briefly beyond bot delay to verify bots NEVER auto-advance ROUND_RESULTS
+    await new Promise((r) => setTimeout(r, 120));
+    expect(latestState!.phase).toBe('ROUND_RESULTS');
+    expect(latestState!.roundNumber).toBe(1);
+
+    // Host advances to Round 2 (bot storyteller!)
+    const r2CluePromise = waitForState(
+      host,
+      (st) => st.roundNumber === 2 && st.phase === 'CLUE_SUBMISSION',
+    );
+    const nextRes = await emitWithAck<void>((ack) => host.emit('game:next_round', {}, ack));
+    expect(nextRes.ok).toBe(true);
+    const r2Clue = await r2CluePromise;
+    expect(r2Clue.isStoryteller).toBe(false);
+    expect(r2Clue.players.find((p) => p.id === r2Clue.storytellerId)?.isBot).toBe(true);
+
+    // Round 2 (bot storyteller submits clue, human + other bot submit & vote)
+    const r2Results = await playRoundToResults(2, r2Clue);
+    expect(r2Results.phase).toBe('ROUND_RESULTS');
+
+    // Host advances to GAME_RESULTS (maxRounds = 2)
+    const gameResultsPromise = waitForState(host, (st) => st.phase === 'GAME_RESULTS');
+    const finishRes = await emitWithAck<void>((ack) => host.emit('game:next_round', {}, ack));
+    expect(finishRes.ok).toBe(true);
+    const gameResults = await gameResultsPromise;
+    expect(gameResults.gameEndReason).toBe('MAX_ROUNDS');
+
+    // Persistence must NOT include bot IDs in user/guest maps
+    expect(persistedGames).toHaveLength(1);
+    const persisted = persistedGames[0]!;
+    for (const bot of bots) {
+      expect(persisted.userIdsByPlayerId.has(bot.id)).toBe(false);
+      expect(persisted.guestTokensByPlayerId.has(bot.id)).toBe(false);
+    }
+    expect(persisted.guestTokensByPlayerId.has(created.data.playerId)).toBe(true);
+
+    // Bots never auto-reset GAME_RESULTS; host playAgain returns to LOBBY with bots ready
+    await new Promise((r) => setTimeout(r, 100));
+    expect(latestState!.phase).toBe('GAME_RESULTS');
+
+    const rematchLobbyPromise = waitForState(host, (st) => st.phase === 'LOBBY');
+    const rematchRes = await emitWithAck<void>((ack) => host.emit('game:play_again', {}, ack));
+    expect(rematchRes.ok).toBe(true);
+    const rematchLobby = await rematchLobbyPromise;
+    expect(rematchLobby.players.filter((p) => p.isBot).every((b) => b.isReady)).toBe(true);
+  });
+
+  it('rejects non-host bot management, transfers host only to humans, and cleans up bot-only rooms', async () => {
+    const host = await trackSocket();
+    const guest = await trackSocket();
+
+    const created = await emitWithAck<SessionJoinResult>((ack) =>
+      host.emit('room:create', { playerName: 'HostAlice', avatar: 'fox' }, ack),
+    );
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const { roomCode } = created.data;
+
+    // Host adds a bot before guest joins so bot has an earlier seat index than guest
+    const botAddedState = waitForState(host, (st) => st.players.length === 2);
+    const addBotRes = await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+    expect(addBotRes.ok).toBe(true);
+    const stateWithBot = await botAddedState;
+    const botId = stateWithBot.players.find((p) => p.isBot)!.id;
+
+    // Second human joins
+    const joined = await emitWithAck<SessionJoinResult>((ack) =>
+      guest.emit('room:join', { roomCode, playerName: 'GuestBob', avatar: 'owl' }, ack),
+    );
+    expect(joined.ok).toBe(true);
+    if (!joined.ok) return;
+
+    // Non-host cannot add or remove bots
+    const guestAdd = await emitWithAck<void>((ack) => guest.emit('host:add_bot', {}, ack));
+    expect(guestAdd.ok).toBe(false);
+    if (!guestAdd.ok) {
+      expect(guestAdd.code).toBe('NOT_HOST');
+    }
+
+    const guestRemove = await emitWithAck<void>((ack) =>
+      guest.emit('host:remove_bot', { playerId: botId }, ack),
+    );
+    expect(guestRemove.ok).toBe(false);
+    if (!guestRemove.ok) {
+      expect(guestRemove.code).toBe('NOT_HOST');
+    }
+
+    // Host disconnects -> host MUST pass to GuestBob (human), never to the earlier-seated bot
+    const guestBecomesHost = waitForState(
+      guest,
+      (st) => st.isHost === true && st.myPlayerId === joined.data.playerId,
+    );
+    host.disconnect();
+    const afterTransfer = await guestBecomesHost;
+    expect(afterTransfer.players.find((p) => p.id === botId)?.isHost).toBe(false);
+    expect(afterTransfer.players.find((p) => p.id === joined.data.playerId)?.isHost).toBe(true);
+
+    // New human host can remove the bot and add a fresh bot
+    const removedState = waitForState(guest, (st) => !st.players.some((p) => p.id === botId));
+    const remRes = await emitWithAck<void>((ack) =>
+      guest.emit('host:remove_bot', { playerId: botId }, ack),
+    );
+    expect(remRes.ok).toBe(true);
+    await removedState;
+
+    const reAddedState = waitForState(guest, (st) => st.players.some((p) => p.isBot));
+    const reAddRes = await emitWithAck<void>((ack) => guest.emit('host:add_bot', {}, ack));
+    expect(reAddRes.ok).toBe(true);
+    await reAddedState;
+
+    // Now test room cleanup when the sole human leaves a room containing bots
+    const soloHost = await trackSocket();
+    const soloRoom = await emitWithAck<SessionJoinResult>((ack) =>
+      soloHost.emit('room:create', { playerName: 'SoloHost', avatar: 'moon' }, ack),
+    );
+    expect(soloRoom.ok).toBe(true);
+    if (!soloRoom.ok) return;
+
+    await emitWithAck<void>((ack) => soloHost.emit('host:add_bot', {}, ack));
+    await emitWithAck<void>((ack) => soloHost.emit('host:add_bot', {}, ack));
+    const roomsBeforeLeave = server.roomManager.getActiveRoomCount();
+
+    const leaveRes = await emitWithAck<void>((ack) => soloHost.emit('room:leave', ack));
+    expect(leaveRes.ok).toBe(true);
+    expect(server.roomManager.getActiveRoomCount()).toBe(roomsBeforeLeave - 1);
+  });
 });

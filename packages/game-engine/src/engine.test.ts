@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addBot,
   addPlayer,
   beginVoting,
   castVote,
@@ -10,7 +11,9 @@ import {
   kickPlayer,
   nextRound,
   playAgain,
+  removeBot,
   removePlayer,
+  setPlayerConnected,
   startGame,
   submitCards,
   submitClue,
@@ -516,9 +519,9 @@ describe('LICK IT Game Engine', () => {
       // Storyteller submits clue
       state = submitClue(state, 'p1', p1Card, 'Secret garden');
 
-      // During CARD_SUBMISSION: p2 cannot see storytellerCardId anywhere in serialized view
+      // During CARD_SUBMISSION: the storyteller's card is deliberately shared (used by the peek extension)
       const p2ViewSubmit = getPlayerView(state, 'p2');
-      expect(JSON.stringify(p2ViewSubmit)).not.toContain(p1Card);
+      expect(p2ViewSubmit.storytellerCardId).toBe(p1Card);
       expect(p2ViewSubmit.revealedSubmissions).toEqual([]);
 
       // All non-storytellers submit
@@ -601,6 +604,110 @@ describe('LICK IT Game Engine', () => {
       expect(state.settings.roomName).toBe('Twilight Hall');
 
       expect(() => updateRoomSettings(state, 'p2', { winningScore: 20 })).toThrow(/host/i);
+    });
+  });
+
+  describe('Bot Seats & Host Migration', () => {
+    it('allows host to add and remove bots in lobby, counts them toward MIN_PLAYERS, and exposes isBot in player view', () => {
+      let state = createGameState({
+        roomId: 'r_bot',
+        roomCode: 'BOT123',
+        host: { id: 'h1', name: 'Alice', avatar: 'fox' },
+        settings: { maxPlayers: 3 },
+        deckCardIds: makeDeck(60),
+      });
+      expect(state.phase).toBe('WAITING_FOR_PLAYERS');
+
+      state = addBot(state, 'h1', { id: 'b1', name: 'Bramble', avatar: 'owl' });
+      expect(state.phase).toBe('WAITING_FOR_PLAYERS');
+      expect(state.players[1]).toMatchObject({
+        id: 'b1',
+        name: 'Bramble',
+        isBot: true,
+        isReady: true,
+        isConnected: true,
+      });
+
+      state = addBot(state, 'h1', { id: 'b2', name: 'Wisp', avatar: 'moon' });
+      expect(state.phase).toBe('LOBBY');
+
+      // Room is now at maxPlayers (3)
+      expect(() => addBot(state, 'h1', { id: 'b3', name: 'Thimble', avatar: 'cat' })).toThrow(
+        /full/i,
+      );
+
+      // View exposes isBot on bots only
+      const view = getPlayerView(state, 'h1');
+      expect(view.players.find((p) => p.id === 'h1')?.isBot).toBeUndefined();
+      expect(view.players.find((p) => p.id === 'b1')?.isBot).toBe(true);
+      expect(view.players.find((p) => p.id === 'b2')?.isBot).toBe(true);
+
+      // Bots always stay connected
+      state = setPlayerConnected(state, 'b1', false);
+      expect(state.players.find((p) => p.id === 'b1')?.isConnected).toBe(true);
+
+      // Removing a bot drops back to WAITING_FOR_PLAYERS
+      state = removeBot(state, 'h1', 'b2');
+      expect(state.phase).toBe('WAITING_FOR_PLAYERS');
+      expect(state.players.map((p) => p.id)).toEqual(['h1', 'b1']);
+
+      // Cannot remove a human using removeBot
+      expect(() => removeBot(state, 'h1', 'h1')).toThrow(/not a bot|only bot/i);
+    });
+
+    it('rejects non-host bot actions and blocks adding or removing bots after game starts', () => {
+      let state = setupLobby(2, 60);
+      expect(() => addBot(state, 'p2', { id: 'b1', name: 'Bramble', avatar: 'moon' })).toThrow(
+        /host/i,
+      );
+
+      state = addBot(state, 'p1', { id: 'b1', name: 'Bramble', avatar: 'moon' });
+      expect(state.phase).toBe('LOBBY');
+      expect(() => removeBot(state, 'p2', 'b1')).toThrow(/host/i);
+
+      const started = startGame(state, 'p1', { rng: createSeededRng(17) });
+      expect(started.phase).toBe('CLUE_SUBMISSION');
+      expect(() => addBot(started, 'p1', { id: 'b2', name: 'Wisp', avatar: 'cat' })).toThrow(
+        /lobby/i,
+      );
+      expect(() => removeBot(started, 'p1', 'b1')).toThrow(/lobby/i);
+    });
+
+    it('migrates host to a human (never a bot) when the host leaves, and keeps bots ready after playAgain', () => {
+      let state = createGameState({
+        roomId: 'r_mig',
+        roomCode: 'MIG123',
+        host: { id: 'h1', name: 'Host', avatar: 'fox' },
+        settings: { maxRounds: 1 },
+        deckCardIds: makeDeck(60),
+      });
+      // Seat order: h1 (human host), b1 (bot), h2 (human)
+      state = addBot(state, 'h1', { id: 'b1', name: 'Bramble', avatar: 'owl' });
+      state = addPlayer(state, { id: 'h2', name: 'SecondHuman', avatar: 'cat' });
+
+      const afterHostLeaves = removePlayer(state, 'h1');
+      expect(afterHostLeaves.players.find((p) => p.id === 'b1')?.isHost).toBe(false);
+      expect(afterHostLeaves.players.find((p) => p.id === 'h2')?.isHost).toBe(true);
+
+      // If the last human leaves, no bot becomes host
+      const botsOnly = removePlayer(afterHostLeaves, 'h2');
+      expect(botsOnly.players).toHaveLength(1);
+      expect(botsOnly.players[0]?.isBot).toBe(true);
+      expect(botsOnly.players[0]?.isHost).toBe(false);
+
+      // After playAgain, bots remain ready
+      const rng = createSeededRng(29);
+      let played = startGame(state, 'h1', { rng });
+      played = handleTimeoutAction(played, { rng });
+      played = handleTimeoutAction(played, { rng });
+      played = handleTimeoutAction(played, { rng });
+      played = nextRound(played, 'h1', { rng });
+      expect(played.phase).toBe('GAME_RESULTS');
+
+      const reset = playAgain(played, 'h1');
+      expect(reset.phase).toBe('LOBBY');
+      expect(reset.players.find((p) => p.id === 'b1')?.isReady).toBe(true);
+      expect(reset.players.find((p) => p.id === 'h2')?.isReady).toBe(false);
     });
   });
 });

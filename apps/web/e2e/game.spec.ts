@@ -37,6 +37,11 @@ async function assertNoHorizontalOverflow(page: Page, routeLabel: string): Promi
   ).toBeLessThanOrEqual(metrics.innerWidth);
 }
 
+// The first-game guide is a modal; tests act as returning players so it doesn't block clicks.
+function skipFirstGameGuide() {
+  window.localStorage.setItem('lickit:guide:v1', '1');
+}
+
 test.describe('LICK IT End-to-End Browser Suite', () => {
   test('1. Landing page, How to Play modal, and primary navigation render with zero errors', async ({
     page,
@@ -82,6 +87,7 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
     const ctx1 = await browser.newContext();
     const ctx2 = await browser.newContext();
     const ctx3 = await browser.newContext();
+    for (const ctx of [ctx1, ctx2, ctx3]) await ctx.addInitScript(skipFirstGameGuide);
 
     const p1 = await ctx1.newPage();
     const p2 = await ctx2.newPage();
@@ -249,6 +255,7 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
       viewport: { width: 390, height: 844 },
       hasTouch: true,
     });
+    await context.addInitScript(skipFirstGameGuide);
     const page = await context.newPage();
     const { errors } = attachErrorCollector(page);
 

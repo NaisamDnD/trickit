@@ -199,6 +199,11 @@ export function CardTile({
                 <span className="truncate font-display tracking-tight">
                   {ownerPlayer.name}
                 </span>
+                {ownerPlayer.isBot && (
+                  <span className="shrink-0 rounded-full border border-[#D4BA82]/55 bg-[#131A2F]/90 px-1.5 py-[1px] font-fantasy text-[9px] font-bold uppercase tracking-wider text-[#EBD191]">
+                    Bot
+                  </span>
+                )}
               </div>
             )}
 

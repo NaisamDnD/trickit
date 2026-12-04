@@ -76,7 +76,14 @@ export function createGamePersistence(
       const { state, userIdsByPlayerId, guestTokensByPlayerId } = input;
 
       try {
-        const hostPlayer = state.players.find((p) => p.isHost);
+        // Bots are never persisted as real user/guest players or stats
+        const activePlayers = state.players.filter((p) => !p.isSpectator);
+        const humanActivePlayers = activePlayers.filter((p) => !p.isBot);
+        if (humanActivePlayers.length === 0) {
+          return;
+        }
+
+        const hostPlayer = state.players.find((p) => p.isHost && !p.isBot);
         const hostUserId = hostPlayer ? userIdsByPlayerId.get(hostPlayer.id) ?? null : null;
 
         // 1. Insert completed game record
@@ -100,13 +107,12 @@ export function createGamePersistence(
 
         const gameId = String(gameRow.id);
 
-        // Compute placements (1-based, ties share placement)
-        const activePlayers = state.players.filter((p) => !p.isSpectator);
+        // Compute placements (1-based, ties share placement); persist rows only for human players
         const sortedScores = [...activePlayers]
           .map((p) => p.score)
           .sort((a, b) => b - a);
 
-        const gamePlayersRows = activePlayers.map((player) => {
+        const gamePlayersRows = humanActivePlayers.map((player) => {
           const registeredUserId = userIdsByPlayerId.get(player.id);
           const placement = sortedScores.indexOf(player.score) + 1;
           return {
@@ -153,10 +159,10 @@ export function createGamePersistence(
           }
         }
 
-        // 4. Update aggregate player_statistics via record_player_game_stats RPC for registered users
+        // 4. Update aggregate player_statistics via record_player_game_stats RPC for registered human users
         const winnerSet = new Set(state.winnerIds);
 
-        for (const player of activePlayers) {
+        for (const player of humanActivePlayers) {
           const userId = userIdsByPlayerId.get(player.id);
           if (!userId || !isValidUuid(userId)) {
             continue;

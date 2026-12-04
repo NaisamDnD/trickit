@@ -5,6 +5,7 @@ import type {
   SanitizedGameState,
 } from './types.js';
 import type {
+  AddBotPayload,
   CastVotePayload,
   ChatMessagePayload,
   CreateRoomPayload,
@@ -13,6 +14,7 @@ import type {
   NextRoundPayload,
   PlayAgainPayload,
   ReadyPayload,
+  RemoveBotPayload,
   SubmitCardsPayload,
   SubmitCluePayload,
   UpdateProfilePayload,
@@ -45,6 +47,8 @@ export interface ClientToServerEvents {
   'room:ready': (payload: ReadyPayload, ack?: (res: AckResponse<void>) => void) => void;
   'room:start_game': (ack?: (res: AckResponse<void>) => void) => void;
   'room:kick': (payload: KickPlayerPayload, ack?: (res: AckResponse<void>) => void) => void;
+  'host:add_bot': (payload?: AddBotPayload, ack?: (res: AckResponse<void>) => void) => void;
+  'host:remove_bot': (payload: RemoveBotPayload, ack?: (res: AckResponse<void>) => void) => void;
   'player:update_profile': (
     payload: UpdateProfilePayload,
     ack?: (res: AckResponse<void>) => void,

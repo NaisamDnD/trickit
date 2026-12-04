@@ -40,6 +40,7 @@ export interface InternalPlayer {
   hand: string[];
   seatIndex: number;
   isSpectator: boolean;
+  isBot: boolean;
 }
 
 export interface InternalRevealedSubmission {
@@ -238,6 +239,7 @@ export function createGameState(options: CreateGameOptions): GameState {
     hand: [],
     seatIndex: 0,
     isSpectator: false,
+    isBot: false,
   };
 
   return {
@@ -267,7 +269,7 @@ export function createGameState(options: CreateGameOptions): GameState {
 
 export function addPlayer(
   state: GameState,
-  player: { id: string; name: string; avatar: string },
+  player: { id: string; name: string; avatar: string; isBot?: boolean },
 ): GameState {
   const next = cloneState(state);
 
@@ -275,10 +277,17 @@ export function addPlayer(
     throw new GameError('PLAYER_ALREADY_IN_ROOM', 'Player is already in this room.');
   }
 
-  const isPreGame =
-    next.phase === 'WAITING_FOR_PLAYERS' ||
-    next.phase === 'LOBBY' ||
-    next.phase === 'GAME_RESULTS';
+  const isLobbyPhase =
+    next.phase === 'WAITING_FOR_PLAYERS' || next.phase === 'LOBBY';
+  const isPreGame = isLobbyPhase || next.phase === 'GAME_RESULTS';
+  const isBot = Boolean(player.isBot);
+
+  if (isBot && !isLobbyPhase) {
+    throw new GameError(
+      'INVALID_PHASE',
+      'Bots can only be added in the lobby before the game starts.',
+    );
+  }
 
   if (!isPreGame && !next.settings.allowLateJoin) {
     throw new GameError('GAME_IN_PROGRESS', 'Cannot join a game that is already in progress.');
@@ -294,12 +303,13 @@ export function addPlayer(
     name: player.name,
     avatar: player.avatar,
     isHost: false,
-    isReady: false,
+    isReady: isBot,
     isConnected: true,
     score: 0,
     hand: [],
     seatIndex: next.players.length,
     isSpectator: !isPreGame,
+    isBot,
   };
 
   next.players.push(newPlayer);
@@ -325,11 +335,17 @@ export function removePlayer(state: GameState, playerId: string): GameState {
     p.seatIndex = i;
   });
 
-  // Migrate host if the host left
+  // Migrate host if the host left — never promote a bot to host
   if (removed?.isHost && next.players.length > 0) {
-    const candidate = next.players.find((p) => p.isConnected) ?? next.players[0]!;
-    candidate.isHost = true;
-    candidate.isReady = true;
+    const humanPlayers = next.players.filter((p) => !p.isBot);
+    const candidate =
+      humanPlayers.find((p) => p.isConnected && !p.isSpectator) ??
+      humanPlayers.find((p) => p.isConnected) ??
+      humanPlayers[0];
+    if (candidate) {
+      candidate.isHost = true;
+      candidate.isReady = true;
+    }
   }
 
   if (next.phase === 'LOBBY' && getActivePlayers(next).length < MIN_PLAYERS) {
@@ -349,7 +365,7 @@ export function setPlayerConnected(
   if (!player) {
     throw new GameError('PLAYER_NOT_FOUND', 'Player not found in room.');
   }
-  player.isConnected = isConnected;
+  player.isConnected = player.isBot ? true : isConnected;
   return next;
 }
 
@@ -436,6 +452,45 @@ export function kickPlayer(state: GameState, hostId: string, targetPlayerId: str
     throw new GameError('CANNOT_KICK_SELF', 'Host cannot kick themselves.');
   }
   return removePlayer(state, targetPlayerId);
+}
+
+export function addBot(
+  state: GameState,
+  hostId: string,
+  bot: { id: string; name: string; avatar: string },
+): GameState {
+  const host = state.players.find((p) => p.id === hostId);
+  if (!host || !host.isHost) {
+    throw new GameError('NOT_HOST', 'Only the host can add bots.');
+  }
+  if (state.phase !== 'WAITING_FOR_PLAYERS' && state.phase !== 'LOBBY') {
+    throw new GameError(
+      'INVALID_PHASE',
+      'Bots can only be added in the lobby before the game starts.',
+    );
+  }
+  return addPlayer(state, { ...bot, isBot: true });
+}
+
+export function removeBot(state: GameState, hostId: string, botPlayerId: string): GameState {
+  const host = state.players.find((p) => p.id === hostId);
+  if (!host || !host.isHost) {
+    throw new GameError('NOT_HOST', 'Only the host can remove bots.');
+  }
+  if (state.phase !== 'WAITING_FOR_PLAYERS' && state.phase !== 'LOBBY') {
+    throw new GameError(
+      'INVALID_PHASE',
+      'Bots can only be removed in the lobby before the game starts.',
+    );
+  }
+  const target = state.players.find((p) => p.id === botPlayerId);
+  if (!target) {
+    throw new GameError('PLAYER_NOT_FOUND', 'Bot not found in room.');
+  }
+  if (!target.isBot) {
+    throw new GameError('NOT_A_BOT', 'Only bot seats can be removed this way.');
+  }
+  return removePlayer(state, botPlayerId);
 }
 
 function dealInitialHands(state: GameState, rng: RngFn): void {
@@ -982,7 +1037,7 @@ export function playAgain(
     player.score = 0;
     player.hand = [];
     player.isSpectator = false;
-    player.isReady = player.isHost;
+    player.isReady = player.isHost || player.isBot;
   }
 
   const targetPhase: GamePhase =
@@ -1092,6 +1147,7 @@ export function getPlayerView(state: GameState, playerId: string): SanitizedGame
     hasVoted: Boolean(state.votes[p.id]),
     seatIndex: p.seatIndex,
     isSpectator: p.isSpectator || undefined,
+    isBot: p.isBot || undefined,
   }));
 
   let revealedSubmissions: RevealedSubmission[] = [];
@@ -1124,6 +1180,7 @@ export function getPlayerView(state: GameState, playerId: string): SanitizedGame
     settings: { ...state.settings },
     roundNumber: state.roundNumber,
     storytellerId: state.storytellerId,
+    storytellerCardId: state.storytellerCardId,
     clue: state.clue,
     players,
     myPlayerId: playerId,

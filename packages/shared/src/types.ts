@@ -98,6 +98,7 @@ export interface PlayerPublicState {
   hasVoted: boolean;
   seatIndex: number;
   isSpectator?: boolean;
+  isBot?: boolean;
 }
 
 export interface RevealedSubmission {
@@ -142,6 +143,8 @@ export interface SanitizedGameState {
   settings: RoomSettings;
   roundNumber: number;
   storytellerId: string | null;
+  /** Intentionally public to every player (read by the owner's peek extension). */
+  storytellerCardId: string | null;
   clue: string | null;
   players: PlayerPublicState[];
   myPlayerId: string;

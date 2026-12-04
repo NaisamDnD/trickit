@@ -24,6 +24,7 @@ export interface CreateServerOptions {
   config?: Partial<ServerConfig>;
   cards?: CardAsset[];
   persistence?: GamePersistence;
+  botDelayMs?: { min: number; max: number };
 }
 
 export interface ServerInstance {
@@ -47,7 +48,16 @@ function timingSafeTokenMatch(expected: string, provided: string): boolean {
 }
 
 export function createServer(options: CreateServerOptions = {}): ServerInstance {
-  const config = loadConfig(options.config);
+  const configOverrides: Partial<ServerConfig> = {
+    ...options.config,
+    ...(options.botDelayMs
+      ? {
+          botDelayMinMs: Math.max(0, options.botDelayMs.min),
+          botDelayMaxMs: Math.max(options.botDelayMs.min, options.botDelayMs.max),
+        }
+      : {}),
+  };
+  const config = loadConfig(configOverrides);
   const cards = options.cards ?? loadCardDeck(config.cardManifestPath);
   const persistence = options.persistence ?? createGamePersistence(config);
   const rateLimiter = new SlidingWindowRateLimiter();

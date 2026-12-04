@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import {
   ArrowRight,
   BookOpen,
+  Bot,
   Check,
   Clock,
   Copy,
@@ -54,6 +55,8 @@ import {
   type RealmEnvironment,
 } from '@/components/FantasyAtmosphere';
 import { playSound } from '@/lib/sound';
+import { useTurnNudge } from '@/lib/turn-nudge';
+import { FirstGameGuide } from '@/components/FirstGameGuide';
 
 // Phases that share one screen map to the same view, so the page only scrolls to top when the screen actually changes.
 const PHASE_VIEW: Record<GamePhase, string> = {
@@ -116,8 +119,12 @@ export default function RoomPage() {
     nextRound,
     playAgain,
     kickPlayer,
+    addBot,
+    removeBot,
     sendChat,
   } = useGame();
+
+  useTurnNudge(gameState?.roomCode === routeCode ? gameState : null);
 
   // Guest join state when arriving via invite link
   const [guestName, setGuestName] = useState('');
@@ -131,6 +138,7 @@ export default function RoomPage() {
   const [clueInput, setClueInput] = useState('');
   const [selectedVoteId, setSelectedVoteId] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const [botBusy, setBotBusy] = useState(false);
   const [revealFlipped, setRevealFlipped] = useState(false);
 
   // Mobile drawers
@@ -286,6 +294,7 @@ export default function RoomPage() {
   }, [gameState]);
 
   const myPlayer = gameState ? playerMap.get(gameState.myPlayerId) ?? null : null;
+  const hostPlayer = gameState ? gameState.players.find((p) => p.isHost) ?? null : null;
   const storyteller =
     gameState?.storytellerId ? playerMap.get(gameState.storytellerId) ?? null : null;
 
@@ -379,6 +388,13 @@ export default function RoomPage() {
     setActionBusy(true);
     await castVote(selectedVoteId);
     setActionBusy(false);
+  };
+
+  const handleAddBot = async () => {
+    if (botBusy) return;
+    setBotBusy(true);
+    await addBot();
+    setBotBusy(false);
   };
 
   // Kicked view
@@ -547,6 +563,7 @@ export default function RoomPage() {
   const isResultsPhase =
     phase === 'SCORE_CALCULATION' || phase === 'ROUND_RESULTS' || phase === 'GAME_RESULTS';
   const canStart = activePlayers.length >= MIN_PLAYERS;
+  const isTableFull = activePlayers.length >= gameState.settings.maxPlayers;
 
   const handGridClass =
     gameState.myHand.length === 7
@@ -564,6 +581,7 @@ export default function RoomPage() {
     <div className="relative flex-1 flex flex-col overflow-x-hidden">
       {/* Phase-Aware Full-Bleed Painted Environment */}
       <RealmBackdrop environment={realmEnvironment} fixed />
+      <FirstGameGuide phase={phase} />
       {(isLobby || phase === 'GAME_RESULTS') && (
         <AmbientFireflies count={isLobby ? 10 : 14} className="fixed" />
       )}
@@ -694,6 +712,11 @@ export default function RoomPage() {
                   <span className="font-display font-semibold max-w-[84px] truncate">
                     {p.name}
                   </span>
+                  {p.isBot && (
+                    <span className="rounded-full border border-[#D4BA82]/50 bg-[#202A46]/90 px-1.5 py-[1px] font-fantasy text-[9px] font-bold uppercase tracking-wider text-[#EBD191]">
+                      Bot
+                    </span>
+                  )}
                   <span className="font-code text-[11px] font-bold text-[#EBD191]">
                     {p.score}
                   </span>
@@ -767,8 +790,8 @@ export default function RoomPage() {
                       {activePlayers.map((p) => (
                         <div
                           key={`seat-${p.id}`}
-                          title={p.name}
-                          className="flex flex-col items-center gap-1 px-1.5"
+                          title={p.isBot ? `${p.name} (Bot)` : p.name}
+                          className="relative flex flex-col items-center gap-1 px-1.5"
                         >
                           <div
                             className={`rounded-full p-0.5 ${
@@ -786,6 +809,11 @@ export default function RoomPage() {
                               showStatusDot
                             />
                           </div>
+                          {p.isBot && (
+                            <span className="absolute -bottom-1.5 rounded-full border border-[#D4BA82]/70 bg-[#202A46] px-1.5 py-[0.5px] font-fantasy text-[8px] font-bold uppercase tracking-wider text-[#EBD191] shadow-xs">
+                              Bot
+                            </span>
+                          )}
                         </div>
                       ))}
 
@@ -813,10 +841,35 @@ export default function RoomPage() {
                       className="xl:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-5"
                     >
                       <div>
-                        <div className="flex items-center justify-between gap-2 mb-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                           <h3 className="font-fantasy text-base sm:text-lg font-bold text-[#172B27]">
                             Seated Players ({activePlayers.length} / {gameState.settings.maxPlayers})
                           </h3>
+                          {gameState.isHost && (
+                            <span
+                              title={
+                                isTableFull
+                                  ? 'Table is full'
+                                  : 'Add an automated companion to the table'
+                              }
+                              className="inline-flex shrink-0"
+                            >
+                              <button
+                                type="button"
+                                disabled={isTableFull || botBusy}
+                                onClick={() => void handleAddBot()}
+                                title={
+                                  isTableFull
+                                    ? 'Table is full'
+                                    : 'Add an automated companion to the table'
+                                }
+                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#B69A62]/80 bg-[#FFFBF2] px-3.5 py-1.5 font-fantasy text-xs font-bold tracking-wide text-[#2E221A] shadow-xs hover:border-[#713D46] hover:bg-[#F7EFE0] hover:text-[#713D46] transition disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                              >
+                                <Bot className="h-3.5 w-3.5 text-[#713D46]" />
+                                Add bot
+                              </button>
+                            </span>
+                          )}
                         </div>
 
                         <div className="gold-hairline mb-4" />
@@ -837,10 +890,15 @@ export default function RoomPage() {
                                   showStatusDot
                                 />
                                 <div className="min-w-0">
-                                  <div className="flex items-center gap-1.5">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
                                     <span className="truncate font-display font-bold text-sm text-[#2E221A]">
                                       {player.name}
                                     </span>
+                                    {player.isBot && (
+                                      <span className="inline-flex items-center rounded-full border border-[#B69A62]/70 bg-[#F0E5CF] px-1.5 py-[1px] font-fantasy text-[9px] font-bold uppercase tracking-wider text-[#5F4D3E]">
+                                        Bot
+                                      </span>
+                                    )}
                                     {player.id === gameState.myPlayerId && (
                                       <span className="text-[10px] font-bold uppercase text-[#713D46]">
                                         (You)
@@ -868,15 +926,27 @@ export default function RoomPage() {
                                   {player.isReady || player.isHost ? 'Ready' : 'Not Ready'}
                                 </span>
                                 {gameState.isHost && player.id !== gameState.myPlayerId && (
-                                  <button
-                                    type="button"
-                                    onClick={() => void kickPlayer(player.id)}
-                                    title={`Remove ${player.name}`}
-                                    aria-label={`Remove ${player.name}`}
-                                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C6A76C]/65 text-[#5F4D3E] hover:border-[#713D46] hover:text-[#713D46] transition cursor-pointer"
-                                  >
-                                    <UserMinus className="h-3.5 w-3.5" />
-                                  </button>
+                                  player.isBot ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => void removeBot(player.id)}
+                                      title={`Remove bot ${player.name}`}
+                                      aria-label={`Remove bot ${player.name}`}
+                                      className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C6A76C]/65 text-[#5F4D3E] hover:border-[#713D46] hover:bg-[#713D46]/10 hover:text-[#713D46] transition cursor-pointer"
+                                    >
+                                      <X className="h-3.5 w-3.5" />
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => void kickPlayer(player.id)}
+                                      title={`Remove ${player.name}`}
+                                      aria-label={`Remove ${player.name}`}
+                                      className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C6A76C]/65 text-[#5F4D3E] hover:border-[#713D46] hover:text-[#713D46] transition cursor-pointer"
+                                    >
+                                      <UserMinus className="h-3.5 w-3.5" />
+                                    </button>
+                                  )
                                 )}
                               </div>
                             </div>
@@ -1161,8 +1231,13 @@ export default function RoomPage() {
                           />
                         )}
                       </div>
-                      <span className="font-fantasy text-xs font-bold uppercase tracking-[0.2em] text-[#EBD191]">
+                      <span className="inline-flex items-center gap-1.5 font-fantasy text-xs font-bold uppercase tracking-[0.2em] text-[#EBD191]">
                         Storyteller&apos;s Turn
+                        {storyteller?.isBot && (
+                          <span className="rounded-full border border-[#D4BA82]/55 bg-[#202A46]/90 px-1.5 py-[1px] text-[9px] font-bold tracking-wider text-[#EBD191]">
+                            Bot
+                          </span>
+                        )}
                       </span>
                       <h2 className="mt-1.5 font-display text-2xl font-bold text-[#FFF8E8]">
                         {storyteller?.name ?? 'The Storyteller'} is choosing a secret
@@ -1258,7 +1333,13 @@ export default function RoomPage() {
                               size="xs"
                               className="!h-5 !w-5"
                             />
-                            {p.name} {p.hasSubmitted ? '✓' : '...'}
+                            {p.name}
+                            {p.isBot && (
+                              <span className="rounded-full border border-[#D4BA82]/45 bg-[#202A46]/90 px-1.5 py-[0.5px] font-fantasy text-[9px] font-bold uppercase tracking-wider text-[#EBD191]">
+                                Bot
+                              </span>
+                            )}{' '}
+                            {p.hasSubmitted ? '✓' : '...'}
                           </span>
                         ))}
                       </div>
@@ -1522,8 +1603,15 @@ export default function RoomPage() {
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <AvatarBadge avatarId={p.avatar} name={p.name} size="sm" />
                                 <div className="min-w-0">
-                                  <div className="truncate font-display text-sm font-bold text-[#2E221A]">
-                                    {p.name}
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <span className="truncate font-display text-sm font-bold text-[#2E221A]">
+                                      {p.name}
+                                    </span>
+                                    {p.isBot && (
+                                      <span className="shrink-0 rounded-full border border-[#B69A62]/70 bg-[#F0E5CF] px-1.5 py-[1px] font-fantasy text-[9px] font-bold uppercase tracking-wider text-[#5F4D3E]">
+                                        Bot
+                                      </span>
+                                    )}
                                   </div>
                                   <div className="truncate text-xs text-[#5F4D3E]">{b.reason}</div>
                                 </div>
@@ -1602,9 +1690,16 @@ export default function RoomPage() {
                                 size="lg"
                                 isStoryteller
                               />
-                              <span className="mt-2.5 font-display text-lg font-bold text-[#172B27]">
-                                {winner.name}
-                              </span>
+                              <div className="mt-2.5 flex items-center gap-1.5">
+                                <span className="font-display text-lg font-bold text-[#172B27]">
+                                  {winner.name}
+                                </span>
+                                {winner.isBot && (
+                                  <span className="rounded-full border border-[#B69A62]/70 bg-[#F0E5CF] px-1.5 py-[1px] font-fantasy text-[9px] font-bold uppercase tracking-wider text-[#5F4D3E]">
+                                    Bot
+                                  </span>
+                                )}
+                              </div>
                               <span className="mt-0.5 font-code text-sm font-bold text-[#713D46]">
                                 {winner.score} pts
                               </span>
@@ -1632,7 +1727,7 @@ export default function RoomPage() {
 
                       {/* Epilogue Actions */}
                       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                        {gameState.isHost && (
+                        {gameState.isHost ? (
                           <button
                             type="button"
                             onClick={() => void playAgain()}
@@ -1641,6 +1736,12 @@ export default function RoomPage() {
                             <RotateCcw className="h-4 w-4 text-[#EBD191]" />
                             Play Again
                           </button>
+                        ) : (
+                          <p className="font-display italic text-sm text-[#5F4D3E]">
+                            {hostPlayer && !hostPlayer.isConnected
+                              ? 'The host is currently disconnected…'
+                              : 'Waiting for the host to begin a new tale…'}
+                          </p>
                         )}
                         <button
                           type="button"

@@ -95,6 +95,12 @@ export const kickPlayerSchema = z.object({
   targetPlayerId: z.string().trim().min(1, 'Target player id is required.').max(128),
 });
 
+export const addBotSchema = z.object({});
+
+export const removeBotSchema = z.object({
+  playerId: z.string().trim().min(1, 'Bot player id is required.').max(128),
+});
+
 export const nextRoundSchema = z.object({
   roomId: z.string().trim().min(1).max(128).optional(),
 });
@@ -124,6 +130,8 @@ export type SubmitCluePayload = z.input<typeof submitClueSchema>;
 export type SubmitCardsPayload = z.input<typeof submitCardsSchema>;
 export type CastVotePayload = z.input<typeof castVoteSchema>;
 export type KickPlayerPayload = z.input<typeof kickPlayerSchema>;
+export type AddBotPayload = z.input<typeof addBotSchema>;
+export type RemoveBotPayload = z.input<typeof removeBotSchema>;
 export type NextRoundPayload = z.input<typeof nextRoundSchema>;
 export type PlayAgainPayload = z.input<typeof playAgainSchema>;
 export type ChatMessagePayload = z.input<typeof chatMessageSchema>;

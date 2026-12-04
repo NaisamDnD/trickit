@@ -9,7 +9,8 @@ export type SoundEffect =
   | 'roundComplete'
   | 'gameVictory'
   | 'playerJoin'
-  | 'tokenHop';
+  | 'tokenHop'
+  | 'yourTurn';
 
 const STORAGE_KEY_MUTE = 'lickit:sound:muted';
 const STORAGE_KEY_VOLUME = 'lickit:sound:volume';
@@ -160,6 +161,13 @@ export function playSound(effect: SoundEffect, forceUnmuted = false): void {
       // Soft wooden pawn hop along the storybook trail
       playTone(ctx, 310, now, 0.065, v * 0.52, 'triangle', 430);
       playTone(ctx, 620, now + 0.014, 0.055, v * 0.24, 'sine', 698.46);
+      break;
+    }
+    case 'yourTurn': {
+      // Gentle lantern chime for background turn nudges
+      playTone(ctx, 587.33, now, 0.2, v * 0.55, 'sine');
+      playTone(ctx, 880.0, now + 0.11, 0.3, v * 0.6, 'sine');
+      playTone(ctx, 1174.66, now + 0.13, 0.24, v * 0.22, 'triangle');
       break;
     }
   }

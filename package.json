@@ -9,7 +9,7 @@
     "dev:server": "pnpm --filter @lick-it/server dev",
     "dev:web": "pnpm --filter @lick-it/web dev",
     "build": "pnpm --filter @lick-it/shared build && pnpm --filter @lick-it/game-engine build && pnpm --filter @lick-it/server build && pnpm --filter @lick-it/web build",
-    "test": "pnpm --filter @lick-it/game-engine test && pnpm --filter @lick-it/server test",
+    "test": "pnpm --filter @lick-it/game-engine test && pnpm --filter @lick-it/server test && vitest run apps/web/src",
     "test:unit": "pnpm --filter @lick-it/game-engine test",
     "test:integration": "pnpm --filter @lick-it/server test",
     "test:e2e": "pnpm --filter @lick-it/web test:e2e",

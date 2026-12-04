@@ -17,6 +17,7 @@ export const RATE_LIMIT_RULES = {
   roomJoin: { limit: 30, windowMs: 60_000 },
   chat: { limit: 12, windowMs: 10_000 },
   gameAction: { limit: 40, windowMs: 10_000 },
+  botManage: { limit: 20, windowMs: 10_000 },
 } as const satisfies Record<string, RateLimitRule>;
 
 /**

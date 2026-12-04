@@ -97,6 +97,8 @@ interface GameContextValue {
   nextRound: () => Promise<AckResponse<void>>;
   playAgain: () => Promise<AckResponse<void>>;
   kickPlayer: (targetPlayerId: string) => Promise<AckResponse<void>>;
+  addBot: () => Promise<AckResponse<void>>;
+  removeBot: (playerId: string) => Promise<AckResponse<void>>;
   sendChat: (text: string) => Promise<AckResponse<void>>;
 }
 
@@ -647,6 +649,35 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     [ensureSocket, pushToast],
   );
 
+  const addBot = useCallback(async (): Promise<AckResponse<void>> => {
+    const socket = ensureSocket();
+    if (!socket) return { ok: false, error: 'Not connected.' };
+    return new Promise((resolve) => {
+      socket.emit('host:add_bot', {}, (res) => {
+        if (res && !res.ok) {
+          pushToast(res.error, 'error');
+        }
+        resolve(res ?? { ok: true, data: undefined });
+      });
+    });
+  }, [ensureSocket, pushToast]);
+
+  const removeBot = useCallback(
+    async (playerId: string): Promise<AckResponse<void>> => {
+      const socket = ensureSocket();
+      if (!socket) return { ok: false, error: 'Not connected.' };
+      return new Promise((resolve) => {
+        socket.emit('host:remove_bot', { playerId }, (res) => {
+          if (res && !res.ok) {
+            pushToast(res.error, 'error');
+          }
+          resolve(res ?? { ok: true, data: undefined });
+        });
+      });
+    },
+    [ensureSocket, pushToast],
+  );
+
   const sendChat = useCallback(
     async (text: string): Promise<AckResponse<void>> => {
       const socket = ensureSocket();
@@ -695,6 +726,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       nextRound,
       playAgain,
       kickPlayer,
+      addBot,
+      removeBot,
       sendChat,
     }),
     [
@@ -727,6 +760,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       nextRound,
       playAgain,
       kickPlayer,
+      addBot,
+      removeBot,
       sendChat,
     ],
   );
