@@ -735,19 +735,6 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     <GameContext.Provider value={value}>
       {children}
 
-      {/* Reconnection Banner */}
-      {(connectionStatus === 'reconnecting' || connectionStatus === 'disconnected') && (
-        <div
-          role="status"
-          className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-full border border-gold/50 bg-ink px-4 py-2 text-xs font-semibold text-canvas shadow-lg flex items-center gap-2"
-        >
-          <span className="inline-block h-2 w-2 rounded-full bg-gold animate-pulse" />
-          {connectionStatus === 'reconnecting'
-            ? 'Reconnecting to the tabletop server...'
-            : 'Connection lost. Waiting to reconnect...'}
-        </div>
-      )}
-
       {/* Toast Stack */}
       {toasts.length > 0 && (
         <div className="fixed bottom-5 right-4 z-50 flex flex-col gap-2 max-w-xs sm:max-w-sm pointer-events-none">

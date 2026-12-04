@@ -562,6 +562,77 @@ describe('LICK IT Multiplayer Server Integration', () => {
     ).toBe(false);
   });
 
+  it('assigns distinct avatars when players join or update profile with a taken avatar, and preserves avatars on reconnect', async () => {
+    const p1 = await trackSocket();
+    const p2 = await trackSocket();
+    const p3 = await trackSocket();
+
+    const created = await emitWithAck<SessionJoinResult>((ack) =>
+      p1.emit('room:create', { playerName: 'Alice', avatar: 'fox' }, ack),
+    );
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const { roomCode } = created.data;
+
+    const j2 = await emitWithAck<SessionJoinResult>((ack) =>
+      p2.emit('room:join', { roomCode, playerName: 'Bob', avatar: 'fox' }, ack),
+    );
+    const j3 = await emitWithAck<SessionJoinResult>((ack) =>
+      p3.emit('room:join', { roomCode, playerName: 'Charlie', avatar: 'fox' }, ack),
+    );
+    expect(j2.ok).toBe(true);
+    expect(j3.ok).toBe(true);
+    if (!j2.ok || !j3.ok) return;
+
+    const avatarsById = new Map(j3.data.state.players.map((p) => [p.id, p.avatar]));
+    expect(avatarsById.size).toBe(3);
+    expect(new Set(avatarsById.values()).size).toBe(3);
+    expect(avatarsById.get(created.data.playerId)).toBe(AVATAR_PRESETS[0]!.id);
+    expect(avatarsById.get(j2.data.playerId)).toBe(AVATAR_PRESETS[1]!.id);
+    expect(avatarsById.get(j3.data.playerId)).toBe(AVATAR_PRESETS[2]!.id);
+
+    // Updating profile to an avatar already taken by another player resolves to an unused preset
+    const p3UpdateState = waitForState(p3, (st) =>
+      st.players.some((p) => p.id === j3.data.playerId && p.name === 'Charles'),
+    );
+    const updateRes = await emitWithAck<void>((ack) =>
+      p3.emit('player:update_profile', { playerName: 'Charles', avatar: 'fox' }, ack),
+    );
+    expect(updateRes.ok).toBe(true);
+    const afterUpdate = await p3UpdateState;
+    expect(new Set(afterUpdate.players.map((p) => p.avatar)).size).toBe(3);
+    expect(afterUpdate.players.find((p) => p.id === j3.data.playerId)?.avatar).toBe(
+      AVATAR_PRESETS[2]!.id,
+    );
+
+    // Reconnecting player keeps their own assigned avatar even if sending 'fox'
+    const p1SeesP2Offline = waitForState(
+      p1,
+      (st) => st.players.find((p) => p.id === j2.data.playerId)?.isConnected === false,
+    );
+    p2.disconnect();
+    await p1SeesP2Offline;
+
+    const p2Reconnected = await trackSocket();
+    const rejoined = await emitWithAck<SessionJoinResult>((ack) =>
+      p2Reconnected.emit(
+        'room:join',
+        {
+          roomCode,
+          playerName: 'Bob',
+          avatar: 'fox',
+          reconnectToken: j2.data.reconnectToken,
+        },
+        ack,
+      ),
+    );
+    expect(rejoined.ok).toBe(true);
+    if (!rejoined.ok) return;
+    expect(rejoined.data.state.players.find((p) => p.id === j2.data.playerId)?.avatar).toBe(
+      AVATAR_PRESETS[1]!.id,
+    );
+  });
+
   it.each([4, 6, 8, 12])(
     'runs a full %i-player round with simultaneous submissions, simultaneous voting, hand isolation, and exact scoring',
     async (playerCount) => {

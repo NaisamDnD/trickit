@@ -2,7 +2,7 @@
   "version": 1,
   "generatedAt": "2026-12-04T16:35:00Z",
   "artDirection": "LICK IT \u2014 Realm of Whispered Tales (European Fairytale Picture-Book Matte Gouache & Luminous Watercolor)",
-  "totalAssets": 16,
+  "totalAssets": 17,
   "assets": [
     {
       "filename": "backgrounds/hero-enchanted-kingdom.webp",
@@ -227,6 +227,20 @@
       "width": 240,
       "height": 240,
       "sizeBytes": 1385
+    },
+    {
+      "filename": "board/lantern-trail-board.webp",
+      "publicUrl": "/assets/board/lantern-trail-board.webp",
+      "originalFile": null,
+      "purpose": "Original painted matte-gouache storybook game board landscape with winding cobblestone trail from lantern village gate to starry observatory tower (3:4)",
+      "source": "Original project artwork generated for LICK IT (Gemini Image Generation)",
+      "creator": "LICK IT Art Direction Studio (Original Generated / Vector Asset)",
+      "license": "Original project asset \u2014 full website usage rights for LICK IT",
+      "attribution": "None required (original LICK IT asset)",
+      "format": "WEBP",
+      "width": 900,
+      "height": 1200,
+      "sizeBytes": 267818
     }
   ]
 }

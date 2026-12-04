@@ -15,13 +15,51 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { useGame } from '@/lib/game-store';
+import { useGame, type ConnectionStatus } from '@/lib/game-store';
 import { SOUNDTRACK_TITLE } from '@/lib/music';
 import { HowToPlayModal } from './HowToPlayModal';
 
+const CONNECTION_STATUS_META: Record<
+  ConnectionStatus,
+  {
+    dotClass: string;
+    badgeClass: string;
+    label: string | null;
+    showLabelOnMobile?: boolean;
+    ariaLabel: string;
+  }
+> = {
+  connected: {
+    dotClass: 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]',
+    badgeClass: 'border-emerald-400/35 bg-[#131A2F]/80',
+    label: null,
+    ariaLabel: 'Connected to server',
+  },
+  connecting: {
+    dotClass: 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.75)] animate-pulse',
+    badgeClass: 'border-amber-400/45 bg-[#131A2F]/85',
+    label: 'Connecting...',
+    ariaLabel: 'Connecting to server',
+  },
+  reconnecting: {
+    dotClass: 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.75)] animate-pulse',
+    badgeClass: 'border-amber-400/55 bg-[#131A2F]/85',
+    label: 'Reconnecting...',
+    ariaLabel: 'Reconnecting to server',
+  },
+  disconnected: {
+    dotClass: 'bg-red-400 shadow-[0_0_8px_rgba(248,113,113,0.75)]',
+    badgeClass: 'border-red-400/50 bg-[#131A2F]/85',
+    label: 'Offline',
+    showLabelOnMobile: true,
+    ariaLabel: 'Disconnected from server',
+  },
+};
+
 export function Navbar() {
   const pathname = usePathname();
-  const { preferences, updatePreferences, gameState } = useGame();
+  const { preferences, updatePreferences, gameState, connectionStatus } = useGame();
+  const connectionMeta = CONNECTION_STATUS_META[connectionStatus];
   const [mobileOpen, setMobileOpen] = useState(false);
   const [howToOpen, setHowToOpen] = useState(false);
   const [musicOpen, setMusicOpen] = useState(false);
@@ -63,17 +101,17 @@ export function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-30 border-b border-[#D4BA82]/35 bg-[#0E1824]/88 backdrop-blur-md pt-safe shadow-[0_8px_28px_rgba(4,10,16,0.55)]">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           {/* Fantasy Gilded Emblem & Wordmark */}
           <Link
             href="/"
-            className="flex items-center gap-2 rounded-lg transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
+            className="flex min-w-0 items-center gap-2 rounded-lg transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
             aria-label="LICK IT Home"
           >
             <img
               src="/assets/branding/lick-it-wordmark.svg"
               alt="LICK IT"
-              className="h-10 sm:h-11 w-auto drop-shadow-[0_2px_10px_rgba(235,209,145,0.22)]"
+              className="h-8 sm:h-11 w-auto max-w-full drop-shadow-[0_2px_10px_rgba(235,209,145,0.22)]"
             />
           </Link>
 
@@ -113,7 +151,7 @@ export function Navbar() {
           </nav>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             {gameState && !pathname.startsWith('/room/') && (
               <Link
                 href={`/room/${gameState.roomCode}`}
@@ -123,6 +161,37 @@ export function Navbar() {
                 Return to {gameState.roomCode}
               </Link>
             )}
+
+            {/* Server Connection Status */}
+            <div
+              role="status"
+              aria-live="polite"
+              aria-label={connectionMeta.ariaLabel}
+              title={connectionMeta.ariaLabel}
+              className={`inline-flex h-8 sm:h-9 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                connectionMeta.label
+                  ? connectionMeta.showLabelOnMobile
+                    ? 'gap-1.5 px-2 sm:gap-2 sm:px-3'
+                    : 'w-8 sm:w-auto sm:gap-2 sm:px-3'
+                  : 'w-8 sm:w-9'
+              } ${connectionMeta.badgeClass}`}
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 shrink-0 rounded-full ${connectionMeta.dotClass}`}
+              />
+              {connectionMeta.label && (
+                <span
+                  aria-hidden="true"
+                  className={`${
+                    connectionMeta.showLabelOnMobile ? 'inline' : 'hidden sm:inline'
+                  } whitespace-nowrap font-sans text-xs font-medium text-[#F8F0DF]`}
+                >
+                  {connectionMeta.label}
+                </span>
+              )}
+              <span className="sr-only">{connectionMeta.ariaLabel}</span>
+            </div>
 
             {/* Background Music Popover */}
             <div ref={musicMenuRef} className="relative">

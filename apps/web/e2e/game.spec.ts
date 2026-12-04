@@ -45,7 +45,7 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
 
     await page.goto('/');
     await expect(page.getByAltText('LICK IT', { exact: true })).toBeVisible();
-    await expect(page.getByText('Server ready')).toBeVisible();
+    await expect(page.getByRole('status', { name: 'Connected to server' })).toBeVisible();
 
     // Sample fanned illustrated cards on landing page
     const showcaseCards = page.locator('img[alt^="LICK IT illustrated card "]');
@@ -94,7 +94,7 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
     try {
       // Player 1 creates a room
       await p1.goto('/');
-      await expect(p1.getByText('Server ready')).toBeVisible();
+      await expect(p1.getByRole('status', { name: 'Connected to server' })).toBeVisible();
       await p1.locator('#home-nickname').fill('Alice');
       await p1.getByRole('button', { name: 'Create table' }).click();
 
@@ -141,6 +141,12 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
         await expect(page.getByText('Your Hand (7)')).toBeVisible();
         await expect(page.locator('img[alt^="Illustrated card "]')).toHaveCount(7);
       }
+
+      // Verify illustrated game board renders with 31 spaces (0-30) and one token per player
+      const gameBoard = p1.getByTestId('lantern-trail-board').first();
+      await expect(gameBoard).toBeVisible();
+      await expect(gameBoard.locator('[data-board-space]')).toHaveCount(31);
+      await expect(gameBoard.locator('[data-board-token]')).toHaveCount(3);
 
       const [hand1, hand2, hand3] = await Promise.all([
         getHandCardIds(p1),
@@ -249,7 +255,7 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
     try {
       // Landing page
       await page.goto('/');
-      await expect(page.getByText('Server ready')).toBeVisible();
+      await expect(page.getByRole('status', { name: 'Connected to server' })).toBeVisible();
       await assertNoHorizontalOverflow(page, 'Landing (/)');
 
       // Mobile nav button is visible & touch-friendly (>= 40px)
@@ -273,7 +279,7 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
 
       // Create an active room on mobile and check zero horizontal overflow
       await page.goto('/');
-      await expect(page.getByText('Server ready')).toBeVisible();
+      await expect(page.getByRole('status', { name: 'Connected to server' })).toBeVisible();
       await page.locator('#home-nickname').fill('MobileHost');
       await page.getByRole('button', { name: 'Create table' }).click();
       await expect(page).toHaveURL(/\/room\/[A-Z0-9]{6}$/);

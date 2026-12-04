@@ -27,6 +27,7 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://lick-it.vercel.app'),
   title: {
     default: 'LICK IT — Realm of Whispered Tales',
     template: '%s | LICK IT',

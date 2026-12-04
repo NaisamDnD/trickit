@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import { ZodError, type ZodTypeAny, type z } from 'zod';
 import {
+  AVATAR_PRESETS,
   castVoteSchema,
   chatMessageSchema,
   createRoomSchema,
@@ -121,6 +122,24 @@ export function generateRoomCode(existingCodes: ReadonlySet<string>): string {
 
 function generateReconnectToken(): string {
   return randomBytes(24).toString('base64url');
+}
+
+function resolveDistinctAvatar(
+  requestedAvatar: string,
+  players: readonly { id: string; avatar: string }[],
+  excludePlayerId?: string,
+): string {
+  const taken = new Set<string>();
+  for (const player of players) {
+    if (player.id !== excludePlayerId) {
+      taken.add(player.avatar);
+    }
+  }
+  if (!taken.has(requestedAvatar)) {
+    return requestedAvatar;
+  }
+  const available = AVATAR_PRESETS.find((preset) => !taken.has(preset.id));
+  return available ? available.id : requestedAvatar;
 }
 
 function toErrorResponse(err: unknown): { ok: false; error: string; code: string } {
@@ -285,9 +304,13 @@ export class RoomManager {
       this.handleRoomAction(socket, ack, () => {
         const parsed = parsePayload(updateProfileSchema, payload);
         return (room, playerId) => {
+          const avatar =
+            parsed.avatar !== undefined
+              ? resolveDistinctAvatar(parsed.avatar, room.state.players, playerId)
+              : undefined;
           room.state = updatePlayerProfile(room.state, playerId, {
             name: parsed.playerName,
-            avatar: parsed.avatar,
+            avatar,
           });
           this.touchRoom(room);
           this.broadcastRoomState(room);
@@ -605,7 +628,7 @@ export class RoomManager {
       room.state = addPlayer(room.state, {
         id: playerId,
         name: parsed.playerName,
-        avatar: parsed.avatar,
+        avatar: resolveDistinctAvatar(parsed.avatar, room.state.players),
       });
 
       const session: ManagedPlayerSession = {

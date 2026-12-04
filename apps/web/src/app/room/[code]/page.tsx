@@ -30,6 +30,7 @@ import {
   AVATAR_PRESETS,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  type GamePhase,
   type PlayerPublicState,
   type RoomVisibility,
 } from '@lick-it/shared';
@@ -37,6 +38,7 @@ import { useGame } from '@/lib/game-store';
 import { AvatarBadge } from '@/components/AvatarBadge';
 import { CardTile } from '@/components/CardTile';
 import { ScoreboardPanel } from '@/components/ScoreboardPanel';
+import type { LiveRoundTransition } from '@/components/board/LanternTrailBoard';
 import { RoomChatPanel } from '@/components/RoomChatPanel';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import {
@@ -52,6 +54,21 @@ import {
   type RealmEnvironment,
 } from '@/components/FantasyAtmosphere';
 import { playSound } from '@/lib/sound';
+
+// Phases that share one screen map to the same view, so the page only scrolls to top when the screen actually changes.
+const PHASE_VIEW: Record<GamePhase, string> = {
+  WAITING_FOR_PLAYERS: 'lobby',
+  LOBBY: 'lobby',
+  ROUND_START: 'clue',
+  STORYTELLER_SELECTION: 'clue',
+  CLUE_SUBMISSION: 'clue',
+  CARD_SUBMISSION: 'submission',
+  CARD_REVEAL: 'voting',
+  VOTING: 'voting',
+  SCORE_CALCULATION: 'results',
+  ROUND_RESULTS: 'results',
+  GAME_RESULTS: 'game_results',
+};
 
 function useCountdown(deadlineAt: number | null): number | null {
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
@@ -119,6 +136,13 @@ export default function RoomPage() {
   // Mobile drawers
   const [mobileDrawer, setMobileDrawer] = useState<'none' | 'scores' | 'chat'>('none');
 
+  // Track live round score transitions across phase mounts so the featured results board
+  // animates live hops without replaying on initial page reload or reconnect.
+  const initializedRoomRef = useRef<string | null>(null);
+  const prevRoundSummaryNumRef = useRef<number | null>(null);
+  const prevScoresByPlayerRef = useRef<Record<string, number>>({});
+  const [liveRoundTransition, setLiveRoundTransition] = useState<LiveRoundTransition | null>(null);
+
   // Host settings draft
   const [settingsRoomName, setSettingsRoomName] = useState('');
   const [settingsVisibility, setSettingsVisibility] = useState<RoomVisibility>('public');
@@ -176,6 +200,14 @@ export default function RoomPage() {
     setRevealFlipped(true);
   }, [gameState?.phase, gameState?.roundNumber]);
 
+  const roomViewStage =
+    !gameState || gameState.roomCode !== routeCode ? 'entry' : PHASE_VIEW[gameState.phase];
+
+  // Arriving from a scrolled homepage (or changing screens in place) would otherwise leave the room header under the sticky navbar.
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [routeCode, roomViewStage, gameState?.roundNumber]);
+
   useEffect(() => {
     if (!gameState) return;
     setSettingsRoomName(gameState.settings.roomName);
@@ -188,6 +220,62 @@ export default function RoomPage() {
     setSettingsAllowLateJoin(gameState.settings.allowLateJoin);
     setSettingsTimeout(gameState.settings.turnTimeoutSeconds);
   }, [gameState?.settings]);
+
+  useEffect(() => {
+    if (!gameState || gameState.roomCode !== routeCode) return;
+
+    const currentScores: Record<string, number> = {};
+    for (const p of gameState.players) {
+      currentScores[p.id] = p.score;
+    }
+    const roundNum = gameState.lastRoundSummary?.roundNumber ?? null;
+    const isLobbyPhase =
+      gameState.phase === 'WAITING_FOR_PLAYERS' || gameState.phase === 'LOBBY';
+
+    // First snapshot for this room (fresh load / reconnect): record baseline without animating
+    if (initializedRoomRef.current !== gameState.roomCode) {
+      initializedRoomRef.current = gameState.roomCode;
+      prevRoundSummaryNumRef.current = roundNum;
+      prevScoresByPlayerRef.current = currentScores;
+      setLiveRoundTransition(null);
+      return;
+    }
+
+    if (isLobbyPhase) {
+      prevRoundSummaryNumRef.current = roundNum;
+      prevScoresByPlayerRef.current = currentScores;
+      setLiveRoundTransition(null);
+      return;
+    }
+
+    const roundChanged = roundNum !== null && roundNum !== prevRoundSummaryNumRef.current;
+    const anyIncreased = gameState.players.some(
+      (p) => p.score > (prevScoresByPlayerRef.current[p.id] ?? p.score),
+    );
+
+    if (roundChanged || anyIncreased) {
+      const fromScores: Record<string, number> = {};
+      const breakdownMap = new Map(
+        (gameState.lastRoundSummary?.scoreBreakdowns ?? []).map((b) => [b.playerId, b]),
+      );
+      for (const p of gameState.players) {
+        const prev = prevScoresByPlayerRef.current[p.id];
+        if (prev !== undefined) {
+          fromScores[p.id] = prev;
+        } else {
+          const b = breakdownMap.get(p.id);
+          fromScores[p.id] = b ? Math.max(0, b.newScore - b.totalDelta) : p.score;
+        }
+      }
+      const key = `${gameState.roomCode}-r${roundNum ?? gameState.roundNumber}-${gameState.players
+        .map((p) => `${p.id}:${p.score}`)
+        .join(',')}`;
+      setLiveRoundTransition({ key, fromScores });
+    }
+
+    prevRoundSummaryNumRef.current = roundNum;
+    prevScoresByPlayerRef.current = currentScores;
+  }, [gameState, routeCode]);
 
   const playerMap = useMemo(() => {
     const map = new Map<string, PlayerPublicState>();
@@ -456,12 +544,14 @@ export default function RoomPage() {
   const submittedCount = nonStorytellers.filter((p) => p.hasSubmitted).length;
   const votedCount = nonStorytellers.filter((p) => p.hasVoted).length;
   const isLobby = phase === 'WAITING_FOR_PLAYERS' || phase === 'LOBBY';
+  const isResultsPhase =
+    phase === 'SCORE_CALCULATION' || phase === 'ROUND_RESULTS' || phase === 'GAME_RESULTS';
   const canStart = activePlayers.length >= MIN_PLAYERS;
 
-  const sortedStandings = [...activePlayers].sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score;
-    return a.seatIndex - b.seatIndex;
-  });
+  const handGridClass =
+    gameState.myHand.length === 7
+      ? 'grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3.5 sm:gap-4'
+      : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3.5 sm:gap-4';
 
   // Dynamic Fantasy World Environment per Game Phase!
   const realmEnvironment: RealmEnvironment = isLobby
@@ -570,9 +660,9 @@ export default function RoomPage() {
           </div>
         </header>
 
-        {/* Compact Live Player Strip during Active Gameplay */}
+        {/* Compact Live Player Strip during Active Gameplay (mobile only; desktop uses sidebar board) */}
         {!isLobby && phase !== 'GAME_RESULTS' && (
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+          <div className="flex lg:hidden items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
             {activePlayers.map((p) => {
               const isSt = p.id === gameState.storytellerId;
               const isDone =
@@ -1098,7 +1188,7 @@ export default function RoomPage() {
                         </span>
                       )}
                     </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3.5 sm:gap-4">
+                    <div className={handGridClass}>
                       {gameState.myHand.map((cardId) => (
                         <CardTile
                           key={cardId}
@@ -1215,7 +1305,7 @@ export default function RoomPage() {
                         </button>
                       </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3.5 sm:gap-4">
+                      <div className={handGridClass}>
                         {gameState.myHand.map((cardId) => (
                           <CardTile
                             key={cardId}
@@ -1373,6 +1463,21 @@ export default function RoomPage() {
                     </ParchmentSheet>
                   )}
 
+                  {/* Prominent Illustrated Game Board (visible to both desktop & mobile without opening drawer) */}
+                  <ScoreboardPanel
+                    variant="featured"
+                    players={activePlayers}
+                    myPlayerId={gameState.myPlayerId}
+                    storytellerId={gameState.storytellerId}
+                    winningScore={gameState.settings.winningScore}
+                    lastRoundSummary={gameState.lastRoundSummary}
+                    roundHistory={gameState.roundHistory}
+                    phase={phase}
+                    winnerIds={gameState.winnerIds}
+                    playSounds
+                    liveRoundTransition={liveRoundTransition}
+                  />
+
                   {/* Revealed Cards with Gilded Storyteller Halo, Owners & Voter Medallions */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
                     {gameState.revealedSubmissions.map((sub) => {
@@ -1508,30 +1613,21 @@ export default function RoomPage() {
                         })}
                       </div>
 
-                      {/* Chronicled Final Standings */}
-                      <div className="mt-7 max-w-md mx-auto text-left">
-                        <div className="gold-hairline mb-4" />
-                        <ul className="space-y-2">
-                          {sortedStandings.map((p, idx) => (
-                            <li
-                              key={p.id}
-                              className="flex items-center justify-between gap-3 rounded-xl border border-[#C6A76C]/60 bg-[#FFFBF2]/85 px-3.5 py-2"
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <span className="font-fantasy font-bold text-sm text-[#5F4D3E] w-6">
-                                  #{idx + 1}
-                                </span>
-                                <AvatarBadge avatarId={p.avatar} name={p.name} size="xs" />
-                                <span className="truncate font-display text-sm font-semibold text-[#2E221A]">
-                                  {p.name}
-                                </span>
-                              </div>
-                              <span className="font-code text-sm font-bold text-[#2E221A]">
-                                {p.score} pts
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
+                      {/* Featured Illustrated Finale Board & Tied Standings */}
+                      <div className="mt-7 text-left">
+                        <ScoreboardPanel
+                          variant="featured"
+                          players={activePlayers}
+                          myPlayerId={gameState.myPlayerId}
+                          storytellerId={gameState.storytellerId}
+                          winningScore={gameState.settings.winningScore}
+                          lastRoundSummary={gameState.lastRoundSummary}
+                          roundHistory={gameState.roundHistory}
+                          phase={phase}
+                          winnerIds={gameState.winnerIds}
+                          playSounds
+                          liveRoundTransition={liveRoundTransition}
+                        />
                       </div>
 
                       {/* Epilogue Actions */}
@@ -1561,7 +1657,7 @@ export default function RoomPage() {
             </PageTurnShell>
           </div>
 
-          {/* Right Desktop Sidebar: Chronicle Ledger + Table Whispers */}
+          {/* Right Desktop Sidebar: Illustrated Lantern Trail Board + Table Whispers */}
           <aside
             className={`hidden lg:flex flex-col gap-5 ${
               isLobby ? 'lg:col-span-4' : 'lg:col-span-3'
@@ -1575,6 +1671,11 @@ export default function RoomPage() {
                 winningScore={gameState.settings.winningScore}
                 lastRoundSummary={gameState.lastRoundSummary}
                 roundHistory={gameState.roundHistory}
+                phase={phase}
+                winnerIds={gameState.winnerIds}
+                playSounds={false}
+                disableAnimation={isResultsPhase}
+                liveRoundTransition={isResultsPhase ? null : liveRoundTransition}
               />
             )}
             <RoomChatPanel
@@ -1599,7 +1700,7 @@ export default function RoomPage() {
             >
               <div className="flex items-center justify-between mb-3 px-1">
                 <span className="font-fantasy text-base font-bold text-[#F8F0DF]">
-                  {mobileDrawer === 'scores' ? 'Chronicle Ledger' : 'Table Whispers'}
+                  {mobileDrawer === 'scores' ? 'Lantern Trail' : 'Table Whispers'}
                 </span>
                 <button
                   type="button"
@@ -1619,6 +1720,10 @@ export default function RoomPage() {
                   winningScore={gameState.settings.winningScore}
                   lastRoundSummary={gameState.lastRoundSummary}
                   roundHistory={gameState.roundHistory}
+                  phase={phase}
+                  winnerIds={gameState.winnerIds}
+                  playSounds={false}
+                  disableAnimation
                 />
               ) : (
                 <RoomChatPanel

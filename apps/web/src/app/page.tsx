@@ -90,6 +90,9 @@ const SCORE_PRESETS = [15, 30, 40, 50] as const;
 const FOCUS_RING =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]';
 
+const SCRIM_FEATHER =
+  'linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent), linear-gradient(to bottom, transparent, #000 56px, #000 calc(100% - 56px), transparent)';
+
 export default function HomePage() {
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
@@ -181,6 +184,10 @@ export default function HomePage() {
   };
 
   const activePreset = getAvatarPreset(avatarId);
+  const isSubmitDisabled = submitting || connectionStatus !== 'connected';
+  const submitButtonClass = isSubmitDisabled
+    ? `w-full inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full border border-[#B69A62]/45 bg-[#D8C5A5]/70 px-6 py-3.5 font-fantasy text-base font-bold tracking-[0.08em] text-[#5F4D3E]/70 shadow-none cursor-not-allowed ${FOCUS_RING}`
+    : `royal-play-btn w-full inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full px-6 py-3.5 font-fantasy text-base font-bold tracking-[0.08em] cursor-pointer ${FOCUS_RING}`;
 
   return (
     <>
@@ -194,8 +201,8 @@ export default function HomePage() {
 
           {/* Main Hero Stage: World Title + Play Crest + Vesper Mascot */}
           <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 lg:pt-14 pb-4">
-            {/* Top Status & Realm Crest Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-6 lg:mb-8">
+            {/* Top Realm Crest Strip */}
+            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 mb-6 lg:mb-8">
               <div className="inline-flex items-center gap-2 rounded-full border border-[#D4BA82]/45 bg-[#131A2F]/75 backdrop-blur-md px-3.5 py-1.5 text-xs font-medium text-[#F8F0DF] shadow-md">
                 <Sparkles className="h-3.5 w-3.5 text-[#EBD191]" />
                 <span className="font-fantasy tracking-[0.14em] uppercase text-[11px] text-[#EBD191]">
@@ -204,22 +211,26 @@ export default function HomePage() {
                 <span className="text-[#B69A62]/70">·</span>
                 <span className="text-[#D8C5A5]">3–12 Players</span>
               </div>
-
-              <span className="inline-flex items-center gap-2 rounded-full border border-[#D4BA82]/40 bg-[#131A2F]/78 backdrop-blur-md px-3.5 py-1.5 font-sans text-xs sm:text-sm font-medium text-[#F8F0DF] shadow-md">
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    connectionStatus === 'connected'
-                      ? 'bg-[#6CC9A3] shadow-[0_0_8px_#6CC9A3]'
-                      : 'bg-[#EBD191] animate-pulse'
-                  }`}
-                />
-                {connectionStatus === 'connected' ? 'Server ready' : 'Connecting...'}
-              </span>
             </div>
 
             <div className="grid items-center gap-8 lg:grid-cols-12">
               {/* Left Stage: Fantasy World Headline & Heroic Command Gateway */}
-              <div className="lg:col-span-7 text-center lg:text-left">
+              <div className="relative isolate lg:col-span-7 text-center lg:text-left">
+                {/* Soft dark atmospheric scrim for WCAG AA text legibility over painted lanterns & foliage */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-x-5 -inset-y-6 sm:-inset-x-10 sm:-inset-y-8 -z-10 rounded-[36px]"
+                  style={{
+                    background:
+                      'radial-gradient(ellipse 84% 80% at 48% 46%, rgba(8, 14, 22, 0.76) 0%, rgba(8, 14, 22, 0.62) 54%, rgba(8, 14, 22, 0.24) 80%, transparent 100%)',
+                    // The radial alone still ends hard at the box edges; feather all four sides.
+                    maskImage: SCRIM_FEATHER,
+                    WebkitMaskImage: SCRIM_FEATHER,
+                    maskComposite: 'intersect',
+                    WebkitMaskComposite: 'source-in',
+                  }}
+                />
+
                 <p className="font-fantasy text-xs sm:text-sm font-semibold uppercase tracking-[0.26em] text-[#EBD191] text-shadow-realm">
                   Enter the Realm of Whispered Tales
                 </p>
@@ -230,7 +241,7 @@ export default function HomePage() {
                   adventure
                 </h1>
 
-                <p className="mt-4 max-w-2xl mx-auto lg:mx-0 font-display text-lg sm:text-[19px] leading-relaxed text-[#F0E5CF]/95 text-shadow-realm">
+                <p className="mt-4 max-w-2xl mx-auto lg:mx-0 font-display text-lg sm:text-[19px] leading-relaxed text-[#F8F0DF] [text-shadow:0_2px_12px_rgba(4,10,16,0.95),0_1px_3px_rgba(4,10,16,0.95)]">
                   Gather companions around the lantern-lit table. Offer one cryptic clue for an
                   illustrated card, slip your decoys into the shadows, and discover who truly sees
                   inside your imagination.
@@ -654,11 +665,14 @@ export default function HomePage() {
 
                         <button
                           type="submit"
-                          disabled={submitting || connectionStatus !== 'connected'}
-                          className={`wax-seal-btn mt-2 w-full inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full px-6 py-3.5 text-base font-bold disabled:opacity-55 cursor-pointer ${FOCUS_RING}`}
+                          disabled={isSubmitDisabled}
+                          className={`mt-2 ${submitButtonClass}`}
                         >
                           {submitting ? 'Lighting the lanterns...' : 'Create table'}
-                          <ArrowRight className="h-4 w-4 text-[#EBD191]" strokeWidth={1.8} />
+                          <ArrowRight
+                            className={`h-4 w-4 ${isSubmitDisabled ? 'text-[#5F4D3E]/60' : 'text-[#F2DC9F]'}`}
+                            strokeWidth={1.8}
+                          />
                         </button>
                       </form>
                     ) : (
@@ -688,11 +702,14 @@ export default function HomePage() {
 
                         <button
                           type="submit"
-                          disabled={submitting || connectionStatus !== 'connected'}
-                          className={`wax-seal-btn w-full inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full px-6 py-3.5 text-base font-bold disabled:opacity-55 cursor-pointer ${FOCUS_RING}`}
+                          disabled={isSubmitDisabled}
+                          className={submitButtonClass}
                         >
                           {submitting ? 'Entering clearing...' : 'Join table'}
-                          <ArrowRight className="h-4 w-4 text-[#EBD191]" strokeWidth={1.8} />
+                          <ArrowRight
+                            className={`h-4 w-4 ${isSubmitDisabled ? 'text-[#5F4D3E]/60' : 'text-[#F2DC9F]'}`}
+                            strokeWidth={1.8}
+                          />
                         </button>
                       </form>
                     )}

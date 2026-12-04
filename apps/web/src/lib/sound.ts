@@ -8,7 +8,8 @@ export type SoundEffect =
   | 'correctGuess'
   | 'roundComplete'
   | 'gameVictory'
-  | 'playerJoin';
+  | 'playerJoin'
+  | 'tokenHop';
 
 const STORAGE_KEY_MUTE = 'lickit:sound:muted';
 const STORAGE_KEY_VOLUME = 'lickit:sound:volume';
@@ -153,6 +154,12 @@ export function playSound(effect: SoundEffect, forceUnmuted = false): void {
       // Friendly wooden doorbell chime
       playTone(ctx, 493.88, now, 0.12, v * 0.65, 'sine');
       playTone(ctx, 659.25, now + 0.09, 0.18, v * 0.7, 'sine');
+      break;
+    }
+    case 'tokenHop': {
+      // Soft wooden pawn hop along the storybook trail
+      playTone(ctx, 310, now, 0.065, v * 0.52, 'triangle', 430);
+      playTone(ctx, 620, now + 0.014, 0.055, v * 0.24, 'sine', 698.46);
       break;
     }
   }
