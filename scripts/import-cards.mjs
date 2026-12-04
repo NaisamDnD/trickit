@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * LICK IT — Automated 150-Card Asset Import Pipeline
+ * LICK IT — Automated 250-Card Asset Import Pipeline
  *
  * Discovers source card artwork (.jpg, .jpeg, .png), validates every image,
  * detects SHA-256 duplicates, preserves untouched originals, generates
  * optimized WebP (800x1200) and thumbnail WebP (320x480) derivatives,
- * mirrors public assets to apps/web/public/cards/, builds a 15x10 visual
+ * mirrors public assets to apps/web/public/cards/, builds a visual
  * contact sheet, and writes canonical manifest.json files.
  *
  * Usage:
- *   node scripts/import-cards.mjs [--source "D:\Claude Projects\Dixit\generated"]
+ *   node scripts/import-cards.mjs [--source "D:\Claude Projects\Dixit\pile_40"]
  *   CARD_SOURCE_DIR="..." node scripts/import-cards.mjs
  */
 
@@ -23,9 +23,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, "..");
 
-const DEFAULT_SOURCE_DIR = "D:\\Claude Projects\\Dixit\\generated";
+const DEFAULT_SOURCE_DIR = "D:\\Claude Projects\\Dixit\\pile_40";
 const ALLOWED_EXTENSIONS = new Set([".jpg", ".jpeg", ".png"]);
-const EXPECTED_CARD_COUNT = 150;
+const EXPECTED_CARD_COUNT = 250;
 const CONCURRENCY = 8;
 
 const OPTIMIZED_WIDTH = 800;
@@ -36,7 +36,7 @@ const THUMB_WIDTH = 320;
 const THUMB_HEIGHT = 480;
 const THUMB_QUALITY = 80;
 
-const CONTACT_COLS = 15;
+const CONTACT_COLS = 25;
 const CONTACT_ROWS = 10;
 const CONTACT_TILE_W = 120;
 const CONTACT_TILE_H = 180;
@@ -286,7 +286,7 @@ async function main() {
     fs.writeFile(PATHS.webManifest, manifestJson, "utf8"),
   ]);
 
-  // 8. Print summary report & verify 150 cards
+  // 8. Print summary report & verify expected card count
   const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(2);
 
   console.log("------------------------------------------------------------");
@@ -325,7 +325,7 @@ async function main() {
     process.exit(1);
   }
 
-  console.log("SUCCESS: All 150 cards validated, optimized, mirrored, and manifested.");
+  console.log(`SUCCESS: All ${cards.length} cards validated, optimized, mirrored, and manifested.`);
 }
 
 main().catch((err) => {

@@ -16,7 +16,7 @@ export interface CardUrlEntry {
   height: number;
 }
 
-export const CARD_DECK_VERSION = 'v2';
+export const CARD_DECK_VERSION = 'v3';
 
 let manifestPromise: Promise<Map<string, CardUrlEntry>> | null = null;
 let cachedMap: Map<string, CardUrlEntry> | null = null;

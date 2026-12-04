@@ -157,7 +157,7 @@ export default function HomePage() {
           <p className="mx-auto mt-5 max-w-2xl font-sans text-[18px] leading-relaxed text-[#D8C5A5]">
             One player whispers a clue for a card in their hand. Everyone else slips in a card of
             their own to match it, then the table votes on which one was the storyteller&apos;s.
-            150 hand-illustrated cards, 3 to 12 players.
+            250 hand-illustrated cards, 3 to 12 players.
           </p>
 
           {/* Primary Actions */}
@@ -646,7 +646,7 @@ export default function HomePage() {
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-5">
               <div>
                 <p className="font-display text-[15px] font-normal text-[#8A6F3E]">
-                  From the 150-card deck
+                  From the 250-card deck
                 </p>
                 <h3 className="mt-1 font-display text-2xl font-medium text-[#172B27]">
                   A few cards from the deck

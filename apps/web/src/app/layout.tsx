@@ -33,7 +33,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'LICK IT — Enchanted Storybook Card Game',
     description:
-      'Play LICK IT online with friends! 150 hand-illustrated cards, 3–12 players, real-time multiplayer.',
+      'Play LICK IT online with friends! 250 hand-illustrated cards, 3–12 players, real-time multiplayer.',
     images: [{ url: '/brand/og-image.svg', width: 1200, height: 630, alt: 'LICK IT' }],
     type: 'website',
   },
@@ -41,7 +41,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'LICK IT — Enchanted Storybook Card Game',
     description:
-      'Play LICK IT online with friends! 150 hand-illustrated cards, 3–12 players, real-time multiplayer.',
+      'Play LICK IT online with friends! 250 hand-illustrated cards, 3–12 players, real-time multiplayer.',
     images: ['/brand/og-image.svg'],
   },
 };
