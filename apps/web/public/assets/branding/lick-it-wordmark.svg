@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 88" fill="none">
+  <defs>
+    <linearGradient id="crestGold" x1="0" y1="0" x2="80" y2="80" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F7E5B1"/>
+      <stop offset="48%" stop-color="#D4BA82"/>
+      <stop offset="100%" stop-color="#9A7C42"/>
+    </linearGradient>
+    <linearGradient id="titleGold" x1="90" y1="14" x2="340" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCF2D4"/>
+      <stop offset="45%" stop-color="#E6C883"/>
+      <stop offset="100%" stop-color="#C4A05A"/>
+    </linearGradient>
+    <radialGradient id="lanternHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFE69D" stop-opacity="0.9"/>
+      <stop offset="55%" stop-color="#E6A94F" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#E6A94F" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Fantasy Crest Emblem (Left) -->
+  <g transform="translate(8 6)">
+    <!-- Shield medallion -->
+    <circle cx="38" cy="38" r="34" fill="#13222A" stroke="url(#crestGold)" stroke-width="2.4"/>
+    <circle cx="38" cy="38" r="29" stroke="#D4BA82" stroke-opacity="0.45" stroke-width="0.9" stroke-dasharray="3 2.5"/>
+    <!-- Warm lantern glow -->
+    <circle cx="38" cy="40" r="20" fill="url(#lanternHalo)"/>
+    <!-- Crescent moon behind lantern -->
+    <path d="M51 23 A15 15 0 1 1 31 19 A12 12 0 1 0 51 23 Z" fill="#F2DC9F" fill-opacity="0.65"/>
+    <!-- Storybook brass Story-Lantern -->
+    <path d="M34 22 C34 19 42 19 42 22" stroke="url(#crestGold)" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M29 27 L47 27 L44 23 L32 23 Z" fill="url(#crestGold)"/>
+    <path d="M31 28 L45 28 L43 49 L33 49 Z" fill="#FBE5A4" fill-opacity="0.92" stroke="#9A7C42" stroke-width="1.4"/>
+    <path d="M38 28 L38 49" stroke="#9A7C42" stroke-width="1"/>
+    <path d="M38 33 L40.2 38.5 L38 44 L35.8 38.5 Z" fill="#FFF8E2"/>
+    <rect x="29" y="49" width="18" height="4" rx="2" fill="url(#crestGold)"/>
+    <!-- Twin stars -->
+    <path d="M21 30 L22.2 33.4 L25.6 34.6 L22.2 35.8 L21 39.2 L19.8 35.8 L16.4 34.6 L19.8 33.4 Z" fill="#F7E5B1"/>
+    <circle cx="56" cy="46" r="1.8" fill="#F7E5B1"/>
+  </g>
+
+  <!-- Ornate Storybook Wordmark -->
+  <g transform="translate(96 0)">
+    <text
+      x="0"
+      y="52"
+      font-family="Cinzel, Fraunces, Georgia, serif"
+      font-size="42"
+      font-weight="700"
+      letter-spacing="5"
+      fill="url(#titleGold)"
+    >LICK IT</text>
+    <!-- Delicate golden underline with diamond -->
+    <path d="M2 64 L98 64 M124 64 L224 64" stroke="url(#crestGold)" stroke-width="1.15" stroke-opacity="0.78" stroke-linecap="round"/>
+    <path d="M111 59 L116 64 L111 69 L106 64 Z" fill="#E6C883"/>
+    <text
+      x="2"
+      y="79"
+      font-family="Fraunces, Georgia, serif"
+      font-size="11.5"
+      font-weight="500"
+      letter-spacing="3.2"
+      fill="#D8C5A5"
+      fill-opacity="0.9"
+    >REALM OF WHISPERED TALES</text>
+  </g>
+</svg>

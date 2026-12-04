@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { motion } from 'framer-motion';
 import { BookOpen, ChevronDown, ChevronUp, Trophy } from 'lucide-react';
 import type { PlayerPublicState, RoundSummary } from '@lick-it/shared';
 import { AvatarBadge } from './AvatarBadge';
@@ -43,14 +44,14 @@ export function ScoreboardPanel({
     <ParchmentSheet className="p-4">
       <div className="flex items-center justify-between gap-2 pb-2.5">
         <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#172B27] text-[#D4BA82] border border-[#B69A62]/50 shadow-xs">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#202A46] text-[#EBD191] border border-[#D4BA82]/60 shadow-xs">
             <Trophy className="h-3.5 w-3.5" />
           </span>
-          <h3 className="font-display text-base font-bold text-[#342820]">
+          <h3 className="font-fantasy text-sm sm:text-base font-bold text-[#2E221A]">
             Chronicle Ledger
           </h3>
         </div>
-        <span className="font-code text-[11px] font-bold text-[#645244] rounded-full bg-[#F7EFE0] border border-[#D8C5A5] px-2.5 py-0.5">
+        <span className="font-code text-[11px] font-bold text-[#5F4D3E] rounded-full bg-[#FFFBF2] border border-[#C6A76C]/60 px-2.5 py-0.5 whitespace-nowrap shrink-0">
           Goal {winningScore}
         </span>
       </div>
@@ -69,13 +70,13 @@ export function ScoreboardPanel({
               key={player.id}
               className={`rounded-xl border p-2.5 transition-colors ${
                 isMe
-                  ? 'border-[#713D46]/45 bg-[#F7EFE0]'
-                  : 'border-[#D8C5A5]/85 bg-[#F7EFE0]/55'
+                  ? 'border-[#713D46]/55 bg-[#FFFBF2]'
+                  : 'border-[#C6A76C]/60 bg-[#FFFBF2]/65'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-literary text-xs font-bold text-[#645244]/80 w-4 text-center">
+                  <span className="font-fantasy text-xs font-bold text-[#5F4D3E]/85 w-4 text-center">
                     {index + 1}
                   </span>
                   <AvatarBadge
@@ -89,7 +90,7 @@ export function ScoreboardPanel({
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate font-display text-sm font-semibold text-[#342820]">
+                      <span className="truncate font-display text-sm font-semibold text-[#2E221A]">
                         {player.name}
                       </span>
                       {isMe && (
@@ -103,25 +104,31 @@ export function ScoreboardPanel({
 
                 <div className="flex items-center gap-1.5 shrink-0">
                   {delta !== undefined && delta > 0 && (
-                    <span className="font-code rounded-full bg-[#172B27] border border-[#B69A62]/50 px-1.5 py-0.5 text-[11px] font-bold text-[#D4BA82]">
+                    <motion.span
+                      key={`${lastRoundSummary?.roundNumber}-${player.id}-${delta}`}
+                      initial={{ scale: 0.7, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={{ type: 'spring', stiffness: 420, damping: 20 }}
+                      className="font-code rounded-full bg-[#202A46] border border-[#D4BA82]/60 px-1.5 py-0.5 text-[11px] font-bold text-[#EBD191]"
+                    >
                       +{delta}
-                    </span>
+                    </motion.span>
                   )}
-                  <span className="font-code text-sm font-bold text-[#342820] min-w-[2ch] text-right">
+                  <span className="font-code text-sm font-bold text-[#2E221A] min-w-[2ch] text-right">
                     {player.score}
                   </span>
                 </div>
               </div>
 
               {!compact && (
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#D8C5A5]/65">
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#D8C5A5]/70">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${
                       isSt
-                        ? 'bg-gradient-to-r from-[#B69A62] to-[#D4BA82]'
+                        ? 'bg-gradient-to-r from-[#B69A62] to-[#EBD191]'
                         : isMe
                           ? 'bg-gradient-to-r from-[#713D46] to-[#9B5865]'
-                          : 'bg-gradient-to-r from-[#223C36] to-[#3B6B5F]'
+                          : 'bg-gradient-to-r from-[#202A46] to-[#4EA898]'
                     }`}
                     style={{ width: `${pct}%` }}
                   />
@@ -134,11 +141,11 @@ export function ScoreboardPanel({
 
       {/* Collapsible Chapter History */}
       {roundHistory.length > 0 && (
-        <div className="mt-4 pt-3 border-t border-[#D8C5A5]">
+        <div className="mt-4 pt-3 border-t border-[#C6A76C]/50">
           <button
             type="button"
             onClick={() => setShowHistory((s) => !s)}
-            className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-[0.14em] text-[#645244] hover:text-[#342820] transition cursor-pointer"
+            className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-[0.14em] text-[#5F4D3E] hover:text-[#2E221A] transition cursor-pointer"
           >
             <span className="inline-flex items-center gap-1.5">
               <BookOpen className="h-3.5 w-3.5 text-[#B69A62]" />
@@ -164,17 +171,17 @@ export function ScoreboardPanel({
                 return (
                   <div
                     key={round.roundNumber}
-                    className="rounded-xl border border-[#D8C5A5] bg-[#F7EFE0]/85 p-2.5 text-xs"
+                    className="rounded-xl border border-[#C6A76C]/60 bg-[#FFFBF2]/90 p-2.5 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-literary font-bold uppercase tracking-wider text-[#713D46]">
+                      <span className="font-fantasy font-bold uppercase tracking-wider text-[#713D46]">
                         Ch. {round.roundNumber} · {outcomeLabel}
                       </span>
-                      <span className="truncate font-semibold text-[#645244]">
+                      <span className="truncate font-semibold text-[#5F4D3E]">
                         {st?.name ?? 'Storyteller'}
                       </span>
                     </div>
-                    <p className="mt-1 font-literary italic text-[15px] leading-snug text-[#342820]">
+                    <p className="mt-1 font-display italic text-[15px] leading-snug text-[#2E221A]">
                       &ldquo;{round.clue}&rdquo;
                     </p>
                     <div className="mt-1.5 flex flex-wrap gap-1">
@@ -185,7 +192,7 @@ export function ScoreboardPanel({
                           return (
                             <span
                               key={b.playerId}
-                              className="rounded-full bg-[#F0E5CF] border border-[#D8C5A5] px-2 py-0.5 text-[10px] font-semibold text-[#342820]"
+                              className="rounded-full bg-[#F0E5CF] border border-[#C6A76C]/60 px-2 py-0.5 text-[10px] font-semibold text-[#2E221A]"
                             >
                               {p?.name ?? 'Player'} +{b.totalDelta}
                             </span>

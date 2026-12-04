@@ -15,10 +15,12 @@ interface RoomChatPanelProps {
 export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelProps) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
-  const endRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight;
+    }
   }, [messages.length]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -35,19 +37,19 @@ export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelPro
     <ParchmentSheet className="p-4">
       <div className="flex flex-col h-[310px] lg:h-[350px]">
         <div className="flex items-center gap-2 pb-2.5">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#172B27] text-[#D4BA82] border border-[#B69A62]/50 shadow-xs">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#202A46] text-[#EBD191] border border-[#D4BA82]/60 shadow-xs">
             <Feather className="h-3.5 w-3.5" />
           </span>
-          <h3 className="font-display text-base font-bold text-[#342820]">
+          <h3 className="font-fantasy text-sm sm:text-base font-bold text-[#2E221A]">
             Table Whispers
           </h3>
         </div>
 
         <div className="gold-hairline" />
 
-        <div className="flex-1 overflow-y-auto py-3 space-y-2.5 pr-1">
+        <div ref={listRef} className="flex-1 overflow-y-auto py-3 space-y-2.5 pr-1">
           {messages.length === 0 ? (
-            <p className="text-center font-literary italic text-sm text-[#645244]/80 py-8 px-2">
+            <p className="text-center font-display italic text-sm text-[#5F4D3E]/85 py-8 px-2">
               Share a quiet word with the table. Clues are whispered separately during the tale.
             </p>
           ) : (
@@ -56,7 +58,7 @@ export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelPro
                 return (
                   <div
                     key={msg.id}
-                    className="flex items-center gap-2 py-0.5 text-center text-[11px] font-literary italic text-[#645244] px-2"
+                    className="flex items-center gap-2 py-0.5 text-center text-[11px] font-display italic text-[#5F4D3E] px-2"
                   >
                     <span className="gold-hairline flex-1 opacity-60" />
                     <span>{msg.text}</span>
@@ -74,8 +76,8 @@ export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelPro
                   <div
                     className={`max-w-[78%] rounded-2xl px-3 py-1.5 text-xs leading-relaxed ${
                       isMe
-                        ? 'bg-[#172B27] text-[#F0E5CF] border border-[#B69A62]/40 rounded-tr-xs'
-                        : 'bg-[#F7EFE0] border border-[#D8C5A5] text-[#342820] rounded-tl-xs'
+                        ? 'bg-[#202A46] text-[#F8F0DF] border border-[#D4BA82]/45 rounded-tr-xs'
+                        : 'bg-[#FFFBF2] border border-[#C6A76C]/65 text-[#2E221A] rounded-tl-xs'
                     }`}
                   >
                     {!isMe && (
@@ -89,7 +91,6 @@ export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelPro
               );
             })
           )}
-          <div ref={endRef} />
         </div>
 
         <div className="gold-hairline mb-2.5" />
@@ -101,7 +102,7 @@ export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelPro
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="Whisper to the table..."
-            className="flex-1 min-w-0 rounded-full border border-[#D8C5A5] bg-[#F7EFE0] px-3.5 py-2 text-xs font-medium text-[#342820] placeholder:text-[#645244]/55 focus:border-[#713D46] focus:outline-none"
+            className="flex-1 min-w-0 rounded-full border border-[#C6A76C]/70 bg-[#FFFBF2] px-3.5 py-2 text-xs font-medium text-[#2E221A] placeholder:text-[#5F4D3E]/55 focus:border-[#713D46] focus:outline-none"
           />
           <button
             type="submit"

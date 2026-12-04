@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 40" fill="none">
+  <defs>
+    <linearGradient id="divGold" x1="0" y1="20" x2="600" y2="20" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#B69A62" stop-opacity="0"/>
+      <stop offset="22%" stop-color="#D4BA82" stop-opacity="0.75"/>
+      <stop offset="50%" stop-color="#F2DC9F" stop-opacity="1"/>
+      <stop offset="78%" stop-color="#D4BA82" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#B69A62" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- Left & right tapered filigree rails -->
+  <path d="M12 20 L258 20" stroke="url(#divGold)" stroke-width="1.35" stroke-linecap="round"/>
+  <path d="M342 20 L588 20" stroke="url(#divGold)" stroke-width="1.35" stroke-linecap="round"/>
+  <!-- Symmetrical botanical scroll curls -->
+  <path d="M210 20 C224 20 232 10 246 12 C254 13 257 17 262 20 C257 23 254 27 246 28 C232 30 224 20 210 20 Z" stroke="#D4BA82" stroke-width="1.15" fill="#B69A62" fill-opacity="0.18"/>
+  <path d="M390 20 C376 20 368 10 354 12 C346 13 343 17 338 20 C343 23 346 27 354 28 C368 30 376 20 390 20 Z" stroke="#D4BA82" stroke-width="1.15" fill="#B69A62" fill-opacity="0.18"/>
+  <!-- Flanking twin dots -->
+  <circle cx="194" cy="20" r="2.2" fill="#D4BA82" fill-opacity="0.8"/>
+  <circle cx="406" cy="20" r="2.2" fill="#D4BA82" fill-opacity="0.8"/>
+  <!-- Center 8-point lantern star & crescent medallion -->
+  <circle cx="300" cy="20" r="14" stroke="#E6C883" stroke-width="1.2" fill="#172B27" fill-opacity="0.65"/>
+  <circle cx="300" cy="20" r="10.5" stroke="#B69A62" stroke-width="0.7" stroke-opacity="0.6"/>
+  <path d="M300 9 L302.3 17.7 L311 20 L302.3 22.3 L300 31 L297.7 22.3 L289 20 L297.7 17.7 Z" fill="#F2DC9F"/>
+  <circle cx="276" cy="20" r="2.4" fill="#E6C883"/>
+  <circle cx="324" cy="20" r="2.4" fill="#E6C883"/>
+</svg>

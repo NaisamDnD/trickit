@@ -18,11 +18,12 @@ import { EmptyState } from '@/components/EmptyState';
 import { AvatarBadge } from '@/components/AvatarBadge';
 import {
   ChapterDivider,
+  MidnightPanel,
   PageTurnShell,
   ParchmentSheet,
   WaxSealBadge,
-  WoodlandHorizon,
 } from '@/components/StorybookOrnaments';
+import { AmbientFireflies, RealmBackdrop } from '@/components/FantasyAtmosphere';
 import { playSound } from '@/lib/sound';
 
 function pickHostAvatarId(seed: string): string {
@@ -120,71 +121,78 @@ export default function PublicRoomsPage() {
   };
 
   return (
-    <PageTurnShell chapterKey="rooms" className="min-h-[calc(100dvh-4rem)] bg-[#0F1F1C] overflow-x-hidden">
-      {/* Midnight Forest Header Band */}
-      <section className="surface-forest relative overflow-hidden border-b border-[#B69A62]/35 px-4 sm:px-6 lg:px-8 pt-10 pb-14 sm:pt-12 sm:pb-16">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-0 h-56 w-[min(90vw,680px)] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(212,186,130,0.18)_0%,transparent_70%)] blur-2xl"
-        />
+    <PageTurnShell
+      chapterKey="rooms"
+      className="relative min-h-[calc(100dvh-4rem)] overflow-x-hidden"
+    >
+      {/* Full-Page Moonlit Woodland Clearing Fantasy Environment */}
+      <RealmBackdrop environment="clearing" fixed />
+      <AmbientFireflies count={12} className="fixed" />
 
-        <div className="relative z-10 mx-auto max-w-6xl">
-          <ChapterDivider label="THE REGISTRY · OPEN TABLES" tone="dark" className="max-w-md mx-auto sm:mx-0" />
+      {/* Moonlit Clearing Header */}
+      <section className="relative z-10 px-4 sm:px-6 lg:px-8 pt-10 pb-8 sm:pt-12">
+        <div className="mx-auto max-w-6xl">
+          <MidnightPanel ornate className="p-6 sm:p-8">
+            <ChapterDivider
+              label="The Moonlit Clearing · Open Tables"
+              tone="dark"
+              className="max-w-md mx-auto sm:mx-0"
+            />
 
-          <div className="mt-5 flex flex-col sm:flex-row sm:items-end justify-between gap-5">
-            <div>
-              <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-[#F7EFE0]">
-                Public Game Rooms
-              </h1>
-              <p className="mt-2 max-w-xl font-literary text-lg sm:text-xl italic text-[#D8C5A5]">
-                Take a seat at an open lantern-lit salon, or host a new chapter for travelers to discover.
-              </p>
+            <div className="mt-4 flex flex-col sm:flex-row sm:items-end justify-between gap-5">
+              <div>
+                <h1 className="font-fantasy text-3xl sm:text-4xl lg:text-5xl font-bold text-[#FFF8E8] text-shadow-realm">
+                  Public Game Rooms
+                </h1>
+                <p className="mt-2 max-w-xl font-display italic text-lg text-[#E6D6BC]">
+                  Take a seat beneath the lantern willow, or light a new clearing for travelers to
+                  gather.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleRefresh}
+                  disabled={refreshing}
+                  className="realm-pill-btn inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+                >
+                  <RefreshCw className={`h-4 w-4 text-[#EBD191] ${refreshing ? 'animate-spin' : ''}`} />
+                  Refresh
+                </button>
+                <Link
+                  href="/"
+                  className="wax-seal-btn inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold"
+                >
+                  <Plus className="h-4 w-4 text-[#EBD191]" />
+                  Create Room
+                </Link>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={handleRefresh}
-                disabled={refreshing}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[#B69A62]/55 bg-[#223C36]/80 px-4 py-2.5 text-sm font-semibold text-[#F0E5CF] hover:border-[#D4BA82] hover:bg-[#223C36] transition cursor-pointer disabled:opacity-60"
-              >
-                <RefreshCw className={`h-4 w-4 text-[#D4BA82] ${refreshing ? 'animate-spin' : ''}`} />
-                Refresh
-              </button>
-              <Link
-                href="/"
-                className="wax-seal-btn inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold"
-              >
-                <Plus className="h-4 w-4 text-[#D4BA82]" />
-                Create Room
-              </Link>
+            {/* Search Scroll Input */}
+            <div className="mt-6 max-w-lg">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5F4D3E]" />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search by room name, host, or code..."
+                  className="w-full rounded-full border border-[#D4BA82]/80 bg-[#FFFBF2] pl-11 pr-4 py-3 text-sm font-semibold text-[#2E221A] placeholder:font-display placeholder:italic placeholder:text-[#5F4D3E]/65 shadow-panel focus:border-[#EBD191] focus:outline-none"
+                />
+              </div>
             </div>
-          </div>
-
-          {/* Search Parchment Scroll */}
-          <div className="mt-7 max-w-lg">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#645244]" />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by room name, host, or code..."
-                className="w-full rounded-full border border-[#B69A62]/70 bg-[#F7EFE0] pl-11 pr-4 py-3 text-sm font-semibold text-[#342820] placeholder:font-literary placeholder:italic placeholder:text-[#645244]/70 shadow-panel focus:border-[#D4BA82] focus:outline-none"
-              />
-            </div>
-          </div>
+          </MidnightPanel>
         </div>
-
-        <WoodlandHorizon className="opacity-70" />
       </section>
 
-      {/* Registry Entries */}
-      <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      {/* Open Tables Grid */}
+      <section className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pb-16">
         {joinError && (
           <div
             role="alert"
-            className="mb-6 rounded-2xl border border-[#B69A62]/60 bg-[#F0E5CF] px-4 py-3 text-sm font-semibold text-[#572C34] shadow-panel"
+            className="mb-6 rounded-2xl border border-[#D4BA82]/65 bg-[#F8F0DF] px-4 py-3 text-sm font-semibold text-[#50242D] shadow-panel"
           >
             {joinError}
           </div>
@@ -192,18 +200,18 @@ export default function PublicRoomsPage() {
 
         {filteredRooms.length === 0 ? (
           <EmptyState
-            title={query ? 'No tables match your inquiry' : 'No open tables in the registry'}
+            title={query ? 'No tables match your inquiry' : 'The clearing is quiet tonight'}
             description={
               query
-                ? 'Try clearing your search scroll or open a fresh salon for companions to join.'
-                : 'Be the first Storyteller tonight! Open a public table and share your invitation link.'
+                ? 'Try clearing your search scroll or open a fresh salon beneath the willow.'
+                : 'Be the first Storyteller this evening! Open a public table and share your invitation seal.'
             }
             action={
               <Link
                 href="/"
-                className="wax-seal-btn inline-flex min-h-[44px] items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold"
+                className="wax-seal-btn inline-flex min-h-[46px] items-center gap-2 rounded-full px-6 py-3 text-sm font-bold"
               >
-                <Plus className="h-4 w-4 text-[#D4BA82]" />
+                <Plus className="h-4 w-4 text-[#EBD191]" />
                 Host a Public Table
               </Link>
             }
@@ -219,30 +227,29 @@ export default function PublicRoomsPage() {
               return (
                 <ParchmentSheet
                   key={room.roomId}
-                  className="flex flex-col justify-between p-5 sm:p-6 transition-transform hover:-translate-y-0.5"
+                  ornate
+                  className="flex flex-col justify-between p-5 sm:p-6 transition-transform duration-200 hover:-translate-y-1"
                 >
                   <div>
-                    {/* Status Wax Seal & Engraved Room Code */}
                     <div className="flex items-center justify-between gap-2">
-                      <WaxSealBadge tone={room.inProgress ? 'gold' : 'forest'}>
+                      <WaxSealBadge tone={room.inProgress ? 'gold' : 'midnight'}>
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${
                             room.inProgress ? 'bg-[#713D46]' : 'bg-[#6CC9A3]'
                           }`}
                         />
-                        {room.inProgress ? 'In Progress' : 'Waiting'}
+                        {room.inProgress ? 'In Progress' : 'Open Clearing'}
                       </WaxSealBadge>
-                      <span className="rounded-lg border border-[#B69A62]/55 bg-[#F7EFE0] px-2.5 py-1 font-code text-xs font-bold tracking-[0.16em] text-[#172B27]">
+                      <span className="rounded-lg border border-[#B69A62]/70 bg-[#FFFBF2] px-2.5 py-1 font-code text-xs font-bold tracking-[0.16em] text-[#172B27]">
                         {room.roomCode}
                       </span>
                     </div>
 
-                    {/* Bookplate Title & Host Portrait */}
                     <h2 className="mt-4 font-display text-xl font-bold text-[#172B27] truncate">
                       {room.roomName}
                     </h2>
 
-                    <div className="mt-3 flex items-center gap-3 rounded-xl border border-[#D8C5A5] bg-[#F7EFE0]/75 px-3 py-2">
+                    <div className="mt-3 flex items-center gap-3 rounded-xl border border-[#C6A76C]/60 bg-[#FFFBF2]/85 px-3 py-2">
                       <AvatarBadge
                         avatarId={hostAvatarId}
                         name={room.hostName}
@@ -250,18 +257,17 @@ export default function PublicRoomsPage() {
                         isHost
                       />
                       <div className="min-w-0">
-                        <p className="font-literary text-[11px] uppercase tracking-[0.16em] text-[#645244]">
+                        <p className="font-fantasy text-[10px] uppercase tracking-[0.16em] text-[#5F4D3E]">
                           Table Host
                         </p>
-                        <p className="truncate text-sm font-bold text-[#342820]">
+                        <p className="truncate text-sm font-bold text-[#2E221A]">
                           {room.hostName}
                         </p>
                       </div>
                     </div>
 
-                    {/* Capacity Bar in Antique Gold */}
                     <div className="mt-4">
-                      <div className="flex items-center justify-between text-xs font-semibold text-[#645244]">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#5F4D3E]">
                         <span className="inline-flex items-center gap-1.5">
                           <Users className="h-3.5 w-3.5 text-[#172B27]" />
                           {room.playerCount} / {room.maxPlayers} seated
@@ -271,12 +277,12 @@ export default function PublicRoomsPage() {
                           {room.winningScore} pts
                         </span>
                       </div>
-                      <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full border border-[#B69A62]/45 bg-[#D8C5A5]/65">
+                      <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full border border-[#B69A62]/50 bg-[#D8C5A5]/65">
                         <div
                           className={`h-full rounded-full transition-all ${
                             isFull
                               ? 'bg-[#713D46]'
-                              : 'bg-gradient-to-r from-[#B69A62] to-[#D4BA82]'
+                              : 'bg-gradient-to-r from-[#B69A62] via-[#D4BA82] to-[#EBD191]'
                           }`}
                           style={{ width: `${pct}%` }}
                         />
@@ -291,17 +297,17 @@ export default function PublicRoomsPage() {
                     className={`mt-5 w-full inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition cursor-pointer disabled:cursor-not-allowed ${
                       canJoin
                         ? 'wax-seal-btn'
-                        : 'border border-[#D8C5A5] bg-[#D8C5A5]/60 text-[#645244] opacity-75'
+                        : 'border border-[#D8C5A5] bg-[#D8C5A5]/60 text-[#5F4D3E] opacity-75'
                     }`}
                   >
                     {joiningCode === room.roomCode
-                      ? 'Joining Salon...'
+                      ? 'Joining Clearing...'
                       : isFull
                         ? 'Table Full'
                         : room.inProgress && !room.allowLateJoin
                           ? 'Chapter in Progress'
                           : 'Join Table'}
-                    {canJoin && <ArrowRight className="h-4 w-4 text-[#D4BA82]" />}
+                    {canJoin && <ArrowRight className="h-4 w-4 text-[#EBD191]" />}
                   </button>
                 </ParchmentSheet>
               );
@@ -313,7 +319,7 @@ export default function PublicRoomsPage() {
       {/* Instant Parchment Guest Modal if user hasn't set a nickname yet */}
       {guestNameModalRoom && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1F1C]/80 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#080F18]/82 backdrop-blur-xs p-4"
           onClick={() => setGuestNameModalRoom(null)}
         >
           <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md">
@@ -321,7 +327,7 @@ export default function PublicRoomsPage() {
               <form onSubmit={handleGuestModalSubmit} className="space-y-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="font-literary text-xs font-bold uppercase tracking-[0.2em] text-[#713D46]">
+                    <p className="font-fantasy text-xs font-bold uppercase tracking-[0.2em] text-[#713D46]">
                       Sign the Guest Book
                     </p>
                     <h2 className="mt-1 font-display text-2xl font-bold text-[#172B27]">
@@ -332,13 +338,13 @@ export default function PublicRoomsPage() {
                     type="button"
                     onClick={() => setGuestNameModalRoom(null)}
                     aria-label="Close modal"
-                    className="flex h-9 w-9 items-center justify-center rounded-full border border-[#D8C5A5] bg-[#F7EFE0] text-[#645244] hover:text-[#172B27] cursor-pointer"
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-[#D8C5A5] bg-[#FFFBF2] text-[#5F4D3E] hover:text-[#172B27] cursor-pointer"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 </div>
 
-                <p className="font-literary text-base italic text-[#645244]">
+                <p className="font-display italic text-base text-[#5F4D3E]">
                   Inscribe your name and choose an illustrated portrait crest before sitting down.
                 </p>
 
@@ -350,7 +356,7 @@ export default function PublicRoomsPage() {
                   value={guestName}
                   onChange={(e) => setGuestName(e.target.value)}
                   placeholder="Your nickname..."
-                  className="w-full rounded-xl border border-[#B69A62]/60 bg-[#F7EFE0] px-4 py-3 text-base font-semibold text-[#342820] focus:border-[#713D46] focus:outline-none"
+                  className="w-full rounded-xl border border-[#B69A62]/70 bg-[#FFFBF2] px-4 py-3 text-base font-semibold text-[#2E221A] focus:border-[#713D46] focus:outline-none"
                 />
 
                 <div className="grid grid-cols-6 gap-2">
@@ -382,7 +388,7 @@ export default function PublicRoomsPage() {
                   <button
                     type="button"
                     onClick={() => setGuestNameModalRoom(null)}
-                    className="min-h-[44px] rounded-full border border-[#B69A62]/60 bg-[#F7EFE0] px-4 py-2 text-sm font-semibold text-[#645244] hover:text-[#172B27] cursor-pointer"
+                    className="min-h-[44px] rounded-full border border-[#B69A62]/65 bg-[#FFFBF2] px-4 py-2 text-sm font-semibold text-[#5F4D3E] hover:text-[#172B27] cursor-pointer"
                   >
                     Cancel
                   </button>

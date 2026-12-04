@@ -17,10 +17,11 @@ import { playSound, type SoundEffect } from '@/lib/sound';
 import { AvatarBadge } from '@/components/AvatarBadge';
 import {
   ChapterDivider,
+  MidnightPanel,
   PageTurnShell,
   ParchmentSheet,
-  WoodlandHorizon,
 } from '@/components/StorybookOrnaments';
+import { AmbientFireflies, RealmBackdrop } from '@/components/FantasyAtmosphere';
 
 const PREVIEW_SOUNDS: { effect: SoundEffect; label: string }[] = [
   { effect: 'cardSelect', label: 'Card Tap' },
@@ -34,45 +35,43 @@ export default function SettingsPage() {
   const { preferences, updatePreferences, identity } = useGame();
 
   return (
-    <PageTurnShell chapterKey="settings" className="min-h-[calc(100dvh-4rem)] bg-[#0F1F1C] overflow-x-hidden">
-      {/* Midnight Forest Header Band */}
-      <section className="surface-forest relative overflow-hidden border-b border-[#B69A62]/35 px-4 sm:px-6 lg:px-8 pt-10 pb-14 sm:pt-12 sm:pb-16">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-0 h-56 w-[min(90vw,680px)] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(212,186,130,0.18)_0%,transparent_70%)] blur-2xl"
-        />
-        <div className="relative z-10 mx-auto max-w-3xl">
+    <PageTurnShell
+      chapterKey="settings"
+      className="relative min-h-[calc(100dvh-4rem)] overflow-x-hidden"
+    >
+      {/* Floating Starlit Observatory Fantasy Environment */}
+      <RealmBackdrop environment="sanctuary" fixed />
+      <AmbientFireflies count={10} className="fixed" />
+
+      <div className="relative z-10 mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-6">
+        {/* Starlit Sanctuary Header */}
+        <MidnightPanel ornate className="p-6 sm:p-8">
           <ChapterDivider
-            label="TABLETOP PREFERENCES"
+            label="Starlit Observatory · Preferences"
             tone="dark"
             className="max-w-md mx-auto sm:mx-0"
           />
-          <h1 className="mt-5 font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-[#F7EFE0]">
+          <h1 className="mt-4 font-fantasy text-3xl sm:text-4xl lg:text-5xl font-bold text-[#FFF8E8] text-shadow-realm">
             Tabletop Settings
           </h1>
-          <p className="mt-2 max-w-xl font-literary text-lg sm:text-xl italic text-[#D8C5A5]">
-            Tailor chimes, gentle motion, and reading contrast for your evening around the cards.
+          <p className="mt-2 max-w-xl font-display italic text-lg text-[#E6D6BC]">
+            Tune soundtrack melodies, chimes, ambient motion, and reading contrast across the realm.
           </p>
-        </div>
-        <WoodlandHorizon className="opacity-70" />
-      </section>
+        </MidnightPanel>
 
-      <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-6">
         {/* Background Soundtrack */}
-        <ParchmentSheet className="p-6 sm:p-8 space-y-5">
+        <ParchmentSheet ornate className="p-6 sm:p-8 space-y-5">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#B69A62]/55 bg-[#172B27] text-[#D4BA82]">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#B69A62]/65 bg-[#202A46] text-[#EBD191]">
                 <Music
                   className={`h-5 w-5 ${preferences.musicEnabled ? '' : 'opacity-50'}`}
-                  strokeWidth={1.5}
+                  strokeWidth={1.6}
                 />
               </div>
               <div>
-                <h2 className="font-display text-xl font-medium text-[#172B27]">
-                  Background Music
-                </h2>
-                <p className="font-sans text-sm text-[#645244]">
+                <h2 className="font-fantasy text-xl font-bold text-[#172B27]">Background Music</h2>
+                <p className="font-display italic text-sm text-[#5F4D3E]">
                   Looping ambient soundtrack — {SOUNDTRACK_TITLE}.
                 </p>
               </div>
@@ -86,29 +85,29 @@ export default function SettingsPage() {
               onClick={() => updatePreferences({ musicEnabled: !preferences.musicEnabled })}
               className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
                 preferences.musicEnabled
-                  ? 'border-[#B69A62] bg-[#172B27]'
+                  ? 'border-[#B69A62] bg-[#202A46]'
                   : 'border-[#B69A62]/50 bg-[#D8C5A5]'
               }`}
             >
               <span
                 className={`inline-block h-6 w-6 transform rounded-full shadow-sm transition-transform ${
                   preferences.musicEnabled
-                    ? 'translate-x-7 bg-[#D4BA82]'
-                    : 'translate-x-1 bg-[#F7EFE0]'
+                    ? 'translate-x-7 bg-[#EBD191]'
+                    : 'translate-x-1 bg-[#FFFBF2]'
                 }`}
               />
             </button>
           </div>
 
-          <div className="rounded-2xl border border-[#D8C5A5] bg-[#F7EFE0]/80 p-4">
+          <div className="rounded-2xl border border-[#C6A76C]/60 bg-[#FFFBF2]/90 p-4">
             <div className="flex items-center justify-between">
               <label
                 htmlFor="settings-music-volume"
-                className="font-sans text-[13px] font-medium text-[#645244]"
+                className="font-sans text-[13px] font-semibold text-[#5F4D3E]"
               >
                 Music volume
               </label>
-              <span className="font-sans text-[13px] font-medium tabular-nums text-[#172B27]">
+              <span className="font-code text-[13px] font-bold tabular-nums text-[#172B27]">
                 {Math.round(preferences.musicVolume * 100)}%
               </span>
             </div>
@@ -130,7 +129,7 @@ export default function SettingsPage() {
         <ParchmentSheet ornate className="p-6 sm:p-8 space-y-6">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#B69A62]/55 bg-[#172B27] text-[#D4BA82]">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#B69A62]/65 bg-[#172B27] text-[#EBD191]">
                 {preferences.muted ? (
                   <VolumeX className="h-5 w-5 text-[#D8C5A5]/65" />
                 ) : (
@@ -138,8 +137,8 @@ export default function SettingsPage() {
                 )}
               </div>
               <div>
-                <h2 className="font-display text-xl font-bold text-[#172B27]">Sound Effects</h2>
-                <p className="font-literary text-sm italic text-[#645244]">
+                <h2 className="font-fantasy text-xl font-bold text-[#172B27]">Sound Effects</h2>
+                <p className="font-display italic text-sm text-[#5F4D3E]">
                   Synthesized tabletop chimes for card flips, votes, and chapter victories.
                 </p>
               </div>
@@ -160,18 +159,18 @@ export default function SettingsPage() {
               <span
                 className={`inline-block h-6 w-6 transform rounded-full shadow-sm transition-transform ${
                   !preferences.muted
-                    ? 'translate-x-7 bg-[#D4BA82]'
-                    : 'translate-x-1 bg-[#F7EFE0]'
+                    ? 'translate-x-7 bg-[#EBD191]'
+                    : 'translate-x-1 bg-[#FFFBF2]'
                 }`}
               />
             </button>
           </div>
 
-          <div className="rounded-2xl border border-[#D8C5A5] bg-[#F7EFE0]/80 p-4">
+          <div className="rounded-2xl border border-[#C6A76C]/60 bg-[#FFFBF2]/90 p-4">
             <div className="flex items-center justify-between">
               <label
                 htmlFor="settings-volume"
-                className="font-literary text-xs font-bold uppercase tracking-[0.18em] text-[#645244]"
+                className="font-fantasy text-xs font-bold uppercase tracking-[0.18em] text-[#5F4D3E]"
               >
                 Master Volume
               </label>
@@ -193,7 +192,7 @@ export default function SettingsPage() {
           </div>
 
           <div>
-            <span className="block font-literary text-xs font-bold uppercase tracking-[0.18em] text-[#645244] mb-2.5">
+            <span className="block font-fantasy text-xs font-bold uppercase tracking-[0.18em] text-[#5F4D3E] mb-2.5">
               Preview Chimes
             </span>
             <div className="flex flex-wrap gap-2">
@@ -202,7 +201,7 @@ export default function SettingsPage() {
                   key={effect}
                   type="button"
                   onClick={() => playSound(effect, true)}
-                  className="min-h-[40px] rounded-full border border-[#B69A62]/65 bg-[#F7EFE0] px-4 py-1.5 text-xs font-bold text-[#172B27] hover:border-[#713D46] hover:bg-[#713D46] hover:text-[#F7EFE0] transition cursor-pointer"
+                  className="min-h-[40px] rounded-full border border-[#B69A62]/70 bg-[#FFFBF2] px-4 py-1.5 text-xs font-bold text-[#172B27] hover:border-[#713D46] hover:bg-[#713D46] hover:text-[#F8F0DF] transition cursor-pointer"
                 >
                   {label}
                 </button>
@@ -215,18 +214,18 @@ export default function SettingsPage() {
         <ParchmentSheet ornate className="p-6 sm:p-8 space-y-5">
           <div className="flex items-center gap-2.5">
             <Eye className="h-5 w-5 text-[#713D46]" />
-            <h2 className="font-display text-xl font-bold text-[#172B27]">
+            <h2 className="font-fantasy text-xl font-bold text-[#172B27]">
               Motion &amp; Reading Comfort
             </h2>
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#D8C5A5] bg-[#F7EFE0]/85 p-4">
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#C6A76C]/60 bg-[#FFFBF2]/90 p-4">
             <div className="flex items-start gap-3">
               <Sparkles className="h-5 w-5 text-[#B69A62] mt-0.5 shrink-0" />
               <div>
                 <h3 className="font-display text-base font-bold text-[#172B27]">Reduced Motion</h3>
-                <p className="font-literary text-sm italic text-[#645244]">
-                  Quiets card flip animations, page turns, and floating motions across the table.
+                <p className="font-display italic text-sm text-[#5F4D3E]">
+                  Quiets fireflies, card flip animations, and floating motions across the realm.
                 </p>
               </div>
             </div>
@@ -245,21 +244,21 @@ export default function SettingsPage() {
               <span
                 className={`inline-block h-6 w-6 transform rounded-full shadow-sm transition-transform ${
                   preferences.reducedMotion
-                    ? 'translate-x-7 bg-[#D4BA82]'
-                    : 'translate-x-1 bg-[#F7EFE0]'
+                    ? 'translate-x-7 bg-[#EBD191]'
+                    : 'translate-x-1 bg-[#FFFBF2]'
                 }`}
               />
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#D8C5A5] bg-[#F7EFE0]/85 p-4">
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#C6A76C]/60 bg-[#FFFBF2]/90 p-4">
             <div className="flex items-start gap-3">
               <Contrast className="h-5 w-5 text-[#713D46] mt-0.5 shrink-0" />
               <div>
                 <h3 className="font-display text-base font-bold text-[#172B27]">
                   High Contrast Mode
                 </h3>
-                <p className="font-literary text-sm italic text-[#645244]">
+                <p className="font-display italic text-sm text-[#5F4D3E]">
                   Deepens ink tones, parchment luminance, and gilded borders for crisp legibility.
                 </p>
               </div>
@@ -279,8 +278,8 @@ export default function SettingsPage() {
               <span
                 className={`inline-block h-6 w-6 transform rounded-full shadow-sm transition-transform ${
                   preferences.highContrast
-                    ? 'translate-x-7 bg-[#D4BA82]'
-                    : 'translate-x-1 bg-[#F7EFE0]'
+                    ? 'translate-x-7 bg-[#EBD191]'
+                    : 'translate-x-1 bg-[#FFFBF2]'
                 }`}
               />
             </button>
@@ -288,7 +287,7 @@ export default function SettingsPage() {
         </ParchmentSheet>
 
         {/* Link to Chronicler's Profile */}
-        <ParchmentSheet className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <MidnightPanel className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <AvatarBadge
               avatarId={identity.avatarId || 'fox'}
@@ -296,11 +295,14 @@ export default function SettingsPage() {
               size="md"
             />
             <div>
-              <h2 className="font-display text-lg font-bold text-[#172B27]">
+              <h2 className="font-fantasy text-lg font-bold text-[#FFF8E8]">
                 Chronicler&apos;s Profile
               </h2>
-              <p className="font-literary text-sm italic text-[#645244]">
-                Seated as <strong className="not-italic text-[#172B27]">{identity.displayName || 'Guest'}</strong>
+              <p className="font-display italic text-sm text-[#D8C5A5]">
+                Seated as{' '}
+                <strong className="not-italic text-[#EBD191]">
+                  {identity.displayName || 'Guest'}
+                </strong>
                 {identity.email ? ` (${identity.email})` : ' (Guest mode)'}.
               </p>
             </div>
@@ -310,9 +312,9 @@ export default function SettingsPage() {
             className="wax-seal-btn inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold"
           >
             Open Ledger
-            <ArrowRight className="h-4 w-4 text-[#D4BA82]" />
+            <ArrowRight className="h-4 w-4 text-[#EBD191]" />
           </Link>
-        </ParchmentSheet>
+        </MidnightPanel>
       </div>
     </PageTurnShell>
   );

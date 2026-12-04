@@ -16,6 +16,7 @@ export interface CardTileProps {
   interactive?: boolean;
   isOwnCard?: boolean;
   isStorytellerCard?: boolean;
+  featuredFrame?: boolean;
   ownerPlayer?: PlayerPublicState | null;
   voters?: PlayerPublicState[];
   variant?: 'optimized' | 'thumbnail';
@@ -33,6 +34,7 @@ export function CardTile({
   interactive = true,
   isOwnCard = false,
   isStorytellerCard = false,
+  featuredFrame = false,
   ownerPlayer = null,
   voters = [],
   variant = 'optimized',
@@ -54,11 +56,11 @@ export function CardTile({
   }, [zoomOpen]);
 
   const ringClass = isStorytellerCard
-    ? 'ring-[3px] ring-[#D4BA82] ring-offset-2 ring-offset-[#172B27] shadow-[0_0_32px_rgba(212,186,130,0.55)]'
+    ? 'ring-[3px] ring-[#EBD191] ring-offset-2 ring-offset-[#131B2E] shadow-[0_0_38px_rgba(235,209,145,0.62)]'
     : selected
       ? selectionColor === 'teal'
-        ? 'ring-[3px] ring-[#4E9F7E] ring-offset-2 ring-offset-[#172B27] shadow-[0_0_24px_rgba(78,159,126,0.4)]'
-        : 'ring-[3px] ring-[#D4BA82] ring-offset-2 ring-offset-[#172B27] shadow-[0_0_26px_rgba(182,154,98,0.48)]'
+        ? 'ring-[3px] ring-[#4EA898] ring-offset-2 ring-offset-[#131B2E] shadow-[0_0_26px_rgba(78,168,152,0.48)]'
+        : 'ring-[3px] ring-[#EBD191] ring-offset-2 ring-offset-[#131B2E] shadow-[0_0_28px_rgba(212,186,130,0.52)]'
       : '';
 
   const canClick = interactive && !disabled && Boolean(onSelect);
@@ -71,8 +73,8 @@ export function CardTile({
         data-card-id={cardId}
       >
         <motion.div
-          animate={{ y: selected && !faceDown ? -5 : 0 }}
-          whileHover={canClick ? { y: -9, scale: 1.025 } : undefined}
+          animate={{ y: selected && !faceDown ? -6 : 0 }}
+          whileHover={canClick ? { y: -10, scale: 1.03 } : undefined}
           whileTap={canClick ? { scale: 0.98 } : undefined}
           transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
           onClick={() => {
@@ -95,10 +97,10 @@ export function CardTile({
           <motion.div
             className="relative h-full w-full preserve-3d rounded-[18px]"
             animate={{ rotateY: faceDown ? 180 : 0 }}
-            transition={{ duration: 0.56, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.58, ease: [0.22, 1, 0.36, 1] }}
           >
-            {/* Front Face */}
-            <div className="absolute inset-0 backface-hidden overflow-hidden rounded-[18px] bg-[#0F1F1C] shadow-[0_18px_36px_rgba(8,18,15,0.48)] group-hover:shadow-[0_24px_44px_rgba(8,18,15,0.62)] transition-shadow ring-1 ring-inset ring-[#F7EFE0]/15">
+            {/* Front Face — Original 250 Illustrated Cards Preserved Unobstructed */}
+            <div className="absolute inset-0 backface-hidden overflow-hidden rounded-[18px] bg-[#0D1B18] shadow-[0_18px_36px_rgba(6,12,16,0.58)] group-hover:shadow-[0_26px_48px_rgba(6,12,16,0.72)] transition-shadow ring-1 ring-inset ring-[#F8F0DF]/18">
               <img
                 src={imgSrc}
                 alt={`Illustrated card ${cardId}`}
@@ -109,21 +111,32 @@ export function CardTile({
                 }`}
               />
 
+              {/* Subtle outer gilded filigree overlay for Storyteller or featured showcase cards */}
+              {(isStorytellerCard || featuredFrame) && (
+                <img
+                  src="/assets/card-frames/ornate-frame-gold.svg"
+                  alt=""
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 h-full w-full object-fill opacity-90"
+                  draggable={false}
+                />
+              )}
+
               {/* Subtle top-left storybook badges */}
               <div className="pointer-events-none absolute top-2 left-2 flex flex-wrap gap-1.5">
                 {isStorytellerCard && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#E2C88E] via-[#C6A769] to-[#B69A62] border border-[#F7EFE0]/70 px-2.5 py-0.5 text-[11px] font-bold text-[#172B27] shadow-[0_4px_12px_rgba(15,31,28,0.45)]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#F2DC9F] via-[#D4BA82] to-[#B69A62] border border-[#FFF8E8]/80 px-2.5 py-0.5 text-[11px] font-bold text-[#172B27] shadow-[0_4px_14px_rgba(6,12,16,0.55)]">
                     <Crown className="h-3 w-3" />
                     Storyteller
                   </span>
                 )}
                 {isOwnCard && (
-                  <span className="inline-flex items-center rounded-full bg-[#F0E5CF]/95 border border-[#B69A62]/70 px-2.5 py-0.5 text-[11px] font-bold text-[#342820] shadow-sm backdrop-blur-xs">
+                  <span className="inline-flex items-center rounded-full bg-[#F8F0DF]/95 border border-[#B69A62]/75 px-2.5 py-0.5 text-[11px] font-bold text-[#2E221A] shadow-sm backdrop-blur-xs">
                     Your Card
                   </span>
                 )}
                 {badgeText && (
-                  <span className="inline-flex items-center rounded-full bg-[#172B27]/90 border border-[#B69A62]/60 px-2.5 py-0.5 text-[11px] font-semibold text-[#F0E5CF] shadow-sm backdrop-blur-xs">
+                  <span className="inline-flex items-center rounded-full bg-[#131A2F]/90 border border-[#D4BA82]/65 px-2.5 py-0.5 text-[11px] font-semibold text-[#F8F0DF] shadow-sm backdrop-blur-xs">
                     {badgeText}
                   </span>
                 )}
@@ -134,10 +147,10 @@ export function CardTile({
                 <div
                   className={`pointer-events-none absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full border shadow-md ${
                     selectionColor === 'teal'
-                      ? 'bg-[#284740] border-[#4E9F7E] text-[#F7EFE0]'
+                      ? 'bg-[#243D32] border-[#4EA898] text-[#F8F0DF]'
                       : selectionColor === 'gold'
-                        ? 'bg-gradient-to-br from-[#E2C88E] to-[#B69A62] border-[#F7EFE0]/70 text-[#172B27]'
-                        : 'bg-gradient-to-br from-[#864A55] to-[#713D46] border-[#D4BA82]/70 text-[#F7EFE0]'
+                        ? 'bg-gradient-to-br from-[#F2DC9F] to-[#B69A62] border-[#FFF8E8]/80 text-[#172B27]'
+                        : 'bg-gradient-to-br from-[#944D5A] to-[#713D46] border-[#EBD191]/80 text-[#F8F0DF]'
                   }`}
                 >
                   <Check className="h-4 w-4 stroke-[3]" />
@@ -153,17 +166,17 @@ export function CardTile({
                     setZoomOpen(true);
                   }}
                   aria-label="Inspect card artwork full screen"
-                  className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-[#0F1F1C]/80 border border-[#B69A62]/50 text-[#F0E5CF] opacity-90 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-all hover:bg-[#172B27] hover:border-[#D4BA82] hover:scale-105 cursor-pointer shadow-md"
+                  className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-[#131A2F]/85 border border-[#D4BA82]/60 text-[#F8F0DF] opacity-90 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-all hover:bg-[#202A46] hover:border-[#EBD191] hover:scale-105 cursor-pointer shadow-md"
                 >
                   <Search className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
 
-            {/* Back Face — Midnight Forest & Antique Gold */}
-            <div className="absolute inset-0 backface-hidden rotate-y-180 overflow-hidden rounded-[18px] bg-[#0F1F1C] shadow-[0_18px_36px_rgba(8,18,15,0.48)] ring-1 ring-inset ring-[#B69A62]/45">
+            {/* Back Face — Ornate Painted Celestial Storybook Card Back */}
+            <div className="absolute inset-0 backface-hidden rotate-y-180 overflow-hidden rounded-[18px] bg-[#131A2F] shadow-[0_18px_36px_rgba(6,12,16,0.58)] ring-1 ring-inset ring-[#D4BA82]/55">
               <img
-                src="/brand/card-back.svg"
+                src="/assets/card-backs/card-back-painted.webp"
                 alt="LICK IT card back"
                 draggable={false}
                 className="h-full w-full object-cover"
@@ -172,11 +185,11 @@ export function CardTile({
           </motion.div>
         </motion.div>
 
-        {/* Owner & Voter Medallions (shown in ROUND_RESULTS on the Forest Tabletop) */}
+        {/* Owner & Voter Medallions (shown in ROUND_RESULTS on the Tabletop) */}
         {(ownerPlayer || voters.length > 0) && (
           <div className="mt-2.5 flex flex-col gap-1.5 px-0.5">
             {ownerPlayer && (
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F0E5CF]">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F8F0DF] text-shadow-realm">
                 <AvatarBadge
                   avatarId={ownerPlayer.avatar}
                   name={ownerPlayer.name}
@@ -191,13 +204,13 @@ export function CardTile({
 
             {voters.length > 0 && (
               <div className="flex flex-wrap items-center gap-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#D4BA82]/80 mr-0.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#EBD191]/90 mr-0.5">
                   Votes:
                 </span>
                 {voters.map((voter) => (
                   <span
                     key={voter.id}
-                    className="inline-flex items-center gap-1 rounded-full border border-[#B69A62]/40 bg-[#0F1F1C]/85 px-2 py-0.5 text-[11px] font-medium text-[#F0E5CF] shadow-xs"
+                    className="inline-flex items-center gap-1 rounded-full border border-[#D4BA82]/45 bg-[#131A2F]/90 px-2 py-0.5 text-[11px] font-medium text-[#F8F0DF] shadow-xs"
                     title={`Voted by ${voter.name}`}
                   >
                     <AvatarBadge
@@ -217,10 +230,10 @@ export function CardTile({
       {/* Candlelit Fullscreen Lightbox Modal */}
       {zoomOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#091412]/90 backdrop-blur-md p-4 sm:p-8"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#080F18]/92 backdrop-blur-md p-4 sm:p-8"
           style={{
             backgroundImage:
-              'radial-gradient(circle at 50% 45%, rgba(182, 154, 98, 0.16) 0%, rgba(9, 20, 18, 0.94) 65%)',
+              'radial-gradient(circle at 50% 45%, rgba(235, 209, 145, 0.16) 0%, rgba(8, 15, 24, 0.95) 65%)',
           }}
           role="dialog"
           aria-modal="true"
@@ -231,7 +244,7 @@ export function CardTile({
             type="button"
             onClick={() => setZoomOpen(false)}
             aria-label="Close card preview"
-            className="absolute top-4 right-4 flex h-11 w-11 items-center justify-center rounded-full border border-[#B69A62]/55 bg-[#172B27]/90 text-[#F0E5CF] shadow-lg hover:bg-[#223C36] hover:border-[#D4BA82] transition cursor-pointer"
+            className="absolute top-4 right-4 flex h-11 w-11 items-center justify-center rounded-full border border-[#D4BA82]/60 bg-[#131A2F]/90 text-[#F8F0DF] shadow-lg hover:bg-[#202A46] hover:border-[#EBD191] transition cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -240,13 +253,13 @@ export function CardTile({
             initial={{ opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="relative max-h-[88vh] aspect-[2/3] w-auto max-w-[92vw] overflow-hidden rounded-[22px] border border-[#B69A62]/55 shadow-[0_28px_70px_rgba(0,0,0,0.75)]"
+            className="relative max-h-[88vh] aspect-[2/3] w-auto max-w-[92vw] overflow-hidden rounded-[22px] border border-[#D4BA82]/65 shadow-[0_28px_72px_rgba(0,0,0,0.82)]"
             onClick={(e) => e.stopPropagation()}
           >
             <img
               src={urls.optimizedUrl}
               alt={`Full preview of ${cardId}`}
-              className="h-full w-full object-contain bg-[#0F1F1C]"
+              className="h-full w-full object-contain bg-[#0D1B18]"
             />
           </motion.div>
         </div>

@@ -1,15 +1,20 @@
 @import "tailwindcss";
 
 @theme inline {
-  /* Enchanted Storybook Tokens */
+  /* Enchanted Fantasy World Palette */
   --color-forest: var(--forest);
+  --color-woodland: var(--woodland);
   --color-forest-deep: var(--forest-deep);
   --color-forest-light: var(--forest-light);
+  --color-midnight-blue: var(--midnight-blue);
+  --color-midnight-deep: var(--midnight-deep);
   --color-parchment: var(--parchment);
   --color-parchment-light: var(--parchment-light);
+  --color-ivory: var(--ivory);
   --color-aged-paper: var(--aged-paper);
   --color-gold: var(--gold);
   --color-gold-light: var(--gold-light);
+  --color-gold-bright: var(--gold-bright);
   --color-burgundy: var(--burgundy);
   --color-burgundy-deep: var(--burgundy-deep);
   --color-ink: var(--ink);
@@ -19,43 +24,52 @@
   --color-canvas: var(--parchment);
   --color-surface: var(--parchment-light);
   --color-plum: var(--ink-muted);
-  --color-card-back: var(--forest);
+  --color-card-back: var(--midnight-blue);
   --color-coral: var(--burgundy);
-  --color-teal: var(--forest-light);
+  --color-teal: var(--woodland);
   --color-lavender: var(--gold);
   --color-sand: var(--aged-paper);
 
-  /* Typography */
-  --font-display: var(--font-display), Georgia, "Times New Roman", serif;
-  --font-serif: var(--font-display), Georgia, "Times New Roman", serif;
-  --font-sans: var(--font-sans), system-ui, -apple-system, sans-serif;
+  /* Expressive Fantasy Typography */
+  --font-fantasy: var(--font-fantasy), "Cinzel", Georgia, serif;
+  --font-display: var(--font-display), "Fraunces", Georgia, "Times New Roman", serif;
+  --font-literary: var(--font-display), "Fraunces", Georgia, "Times New Roman", serif;
+  --font-serif: var(--font-display), "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-sans), "Manrope", system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 :root {
-  /* Enchanted Storybook Palette */
+  /* Core Fantasy Palette */
   --forest: #172B27;
-  --forest-deep: #0F1F1C;
-  --forest-light: #223C36;
+  --woodland: #243D32;
+  --forest-deep: #0D1B18;
+  --forest-light: #243D32;
+  --midnight-blue: #202A46;
+  --midnight-deep: #131A2F;
   --parchment: #F0E5CF;
-  --parchment-light: #F7EFE0;
+  --parchment-light: #F8F0DF;
+  --ivory: #F8F0DF;
   --aged-paper: #D8C5A5;
   --gold: #B69A62;
   --gold-light: #D4BA82;
+  --gold-bright: #EBD191;
   --burgundy: #713D46;
-  --burgundy-deep: #572C34;
-  --ink: #342820;
-  --ink-muted: #645244;
+  --burgundy-deep: #50242D;
+  --ink: #2E221A;
+  --ink-muted: #5F4D3E;
+  --firefly: #F5CE78;
+  --enchanted-teal: #4EA898;
 
   /* Legacy CSS variable aliases */
   --bg-canvas: var(--parchment);
   --bg-surface: var(--parchment-light);
   --ink-primary: var(--ink);
   --ink-secondary: var(--ink-muted);
-  --card-back-bg: var(--forest);
+  --card-back-bg: var(--midnight-blue);
   --accent-coral: var(--burgundy);
   --accent-gold: var(--gold);
-  --accent-teal: var(--forest-light);
+  --accent-teal: var(--woodland);
   --accent-lavender: var(--gold);
   --border-sand: var(--aged-paper);
 
@@ -66,10 +80,10 @@
   --radius-card: 18px;
   --radius-pill: 9999px;
 
-  /* Tactile Tabletop & Folio Shadows */
-  --shadow-card: 0 10px 24px -6px rgba(15, 31, 28, 0.36), 0 3px 8px -2px rgba(15, 31, 28, 0.22);
-  --shadow-card-hover: 0 22px 38px -8px rgba(15, 31, 28, 0.48), 0 8px 16px -4px rgba(15, 31, 28, 0.28);
-  --shadow-panel: 0 10px 30px -10px rgba(15, 31, 28, 0.32), 0 2px 8px -2px rgba(52, 40, 32, 0.12);
+  /* Tactile Tabletop & Storybook Shadows */
+  --shadow-card: 0 14px 30px -6px rgba(6, 12, 16, 0.55), 0 4px 10px -2px rgba(6, 12, 16, 0.35);
+  --shadow-card-hover: 0 26px 46px -8px rgba(6, 12, 16, 0.7), 0 10px 22px -4px rgba(235, 209, 145, 0.22);
+  --shadow-panel: 0 20px 48px -14px rgba(6, 12, 16, 0.65), 0 4px 14px -2px rgba(6, 12, 16, 0.35);
 
   /* Motion */
   --ease-card: cubic-bezier(0.22, 1, 0.36, 1);
@@ -79,96 +93,194 @@
 
 /* High contrast accessibility mode */
 html[data-high-contrast="true"] {
-  --forest: #0E1D1A;
-  --forest-deep: #07110F;
-  --forest-light: #1A332D;
-  --parchment: #FAF4E8;
+  --forest: #0C1A17;
+  --woodland: #172E26;
+  --forest-deep: #060E0D;
+  --midnight-blue: #141D35;
+  --midnight-deep: #0A1021;
+  --parchment: #FBF6EA;
   --parchment-light: #FFFDF7;
+  --ivory: #FFFDF7;
   --aged-paper: #A9936F;
-  --gold: #9E7E42;
-  --gold-light: #E2C687;
+  --gold: #A78544;
+  --gold-light: #E8CC88;
+  --gold-bright: #F7DF9E;
   --burgundy: #622B35;
-  --burgundy-deep: #461C24;
-  --ink: #1B130D;
-  --ink-muted: #423328;
+  --burgundy-deep: #431820;
+  --ink: #160F0A;
+  --ink-muted: #3A2C21;
 }
 
 /* Base layout */
 html {
-  background-color: var(--forest);
-  color: var(--ink);
+  background-color: var(--forest-deep);
+  color: var(--parchment);
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background-color: var(--forest);
-  color: var(--ink);
+  background-color: var(--forest-deep);
+  color: var(--parchment);
   font-family: var(--font-sans);
   min-height: 100dvh;
   overflow-x: hidden;
   position: relative;
 }
 
-/* Subtle tactile paper grain overlay */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 40;
-  opacity: 0.032;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
 /* ============================================================
-   Enchanted Storybook Surfaces & Ornamental Utilities
+   Tactile Painted Fantasy Surfaces
    ============================================================ */
 
-/* Tactile Antique Parchment fiber texture */
+/* Real Painterly Antique Parchment Scroll & Folio Surface */
 .surface-parchment {
   background-color: var(--parchment);
   background-image:
-    radial-gradient(ellipse at 20% 0%, rgba(247, 239, 224, 0.75) 0%, transparent 60%),
-    radial-gradient(ellipse at 85% 100%, rgba(216, 197, 165, 0.48) 0%, transparent 62%),
-    url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)' opacity='0.045'/%3E%3C/svg%3E");
+    radial-gradient(ellipse at 18% 0%, rgba(255, 250, 238, 0.72) 0%, transparent 58%),
+    radial-gradient(ellipse at 86% 100%, rgba(196, 169, 126, 0.32) 0%, transparent 62%),
+    url("/assets/textures/parchment-antique.webp");
+  background-size: 100% 100%, 100% 100%, 480px 480px;
   color: var(--ink);
 }
 
-/* Deep Atmospheric Woodland Velvet Tabletop */
+/* Deep Painted Emerald & Indigo Damask Velvet Surface */
 .surface-forest {
   background-color: var(--forest);
   background-image:
-    radial-gradient(ellipse at 50% 0%, rgba(34, 60, 54, 0.85) 0%, rgba(23, 43, 39, 0.94) 55%, rgba(15, 31, 28, 1) 100%),
-    url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='v'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23v)' opacity='0.05'/%3E%3C/svg%3E");
+    radial-gradient(ellipse at 50% 0%, rgba(36, 61, 50, 0.65) 0%, rgba(23, 43, 39, 0.88) 54%, rgba(13, 27, 24, 0.96) 100%),
+    url("/assets/textures/velvet-forest.webp");
+  background-size: 100% 100%, 512px 512px;
   color: var(--parchment);
 }
 
-/* Gilded Ornamental Double Frame */
+/* Starlit Midnight-Blue Glass Sanctuary Panel (breaks beige monotony) */
+.surface-midnight {
+  background-color: rgba(19, 27, 46, 0.84);
+  background-image:
+    radial-gradient(ellipse at 25% 0%, rgba(78, 168, 152, 0.14) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 100%, rgba(212, 186, 130, 0.12) 0%, transparent 55%),
+    url("/assets/textures/starlight-gold-leaf.svg");
+  background-size: 100% 100%, 100% 100%, 240px 240px;
+  color: var(--ivory);
+  border: 1px solid rgba(212, 186, 130, 0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(248, 240, 223, 0.12),
+    inset 0 0 0 1px rgba(182, 154, 98, 0.12),
+    0 20px 44px -14px rgba(5, 10, 18, 0.72);
+  backdrop-filter: blur(12px);
+}
+
+/* Heirloom Storybook Double-Gilded Frame */
 .storybook-frame {
   position: relative;
-  border: 1px solid rgba(182, 154, 98, 0.55);
+  border: 1px solid rgba(212, 186, 130, 0.58);
   box-shadow:
-    inset 0 0 0 4px rgba(240, 229, 207, 0.06),
-    inset 0 0 0 5px rgba(182, 154, 98, 0.25),
+    inset 0 0 0 4px rgba(248, 240, 223, 0.1),
+    inset 0 0 0 5px rgba(182, 154, 98, 0.28),
     var(--shadow-panel);
 }
 
-/* Embossed Burgundy Wax-Seal Primary Button */
+/* Heroic Gilded Wax-Seal Fantasy Action Button */
 .wax-seal-btn {
-  background: linear-gradient(160deg, #834853 0%, var(--burgundy) 52%, var(--burgundy-deep) 100%);
-  color: var(--parchment-light);
-  border: 1px solid rgba(212, 186, 130, 0.45);
-  box-shadow: 0 1px 2px rgba(10, 18, 16, 0.35), inset 0 1px 0 rgba(247, 239, 224, 0.18);
-  transition: filter 160ms ease;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(165deg, #984F5D 0%, #783F49 48%, #54252E 100%);
+  color: var(--ivory);
+  border: 1.5px solid rgba(235, 209, 145, 0.68);
+  box-shadow:
+    0 10px 24px -6px rgba(10, 16, 22, 0.65),
+    0 0 0 1px rgba(80, 36, 45, 0.7),
+    inset 0 1px 0 rgba(255, 245, 220, 0.35),
+    inset 0 -2px 6px rgba(42, 15, 20, 0.45);
+  transition: transform 180ms var(--ease-card), filter 180ms ease, box-shadow 200ms ease;
+}
+
+.wax-seal-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 22%, rgba(255, 241, 202, 0.26) 48%, transparent 74%);
+  transform: translateX(-130%);
+  transition: transform 520ms var(--ease-card);
+  pointer-events: none;
 }
 
 .wax-seal-btn:hover:not(:disabled) {
-  filter: brightness(1.07);
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow:
+    0 14px 30px -6px rgba(10, 16, 22, 0.72),
+    0 0 18px rgba(235, 209, 145, 0.28),
+    inset 0 1px 0 rgba(255, 245, 220, 0.45);
+}
+
+.wax-seal-btn:hover:not(:disabled)::after {
+  transform: translateX(130%);
 }
 
 .wax-seal-btn:active:not(:disabled) {
+  transform: translateY(0);
   filter: brightness(0.97);
+}
+
+/* Heroic Royal Gold Crest Button (Homepage Primary Play Gateway) */
+.royal-play-btn {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(170deg, #9C4E5D 0%, #7A3945 46%, #4F1F28 100%);
+  color: #FFF8E8;
+  border: 2px solid #EBD191;
+  box-shadow:
+    0 0 0 3px rgba(19, 26, 47, 0.8),
+    0 0 0 4.5px rgba(182, 154, 98, 0.65),
+    0 16px 38px -6px rgba(5, 10, 18, 0.8),
+    0 0 32px rgba(245, 206, 120, 0.32),
+    inset 0 2px 1px rgba(255, 246, 218, 0.45),
+    inset 0 -3px 8px rgba(38, 12, 18, 0.55);
+  transition: transform 200ms var(--ease-card), box-shadow 220ms ease, filter 180ms ease;
+}
+
+.royal-play-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 25%, rgba(255, 244, 210, 0.34) 50%, transparent 75%);
+  transform: translateX(-140%);
+  transition: transform 640ms var(--ease-card);
+  pointer-events: none;
+}
+
+.royal-play-btn:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.015);
+  filter: brightness(1.08);
+  box-shadow:
+    0 0 0 3px rgba(19, 26, 47, 0.85),
+    0 0 0 4.5px rgba(235, 209, 145, 0.9),
+    0 20px 44px -6px rgba(5, 10, 18, 0.85),
+    0 0 44px rgba(245, 206, 120, 0.48),
+    inset 0 2px 1px rgba(255, 246, 218, 0.55);
+}
+
+.royal-play-btn:hover:not(:disabled)::after {
+  transform: translateX(140%);
+}
+
+/* Secondary Realm Glass Pill Button */
+.realm-pill-btn {
+  background: linear-gradient(180deg, rgba(32, 42, 70, 0.82) 0%, rgba(19, 34, 42, 0.88) 100%);
+  color: var(--ivory);
+  border: 1px solid rgba(212, 186, 130, 0.55);
+  box-shadow:
+    0 8px 22px -6px rgba(5, 10, 18, 0.6),
+    inset 0 1px 0 rgba(248, 240, 223, 0.16);
+  backdrop-filter: blur(8px);
+  transition: transform 180ms var(--ease-card), border-color 180ms ease, background 180ms ease;
+}
+
+.realm-pill-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(235, 209, 145, 0.9);
+  background: linear-gradient(180deg, rgba(40, 54, 88, 0.9) 0%, rgba(28, 49, 44, 0.92) 100%);
 }
 
 /* Antique Gold Hairline Rule */
@@ -177,24 +289,37 @@ body::before {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(182, 154, 98, 0.35) 15%,
-    rgba(212, 186, 130, 0.8) 50%,
-    rgba(182, 154, 98, 0.35) 85%,
+    rgba(182, 154, 98, 0.38) 15%,
+    rgba(235, 209, 145, 0.88) 50%,
+    rgba(182, 154, 98, 0.38) 85%,
     transparent 100%
   );
 }
 
-/* Editorial typography helpers */
+/* Typography helpers */
+.font-fantasy {
+  font-family: var(--font-fantasy), "Cinzel", Georgia, serif;
+}
+
 .font-display {
-  font-family: var(--font-display), Georgia, "Times New Roman", serif;
+  font-family: var(--font-display), "Fraunces", Georgia, "Times New Roman", serif;
+}
+
+.font-literary {
+  font-family: var(--font-display), "Fraunces", Georgia, "Times New Roman", serif;
 }
 
 .font-sans {
-  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans), "Manrope", system-ui, -apple-system, sans-serif;
 }
 
 .font-code {
   font-family: var(--font-mono);
+}
+
+/* Subtle gold engraved text shadow for painted backdrops */
+.text-shadow-realm {
+  text-shadow: 0 2px 14px rgba(5, 12, 16, 0.85), 0 1px 3px rgba(5, 12, 16, 0.9);
 }
 
 /* Tactile shadows */
@@ -228,6 +353,95 @@ body::before {
   transform: rotateY(180deg);
 }
 
+/* ============================================================
+   Tasteful Environmental Keyframes (GPU-Accelerated)
+   ============================================================ */
+
+@keyframes fireflyDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.85);
+    opacity: 0.18;
+  }
+  25% {
+    transform: translate3d(14px, -22px, 0) scale(1.15);
+    opacity: 0.92;
+  }
+  55% {
+    transform: translate3d(-12px, -42px, 0) scale(0.95);
+    opacity: 0.45;
+  }
+  80% {
+    transform: translate3d(10px, -16px, 0) scale(1.1);
+    opacity: 0.82;
+  }
+}
+
+@keyframes slowBackdropBreathe {
+  0%, 100% {
+    transform: scale(1.01) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.055) translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes lanternGlowPulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes mascotFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
+}
+
+@keyframes leafGlider {
+  0% {
+    transform: translate3d(-18px, -10px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.65;
+  }
+  85% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(68px, 72px, 0) rotate(135deg);
+    opacity: 0;
+  }
+}
+
+.animate-firefly {
+  animation: fireflyDrift var(--ff-dur, 9s) ease-in-out var(--ff-delay, 0s) infinite;
+}
+
+.animate-backdrop-breathe {
+  animation: slowBackdropBreathe 24s ease-in-out infinite;
+}
+
+.animate-lantern-glow {
+  animation: lanternGlowPulse 4.2s ease-in-out infinite;
+}
+
+.animate-mascot-float {
+  animation: mascotFloat 5.6s ease-in-out infinite;
+}
+
+.animate-leaf-glider {
+  animation: leafGlider var(--leaf-dur, 14s) ease-in-out var(--leaf-delay, 0s) infinite;
+}
+
 /* Custom warm storybook scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
@@ -244,7 +458,16 @@ body::before {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(212, 186, 130, 0.7);
+  background: rgba(235, 209, 145, 0.72);
+}
+
+/* Hide scrollbars cleanly where used */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Safe-area padding utilities */
@@ -263,7 +486,7 @@ body::before {
 
 /* Focus ring */
 :focus-visible {
-  outline: 2px solid var(--gold-light);
+  outline: 2px solid var(--gold-bright);
   outline-offset: 2px;
 }
 
