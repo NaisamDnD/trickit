@@ -260,10 +260,7 @@ describe('isMyTurnToAct', () => {
     });
 
     it.each([
-      'ROUND_START',
-      'STORYTELLER_SELECTION',
       'CARD_REVEAL',
-      'SCORE_CALCULATION',
       'GAME_RESULTS',
     ] as const)('returns false during %s', (phase) => {
       const state = makeState({ phase, myPlayerId: 'p1', isHost: true, isStoryteller: true });

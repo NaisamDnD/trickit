@@ -8,6 +8,8 @@ import type {
   CardAsset,
   ClientToServerEvents,
   ServerToClientEvents,
+  SocketData,
+  SocketHandshakeAuth,
 } from '@lick-it/shared';
 import { BotBrain, type BotAnthropicClient } from './bot-brain.js';
 import {
@@ -139,7 +141,7 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
   app.use(express.json({ limit: '64kb' }));
 
   const httpServer = createHttpServer(app);
-  const io: TypedIO = new SocketIOServer<ClientToServerEvents, ServerToClientEvents>(
+  const io: TypedIO = new SocketIOServer<ClientToServerEvents, ServerToClientEvents, never, SocketData>(
     httpServer,
     {
       cors: {
@@ -209,7 +211,9 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
     socket.conn.once('close', releaseIpSlot);
 
     // A signed-in player proves who they are with their Supabase JWT; malformed or bad tokens play as a guest.
-    const accessToken = (socket.handshake.auth as Record<string, unknown> | undefined)?.accessToken;
+    const accessToken = (
+      socket.handshake.auth as Partial<Record<keyof SocketHandshakeAuth, unknown>> | undefined
+    )?.accessToken;
     if (typeof accessToken !== 'string' || !isJwtShaped(accessToken)) {
       next();
       return;

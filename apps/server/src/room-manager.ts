@@ -1,16 +1,14 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
-import { ZodError, type ZodTypeAny, type z } from 'zod';
+import { ZodError, type ZodType, type z } from 'zod';
 import {
   AVATAR_PRESETS,
-  addBotSchema,
   castVoteSchema,
   chatMessageSchema,
   createRoomSchema,
   joinRoomSchema,
+  isLobbyPhase,
   kickPlayerSchema,
-  nextRoundSchema,
-  playAgainSchema,
   readySchema,
   removeBotSchema,
   submitCardsSchema,
@@ -22,8 +20,11 @@ import {
   type ClientToServerEvents,
   type GamePhase,
   type PublicRoomSummary,
+  type RoomErrorCode,
   type ServerToClientEvents,
   type SessionJoinResult,
+  type SocketData,
+  type SocketHandshakeAuth,
 } from '@lick-it/shared';
 import {
   GameError,
@@ -74,8 +75,15 @@ const ROOM_CODE_LENGTH = 6;
 const MIN_BOT_AI_REMAINING_MS = 100;
 const REDACTED_ROOM_CODE = '[REDACTED]';
 
-export type TypedIO = Server<ClientToServerEvents, ServerToClientEvents>;
-export type TypedSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
+export type TypedIO = Server<ClientToServerEvents, ServerToClientEvents, never, SocketData>;
+export type TypedSocket = Socket<ClientToServerEvents, ServerToClientEvents, never, SocketData>;
+
+type AckCallback = (res: AckResponse<void>) => void;
+
+/** Ack-only events: older clients still send a leading (ignored) payload, so take the callback wherever it is. */
+function findAck(args: unknown[]): AckCallback | undefined {
+  return args.find((arg): arg is AckCallback => typeof arg === 'function');
+}
 
 interface ManagedPlayerSession {
   playerId: string;
@@ -183,7 +191,7 @@ function resolveDistinctAvatar(
   return available ? available.id : requestedAvatar;
 }
 
-function toErrorResponse(err: unknown): { ok: false; error: string; code: string } {
+function toErrorResponse(err: unknown): { ok: false; error: string; code: RoomErrorCode } {
   if (err instanceof GameError) {
     return { ok: false, error: err.message, code: err.code };
   }
@@ -209,7 +217,7 @@ function safeAck<T>(ack: unknown, response: AckResponse<T>): void {
   }
 }
 
-function parsePayload<TSchema extends ZodTypeAny>(
+function parsePayload<TSchema extends ZodType>(
   schema: TSchema,
   raw: unknown,
 ): z.output<TSchema> {
@@ -267,13 +275,13 @@ export class RoomManager {
 
   private extractAuthenticatedUserId(socket: TypedSocket): string | undefined {
     // Set by the connection middleware only after the Supabase access token was verified.
-    const userId: unknown = socket.data.userId;
+    const userId = socket.data.userId;
     return isValidUuid(userId) ? userId : undefined;
   }
 
   private resolveViewKeyGrant(socket: TypedSocket): boolean {
     const expected = this.config.viewKey;
-    const auth = socket.handshake.auth as Record<string, unknown> | undefined;
+    const auth = socket.handshake.auth as Partial<Record<keyof SocketHandshakeAuth, unknown>> | undefined;
     const given = auth?.k;
     if (!expected || typeof given !== 'string' || given.length === 0) {
       return false;
@@ -305,7 +313,7 @@ export class RoomManager {
   private checkRateLimit(
     key: string,
     rule: RateLimitRule,
-  ): { ok: false; error: string; code: string } | null {
+  ): { ok: false; error: string; code: RoomErrorCode } | null {
     const result = this.rateLimiter.consume(key, rule.limit, rule.windowMs);
     if (!result.allowed) {
       return {
@@ -322,7 +330,7 @@ export class RoomManager {
     category: string,
     playerRule: RateLimitRule,
     ipRule: RateLimitRule,
-  ): { ok: false; error: string; code: string } | null {
+  ): { ok: false; error: string; code: RoomErrorCode } | null {
     const membership = this.socketToMembership.get(socket.id);
     if (membership) {
       const playerErr = this.checkRateLimit(
@@ -422,13 +430,8 @@ export class RoomManager {
       this.handleKickPlayer(socket, payload, ack);
     });
 
-    socket.on('host:add_bot', (payloadOrAck, maybeAck) => {
-      const ack =
-        typeof payloadOrAck === 'function'
-          ? (payloadOrAck as (res: AckResponse<void>) => void)
-          : maybeAck;
-      const rawPayload = typeof payloadOrAck === 'function' ? {} : (payloadOrAck ?? {});
-      this.handleAddBot(socket, rawPayload, ack);
+    socket.on('host:add_bot', (...args: unknown[]) => {
+      this.handleAddBot(socket, findAck(args));
     });
 
     socket.on('host:remove_bot', (payload, ack) => {
@@ -508,12 +511,8 @@ export class RoomManager {
       });
     });
 
-    socket.on('game:next_round', (payloadOrAck, maybeAck) => {
-      const ack = typeof payloadOrAck === 'function' ? payloadOrAck : maybeAck;
-      const rawPayload = typeof payloadOrAck === 'function' ? {} : (payloadOrAck ?? {});
-
-      this.handleRoomAction(socket, ack, () => {
-        parsePayload(nextRoundSchema, rawPayload);
+    socket.on('game:next_round', (...args: unknown[]) => {
+      this.handleRoomAction(socket, findAck(args), () => {
         return (room, playerId) => {
           const wasPublic = room.state.settings.visibility === 'public';
           room.state = nextRound(room.state, playerId);
@@ -538,12 +537,8 @@ export class RoomManager {
       });
     });
 
-    socket.on('game:play_again', (payloadOrAck, maybeAck) => {
-      const ack = typeof payloadOrAck === 'function' ? payloadOrAck : maybeAck;
-      const rawPayload = typeof payloadOrAck === 'function' ? {} : (payloadOrAck ?? {});
-
-      this.handleRoomAction(socket, ack, () => {
-        parsePayload(playAgainSchema, rawPayload);
+    socket.on('game:play_again', (...args: unknown[]) => {
+      this.handleRoomAction(socket, findAck(args), () => {
         return (room, playerId) => {
           this.pruneExpiredGhosts(room);
           room.state = playAgain(room.state, playerId, this.deckCardIds);
@@ -978,9 +973,7 @@ export class RoomManager {
       const { room, playerId } = membership;
 
       const isKickablePhase =
-        room.state.phase === 'WAITING_FOR_PLAYERS' ||
-        room.state.phase === 'LOBBY' ||
-        room.state.phase === 'GAME_RESULTS';
+        isLobbyPhase(room.state.phase) || room.state.phase === 'GAME_RESULTS';
       if (!isKickablePhase) {
         throw new GameError(
           'INVALID_PHASE',
@@ -1039,7 +1032,6 @@ export class RoomManager {
 
   private handleAddBot(
     socket: TypedSocket,
-    rawPayload: unknown,
     ack?: (res: AckResponse<void>) => void,
   ): void {
     const rateErr = this.checkInRoomRateLimit(
@@ -1055,7 +1047,6 @@ export class RoomManager {
 
     try {
       const { room, playerId } = this.requireMembership(socket);
-      parsePayload(addBotSchema, rawPayload);
 
       const botName = pickBotName(room.state.players.map((p) => p.name));
       const preferredAvatar = pickPreferredBotAvatar(room.state.players);
@@ -1414,9 +1405,7 @@ export class RoomManager {
     }
 
     const isPreOrPostGame =
-      room.state.phase === 'WAITING_FOR_PLAYERS' ||
-      room.state.phase === 'LOBBY' ||
-      room.state.phase === 'GAME_RESULTS';
+      isLobbyPhase(room.state.phase) || room.state.phase === 'GAME_RESULTS';
 
     // During an active game, keep the player's seat/hand so scoring stays intact
     // and AFK timeouts auto-play for them; still ensure host moves off an expired host.

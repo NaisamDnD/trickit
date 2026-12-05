@@ -1,6 +1,11 @@
 'use client';
 
-import type { PlayerPublicState, RoundSummary, SanitizedGameState } from '@lick-it/shared';
+import {
+  DEFAULT_ROOM_SETTINGS,
+  type PlayerPublicState,
+  type RoundSummary,
+  type SanitizedGameState,
+} from '@lick-it/shared';
 import { getCardUrls } from './cards';
 
 export const SHARE_CARD_WIDTH = 1080;
@@ -123,7 +128,7 @@ export function buildShareResultsModel(input: ShareResultsInput): ShareResultsMo
     : null;
 
   return {
-    roomName: input.roomName.trim() || 'Dreamweaver Salon',
+    roomName: input.roomName.trim() || DEFAULT_ROOM_SETTINGS.roomName,
     winners,
     standings,
     totalPlayers: activePlayers.length,

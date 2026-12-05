@@ -5,14 +5,11 @@ import type {
   SanitizedGameState,
 } from './types.js';
 import type {
-  AddBotPayload,
   CastVotePayload,
   ChatMessagePayload,
   CreateRoomPayload,
   JoinRoomPayload,
   KickPlayerPayload,
-  NextRoundPayload,
-  PlayAgainPayload,
   ReadyPayload,
   RemoveBotPayload,
   SubmitCardsPayload,
@@ -47,7 +44,7 @@ export interface ClientToServerEvents {
   'room:ready': (payload: ReadyPayload, ack?: (res: AckResponse<void>) => void) => void;
   'room:start_game': (ack?: (res: AckResponse<void>) => void) => void;
   'room:kick': (payload: KickPlayerPayload, ack?: (res: AckResponse<void>) => void) => void;
-  'host:add_bot': (payload?: AddBotPayload, ack?: (res: AckResponse<void>) => void) => void;
+  'host:add_bot': (ack?: (res: AckResponse<void>) => void) => void;
   'host:remove_bot': (payload: RemoveBotPayload, ack?: (res: AckResponse<void>) => void) => void;
   'player:update_profile': (
     payload: UpdateProfilePayload,
@@ -62,17 +59,73 @@ export interface ClientToServerEvents {
     ack?: (res: AckResponse<void>) => void,
   ) => void;
   'game:cast_vote': (payload: CastVotePayload, ack?: (res: AckResponse<void>) => void) => void;
-  'game:next_round': (payload?: NextRoundPayload, ack?: (res: AckResponse<void>) => void) => void;
-  'game:play_again': (payload?: PlayAgainPayload, ack?: (res: AckResponse<void>) => void) => void;
+  'game:next_round': (ack?: (res: AckResponse<void>) => void) => void;
+  'game:play_again': (ack?: (res: AckResponse<void>) => void) => void;
   'chat:send': (payload: ChatMessagePayload, ack?: (res: AckResponse<void>) => void) => void;
 }
 
-export type RoomErrorCode =
+export const ROOM_GONE_CODES = [
+  'ROOM_NOT_FOUND',
+  'ROOM_EXPIRED',
+  'SERVER_RESTARTING',
+  'SESSION_SUPERSEDED',
+] as const;
+export type RoomGoneCode = (typeof ROOM_GONE_CODES)[number];
+
+export function isRoomGoneCode(code: string | undefined): code is RoomGoneCode {
+  return (ROOM_GONE_CODES as readonly (string | undefined)[]).includes(code);
+}
+
+export type GameErrorCode =
+  | 'ALREADY_SUBMITTED'
+  | 'ALREADY_VOTED'
+  | 'CANNOT_KICK_SELF'
+  | 'CANNOT_VOTE_OWN_CARD'
+  | 'CARD_NOT_IN_HAND'
+  | 'CORRUPT_STATE'
+  | 'DECK_EXHAUSTED'
+  | 'DUPLICATE_CARD_SUBMISSION'
+  | 'EMPTY_CLUE'
+  | 'GAME_IN_PROGRESS'
+  | 'INSUFFICIENT_CARDS'
+  | 'INVALID_CARD_COUNT'
+  | 'INVALID_PHASE'
+  | 'INVALID_PHASE_TRANSITION'
+  | 'INVALID_PLAYER_COUNT'
+  | 'INVALID_SETTINGS'
+  | 'INVALID_SUBMISSION'
+  | 'NOT_A_BOT'
+  | 'NOT_HOST'
+  | 'NOT_IN_ROOM'
+  | 'NOT_STORYTELLER'
+  | 'PLAYER_ALREADY_IN_ROOM'
+  | 'PLAYER_NOT_FOUND'
+  | 'ROOM_FULL'
   | 'ROOM_NOT_FOUND'
-  | 'ROOM_EXPIRED'
-  | 'SERVER_RESTARTING'
-  | 'SESSION_SUPERSEDED'
-  | (string & {});
+  | 'STORYTELLER_CANNOT_SUBMIT_CARDS'
+  | 'STORYTELLER_CANNOT_VOTE';
+
+export type RoomErrorCode =
+  | GameErrorCode
+  | RoomGoneCode
+  | 'VALIDATION_ERROR'
+  | 'RATE_LIMITED'
+  | 'INTERNAL_ERROR'
+  | 'SERVER_ROOM_LIMIT'
+  | 'TOO_MANY_ROOMS';
+
+/** Socket.IO `handshake.auth`; values are client-supplied, so the server must still check types. */
+export interface SocketHandshakeAuth {
+  accessToken?: string;
+  /** Matches VIEW_KEY to grant the storyteller-card view. */
+  k?: string;
+}
+
+/** Per-connection `socket.data` set by the server. */
+export interface SocketData {
+  userId?: string;
+  hasViewKey?: boolean;
+}
 
 export interface ServerToClientEvents {
   'game:state': (state: SanitizedGameState) => void;

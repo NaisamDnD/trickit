@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Check, Layers, Sparkles, Vote, X } from 'lucide-react';
-import type { GamePhase } from '@lick-it/shared';
+import { isMidRoundPhase, type GamePhase } from '@lick-it/shared';
 import {
   safeLocalStorageGet,
   safeLocalStorageRemove,
@@ -14,17 +14,6 @@ import { useDialogFocus } from '@/lib/use-dialog-focus';
 import { ChapterDivider, ParchmentSheet, WaxSealBadge } from './StorybookOrnaments';
 
 export const FIRST_GAME_GUIDE_STORAGE_KEY = 'lickit:guide:v1';
-
-const GAMEPLAY_PHASES: ReadonlySet<GamePhase> = new Set<GamePhase>([
-  'ROUND_START',
-  'STORYTELLER_SELECTION',
-  'CLUE_SUBMISSION',
-  'CARD_SUBMISSION',
-  'CARD_REVEAL',
-  'VOTING',
-  'SCORE_CALCULATION',
-  'ROUND_RESULTS',
-]);
 
 // In-memory fallback so dismissing still sticks for the session even if localStorage throws.
 let completedInMemory = false;
@@ -187,7 +176,7 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
 
   // Auto-open the first time phase leaves the lobby into active gameplay for this browser.
   useEffect(() => {
-    if (!phase || !GAMEPLAY_PHASES.has(phase)) return;
+    if (!phase || !(isMidRoundPhase(phase) || phase === 'ROUND_RESULTS')) return;
     if (hasAutoTriggeredRef.current) return;
     if (hasCompletedFirstGameGuide()) {
       hasAutoTriggeredRef.current = true;

@@ -26,14 +26,14 @@ dixit-website/
 
 1. **Server-Authoritative State Machine (`@lick-it/game-engine`)**
    - Pure TypeScript state machine with zero DOM/network dependencies.
-   - Explicit 11-phase lifecycle: `WAITING_FOR_PLAYERS` → `LOBBY` → `ROUND_START` → `STORYTELLER_SELECTION` → `CLUE_SUBMISSION` → `CARD_SUBMISSION` → `CARD_REVEAL` → `VOTING` → `SCORE_CALCULATION` → `ROUND_RESULTS` → `GAME_RESULTS`.
+   - Explicit 8-phase lifecycle: `WAITING_FOR_PLAYERS` → `LOBBY` → `CLUE_SUBMISSION` → `CARD_SUBMISSION` → `CARD_REVEAL` → `VOTING` → `ROUND_RESULTS` → `GAME_RESULTS`. Limits, settings ranges, phase groups and error codes live in `@lick-it/shared`.
    - Generates per-player sanitized projections (`getPlayerView(state, playerId)`) so private hands, hidden submission ownership, and in-progress votes are never sent to unauthorized clients.
    - Supports classic 3-player variant (7 cards dealt, 2 submitted per non-storyteller, 5 revealed) and 4–12 player rules (6 cards dealt, 1 submitted per player).
 
 2. **Persistent Multiplayer Server (`apps/server`)**
    - Express + Socket.IO server deployed independently from the frontend (never as serverless functions).
    - Cryptographically random room codes (6 unambiguous uppercase alphanumeric characters, `crypto.randomBytes`).
-   - Persistent `playerToken` (UUID) for seamless browser refresh recovery and duplicate-socket superseding.
+   - Per-room `reconnectToken` (rotated on every reattach) for seamless browser refresh recovery and duplicate-socket superseding.
    - Reconnection grace periods (90s default), AFK/auto-action policy so disconnected players never stall a round, automatic host transfer on host disconnect, inactive room sweeping, per-IP/per-socket rate limiting, and `/health` + `/ops/stats` operational endpoints.
 
 3. **Card Asset Pipeline (`scripts/import-cards.mjs`)**

@@ -17,7 +17,7 @@
 - **Persistent Multiplayer Server (`apps/server`)**
   - Express + Socket.IO with cryptographically secure 6-character room codes.
   - Public room browser, private rooms, shareable invite links, and configurable host settings (visibility, max players 3–12, winning score, round limit, late join, turn timer).
-  - Reconnection grace periods, persistent `playerToken` refresh recovery, duplicate-socket superseding, automatic host transfer, AFK turn auto-resolution, rate limiting, and `/health` + `/ops/stats` endpoints.
+  - Reconnection grace periods, per-room reconnect-token refresh recovery, duplicate-socket superseding, automatic host transfer, AFK turn auto-resolution, rate limiting, and `/health` + `/ops/stats` endpoints.
 - **150-Card Automated Asset Pipeline (`scripts/import-cards.mjs`)**
   - Preserves all 150 originals untouched in `assets/cards/original/`.
   - Generates WebP optimized derivatives (`800×1200`), thumbnails (`320×480`), SHA-256 duplicate/corruption checks, a `15×10` visual contact sheet (`assets/cards/contact-sheet.webp`), and `manifest.json`.

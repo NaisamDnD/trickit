@@ -1,6 +1,11 @@
 'use client';
 
-import { AVATAR_PRESETS, sanitizeText } from '@lick-it/shared';
+import {
+  AVATAR_PRESETS,
+  DEFAULT_AVATAR_ID,
+  DISPLAY_NAME_MAX_LENGTH,
+  sanitizeText,
+} from '@lick-it/shared';
 import { getSupabaseClient } from './supabase';
 import {
   safeLocalStorageGet,
@@ -9,7 +14,6 @@ import {
 } from './storage';
 
 export interface PlayerIdentity {
-  playerToken: string;
   displayName: string;
   avatarId: string;
   supabaseUserId: string | null;
@@ -30,19 +34,16 @@ export interface IdentitySupabaseAuthClient {
   };
 }
 
-const STORAGE_KEY_TOKEN = 'lickit:identity:token';
 const STORAGE_KEY_NAME = 'lickit:identity:name';
 const STORAGE_KEY_AVATAR = 'lickit:identity:avatar';
 const STORAGE_KEY_ROOM_TOKENS = 'lickit:room:reconnectTokens';
 
-const DEFAULT_AVATAR_ID = AVATAR_PRESETS[0]?.id ?? 'fox';
-
 /**
- * Strips control/invisible/bidi characters, collapses whitespace, trims, and clamps to 24 chars
+ * Strips control/invisible/bidi characters, collapses whitespace, trims, and clamps to the display-name cap
  * to match `public.handle_new_user()` and `playerNameSchema`.
  */
 export function sanitizeProfileUsername(input: string): string {
-  return sanitizeText(input).slice(0, 24).trim();
+  return sanitizeText(input).slice(0, DISPLAY_NAME_MAX_LENGTH).trim();
 }
 
 /**
@@ -54,31 +55,9 @@ export function normalizeProfileUsername(input: string): string {
   return sanitized.length >= 2 ? sanitized : 'player';
 }
 
-function generateUUID(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
-}
-
-export function getOrCreatePlayerToken(): string {
-  if (typeof window === 'undefined') return 'ssr-token';
-  let token = safeLocalStorageGet(STORAGE_KEY_TOKEN);
-  if (!token || token.length < 8) {
-    token = generateUUID();
-    safeLocalStorageSet(STORAGE_KEY_TOKEN, token);
-  }
-  return token;
-}
-
 export function loadLocalIdentity(): PlayerIdentity {
   if (typeof window === 'undefined') {
     return {
-      playerToken: 'ssr-token',
       displayName: '',
       avatarId: DEFAULT_AVATAR_ID,
       supabaseUserId: null,
@@ -86,7 +65,6 @@ export function loadLocalIdentity(): PlayerIdentity {
     };
   }
 
-  const playerToken = getOrCreatePlayerToken();
   const displayName = safeLocalStorageGet(STORAGE_KEY_NAME) ?? '';
   const storedAvatar = safeLocalStorageGet(STORAGE_KEY_AVATAR);
   const validAvatar = AVATAR_PRESETS.some((p) => p.id === storedAvatar)
@@ -94,7 +72,6 @@ export function loadLocalIdentity(): PlayerIdentity {
     : DEFAULT_AVATAR_ID;
 
   return {
-    playerToken,
     displayName,
     avatarId: validAvatar,
     supabaseUserId: null,
@@ -223,7 +200,6 @@ export function clearLocalIdentityOnSignOut(): PlayerIdentity {
   clearAllRoomReconnectTokens();
   safeLocalStorageRemove(STORAGE_KEY_NAME);
   safeLocalStorageRemove(STORAGE_KEY_AVATAR);
-  safeLocalStorageRemove(STORAGE_KEY_TOKEN);
   return loadLocalIdentity();
 }
 

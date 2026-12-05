@@ -101,10 +101,7 @@ describe('isBotThinking', () => {
     it.each<GamePhase>([
       'WAITING_FOR_PLAYERS',
       'LOBBY',
-      'ROUND_START',
-      'STORYTELLER_SELECTION',
       'CARD_REVEAL',
-      'SCORE_CALCULATION',
       'ROUND_RESULTS',
       'GAME_RESULTS',
     ])('returns false during %s', (phase) => {

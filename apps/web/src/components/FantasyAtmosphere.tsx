@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { MAX_PLAYERS, MIN_PLAYERS } from '@lick-it/shared';
+import { CARD_COUNT } from '@/lib/deck';
 import { useReducedMotion } from 'framer-motion';
 
 /**
@@ -246,8 +248,8 @@ export function AmbientFireflies({
 const VESPER_WHISPERS = [
   'Welcome, traveler. Pick a card, whisper one secret clue, and see who reads your mind.',
   'Too obvious and everyone guesses it. Too mysterious and no one does. Find the magic in between.',
-  '250 hand-painted tales wait in the deck — every table opens a brand-new chapter.',
-  'Gather 3–12 companions around the moonlit clearing, or slip into a public salon.',
+  `${CARD_COUNT} hand-painted tales wait in the deck — every table opens a brand-new chapter.`,
+  `Gather ${MIN_PLAYERS}–${MAX_PLAYERS} companions around the moonlit clearing, or slip into a public salon.`,
 ];
 
 export interface VesperGuideProps {

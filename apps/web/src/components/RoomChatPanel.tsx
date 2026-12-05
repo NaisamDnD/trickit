@@ -2,7 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Feather, Send } from 'lucide-react';
-import type { ChatMessage } from '@lick-it/shared';
+import { CHAT_MAX_LENGTH, type ChatMessage } from '@lick-it/shared';
 import { AvatarBadge } from './AvatarBadge';
 import { ParchmentSheet } from './StorybookOrnaments';
 
@@ -106,7 +106,7 @@ export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelPro
           <input
             id={inputId}
             type="text"
-            maxLength={240}
+            maxLength={CHAT_MAX_LENGTH}
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="Whisper to the table..."

@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PlayerPublicState, RoundSummary, ScoringOutcome } from '@lick-it/shared';
+import {
+  DEFAULT_ROOM_SETTINGS,
+  type PlayerPublicState,
+  type RoundSummary,
+  type ScoringOutcome,
+} from '@lick-it/shared';
 import {
   buildShareResultsModel,
   pickBestClue,
@@ -139,7 +144,7 @@ describe('buildShareResultsModel', () => {
       roundHistory: [makeRound(1, 'NONE_GUESSED', { storytellerId: 'departed', clue: 'Echoes' })],
     });
 
-    expect(model.roomName).toBe('Dreamweaver Salon');
+    expect(model.roomName).toBe(DEFAULT_ROOM_SETTINGS.roomName);
     expect(model.winners.map((w) => w.name)).toEqual(['Alice']);
     expect(model.bestClue?.storytellerName).toBe('Storyteller');
     expect(model.bestClue?.isSweetSpot).toBe(false);

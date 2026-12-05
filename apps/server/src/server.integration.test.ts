@@ -571,7 +571,7 @@ describe('LICK IT Multiplayer Server Integration', () => {
 
     // Add a bot so we can also verify bots are never claimed by name
     const botAdded = waitForState(p1, (st) => st.players.some((p) => p.isBot));
-    const addBotRes = await emitWithAck<void>((ack) => p1.emit('host:add_bot', {}, ack));
+    const addBotRes = await emitWithAck<void>((ack) => p1.emit('host:add_bot', ack));
     expect(addBotRes.ok).toBe(true);
     const stateWithBot = await botAdded;
     const botName = stateWithBot.players.find((p) => p.isBot)!.name;
@@ -1016,13 +1016,13 @@ describe('LICK IT Server-Driven Bots Integration', () => {
 
     // Add 2 bots to reach MIN_PLAYERS (3) and fill the 3-seat room
     const bot1StatePromise = waitForState(host, (st) => st.players.length === 2);
-    const add1 = await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+    const add1 = await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
     expect(add1.ok).toBe(true);
     const afterBot1 = await bot1StatePromise;
     expect(afterBot1.phase).toBe('WAITING_FOR_PLAYERS');
 
     const bot2StatePromise = waitForState(host, (st) => st.players.length === 3);
-    const add2 = await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+    const add2 = await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
     expect(add2.ok).toBe(true);
     const lobbyState = await bot2StatePromise;
     expect(lobbyState.phase).toBe('LOBBY');
@@ -1040,7 +1040,7 @@ describe('LICK IT Server-Driven Bots Integration', () => {
     }
 
     // Cannot exceed maxPlayers (3)
-    const addOverflow = await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+    const addOverflow = await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
     expect(addOverflow.ok).toBe(false);
     if (!addOverflow.ok) {
       expect(addOverflow.code).toBe('ROOM_FULL');
@@ -1056,7 +1056,7 @@ describe('LICK IT Server-Driven Bots Integration', () => {
     const r1Clue = await r1CluePromise;
 
     // Bots cannot be added or removed mid-game
-    const midGameAdd = await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+    const midGameAdd = await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
     expect(midGameAdd.ok).toBe(false);
     if (!midGameAdd.ok) {
       expect(midGameAdd.code).toBe('INVALID_PHASE');
@@ -1150,7 +1150,7 @@ describe('LICK IT Server-Driven Bots Integration', () => {
       host,
       (st) => st.roundNumber === 2 && st.phase === 'CLUE_SUBMISSION',
     );
-    const nextRes = await emitWithAck<void>((ack) => host.emit('game:next_round', {}, ack));
+    const nextRes = await emitWithAck<void>((ack) => host.emit('game:next_round', ack));
     expect(nextRes.ok).toBe(true);
     const r2Clue = await r2CluePromise;
     expect(r2Clue.isStoryteller).toBe(false);
@@ -1162,7 +1162,7 @@ describe('LICK IT Server-Driven Bots Integration', () => {
 
     // Host advances to GAME_RESULTS (maxRounds = 2)
     const gameResultsPromise = waitForState(host, (st) => st.phase === 'GAME_RESULTS');
-    const finishRes = await emitWithAck<void>((ack) => host.emit('game:next_round', {}, ack));
+    const finishRes = await emitWithAck<void>((ack) => host.emit('game:next_round', ack));
     expect(finishRes.ok).toBe(true);
     const gameResults = await gameResultsPromise;
     expect(gameResults.gameEndReason).toBe('MAX_ROUNDS');
@@ -1182,7 +1182,7 @@ describe('LICK IT Server-Driven Bots Integration', () => {
     expect(latestState!.phase).toBe('GAME_RESULTS');
 
     const rematchLobbyPromise = waitForState(host, (st) => st.phase === 'LOBBY');
-    const rematchRes = await emitWithAck<void>((ack) => host.emit('game:play_again', {}, ack));
+    const rematchRes = await emitWithAck<void>((ack) => host.emit('game:play_again', ack));
     expect(rematchRes.ok).toBe(true);
     const rematchLobby = await rematchLobbyPromise;
     expect(rematchLobby.players.filter((p) => p.isBot).every((b) => b.isReady)).toBe(true);
@@ -1201,7 +1201,7 @@ describe('LICK IT Server-Driven Bots Integration', () => {
 
     // Host adds a bot before guest joins so bot has an earlier seat index than guest
     const botAddedState = waitForState(host, (st) => st.players.length === 2);
-    const addBotRes = await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+    const addBotRes = await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
     expect(addBotRes.ok).toBe(true);
     const stateWithBot = await botAddedState;
     const botId = stateWithBot.players.find((p) => p.isBot)!.id;
@@ -1214,7 +1214,7 @@ describe('LICK IT Server-Driven Bots Integration', () => {
     if (!joined.ok) return;
 
     // Non-host cannot add or remove bots
-    const guestAdd = await emitWithAck<void>((ack) => guest.emit('host:add_bot', {}, ack));
+    const guestAdd = await emitWithAck<void>((ack) => guest.emit('host:add_bot', ack));
     expect(guestAdd.ok).toBe(false);
     if (!guestAdd.ok) {
       expect(guestAdd.code).toBe('NOT_HOST');
@@ -1247,7 +1247,7 @@ describe('LICK IT Server-Driven Bots Integration', () => {
     await removedState;
 
     const reAddedState = waitForState(guest, (st) => st.players.some((p) => p.isBot));
-    const reAddRes = await emitWithAck<void>((ack) => guest.emit('host:add_bot', {}, ack));
+    const reAddRes = await emitWithAck<void>((ack) => guest.emit('host:add_bot', ack));
     expect(reAddRes.ok).toBe(true);
     await reAddedState;
 
@@ -1259,8 +1259,8 @@ describe('LICK IT Server-Driven Bots Integration', () => {
     expect(soloRoom.ok).toBe(true);
     if (!soloRoom.ok) return;
 
-    await emitWithAck<void>((ack) => soloHost.emit('host:add_bot', {}, ack));
-    await emitWithAck<void>((ack) => soloHost.emit('host:add_bot', {}, ack));
+    await emitWithAck<void>((ack) => soloHost.emit('host:add_bot', ack));
+    await emitWithAck<void>((ack) => soloHost.emit('host:add_bot', ack));
     const roomsBeforeLeave = server.roomManager.getActiveRoomCount();
 
     const leaveRes = await emitWithAck<void>((ack) => soloHost.emit('room:leave', ack));
@@ -1347,8 +1347,8 @@ describe('LICK IT Bot AI Timing & Deadline Guards', () => {
       );
       expect(created.ok).toBe(true);
 
-      await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
-      await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+      await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
+      await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
 
       const cluePromise = waitForState(host, (st) => st.phase === 'CLUE_SUBMISSION');
       await emitWithAck<void>((ack) => host.emit('room:start_game', ack));
@@ -1452,8 +1452,8 @@ describe('LICK IT Bot AI Timing & Deadline Guards', () => {
           ack,
         ),
       );
-      await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
-      await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+      await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
+      await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
 
       const cluePromise = waitForState(host, (st) => st.phase === 'CLUE_SUBMISSION');
       await emitWithAck<void>((ack) => host.emit('room:start_game', ack));

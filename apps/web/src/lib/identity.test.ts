@@ -129,7 +129,6 @@ describe('identity sync and sign-out cleanup (D3/S11, D5, D6)', () => {
   });
 
   it('clears room reconnect tokens and local identity fields on sign-out', () => {
-    const before = loadLocalIdentity();
     saveLocalIdentity({ displayName: 'SignedUser', avatarId: 'dragon' });
     saveRoomReconnectToken('ABCD12', 'secret-reconnect-token');
     expect(getRoomReconnectToken('ABCD12')).toBe('secret-reconnect-token');
@@ -141,7 +140,6 @@ describe('identity sync and sign-out cleanup (D3/S11, D5, D6)', () => {
     expect(cleared.avatarId).toBe('fox');
     expect(cleared.supabaseUserId).toBeNull();
     expect(cleared.email).toBeNull();
-    expect(cleared.playerToken).not.toBe(before.playerToken);
   });
 
   it('syncIdentityForAuthChange clears state on SIGNED_OUT and syncs on SIGNED_IN', async () => {

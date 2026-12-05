@@ -1,10 +1,15 @@
 import { randomInt } from 'node:crypto';
 import {
+  BOT_DIFFICULTIES,
   DEFAULT_ROOM_SETTINGS,
   MAX_PLAYERS,
   MIN_PLAYERS,
-  type BotDifficulty,
+  SETTINGS_LIMITS,
+  isLobbyPhase,
+  isMidRoundPhase,
+  isResultsPhase,
   type GameEndReason,
+  type GameErrorCode,
   type GamePhase,
   type PlayerPublicState,
   type PublicRoomSummary,
@@ -21,9 +26,9 @@ export type RngFn = () => number;
 export const defaultRng: RngFn = () => randomInt(0, 0x100000000) / 0x100000000;
 
 export class GameError extends Error {
-  public readonly code: string;
+  public readonly code: GameErrorCode;
 
-  constructor(code: string, message: string) {
+  constructor(code: GameErrorCode, message: string) {
     super(message);
     this.name = 'GameError';
     this.code = code;
@@ -100,17 +105,14 @@ export interface CreateGameOptions {
 
 export const VALID_PHASE_TRANSITIONS: Record<GamePhase, readonly GamePhase[]> = {
   WAITING_FOR_PLAYERS: ['LOBBY'],
-  LOBBY: ['WAITING_FOR_PLAYERS', 'ROUND_START'],
-  ROUND_START: ['STORYTELLER_SELECTION', 'GAME_RESULTS'],
-  STORYTELLER_SELECTION: ['CLUE_SUBMISSION'],
-  // ROUND_START / GAME_RESULTS from the mid-round phases: a player left and the round restarts or ends.
-  CLUE_SUBMISSION: ['CARD_SUBMISSION', 'ROUND_START', 'GAME_RESULTS'],
-  CARD_SUBMISSION: ['CARD_REVEAL', 'ROUND_START', 'GAME_RESULTS'],
-  CARD_REVEAL: ['VOTING', 'ROUND_START', 'GAME_RESULTS'],
-  VOTING: ['SCORE_CALCULATION', 'ROUND_START', 'GAME_RESULTS'],
-  SCORE_CALCULATION: ['ROUND_RESULTS'],
-  ROUND_RESULTS: ['ROUND_START', 'GAME_RESULTS'],
-  GAME_RESULTS: ['LOBBY', 'WAITING_FOR_PLAYERS', 'ROUND_START'],
+  LOBBY: ['WAITING_FOR_PLAYERS', 'CLUE_SUBMISSION'],
+  // CLUE_SUBMISSION / GAME_RESULTS from the mid-round phases: a player left and the round restarts or ends.
+  CLUE_SUBMISSION: ['CARD_SUBMISSION', 'CLUE_SUBMISSION', 'GAME_RESULTS'],
+  CARD_SUBMISSION: ['CARD_REVEAL', 'CLUE_SUBMISSION', 'GAME_RESULTS'],
+  CARD_REVEAL: ['VOTING', 'CLUE_SUBMISSION', 'GAME_RESULTS'],
+  VOTING: ['ROUND_RESULTS', 'CLUE_SUBMISSION', 'GAME_RESULTS'],
+  ROUND_RESULTS: ['CLUE_SUBMISSION', 'GAME_RESULTS'],
+  GAME_RESULTS: ['LOBBY', 'WAITING_FOR_PLAYERS', 'CLUE_SUBMISSION'],
 };
 
 const FALLBACK_CLUES = [
@@ -120,8 +122,6 @@ const FALLBACK_CLUES = [
   'An unspoken story',
   'Whispers from afar',
 ] as const;
-
-const VALID_BOT_DIFFICULTIES = new Set<BotDifficulty>(['easy', 'normal', 'hard']);
 
 export function assertValidTransition(from: GamePhase, to: GamePhase): void {
   const allowed = VALID_PHASE_TRANSITIONS[from];
@@ -233,29 +233,25 @@ function validateRoomSettings(settings: RoomSettings): void {
     );
   }
 
-  if (!Number.isInteger(settings.winningScore) || settings.winningScore < 1) {
-    throw new GameError('INVALID_SETTINGS', 'winningScore must be an integer of at least 1.');
+  for (const key of ['winningScore', 'turnTimeoutSeconds'] as const) {
+    assertIntegerInRange(key, settings[key]);
+  }
+  if (settings.maxRounds !== null) {
+    assertIntegerInRange('maxRounds', settings.maxRounds);
   }
 
-  if (
-    settings.maxRounds !== null &&
-    (!Number.isInteger(settings.maxRounds) || settings.maxRounds < 1)
-  ) {
-    throw new GameError('INVALID_SETTINGS', 'maxRounds must be null or an integer of at least 1.');
-  }
-
-  if (!Number.isFinite(settings.turnTimeoutSeconds) || settings.turnTimeoutSeconds <= 0) {
+  if (!BOT_DIFFICULTIES.includes(settings.botDifficulty)) {
     throw new GameError(
       'INVALID_SETTINGS',
-      'turnTimeoutSeconds must be a finite number greater than 0.',
+      `botDifficulty must be one of ${BOT_DIFFICULTIES.join(', ')}.`,
     );
   }
+}
 
-  if (!VALID_BOT_DIFFICULTIES.has(settings.botDifficulty)) {
-    throw new GameError(
-      'INVALID_SETTINGS',
-      'botDifficulty must be one of easy, normal, or hard.',
-    );
+function assertIntegerInRange(key: keyof typeof SETTINGS_LIMITS, value: number): void {
+  const { min, max } = SETTINGS_LIMITS[key];
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new GameError('INVALID_SETTINGS', `${key} must be an integer between ${min} and ${max}.`);
   }
 }
 
@@ -337,12 +333,11 @@ export function addPlayer(
     throw new GameError('PLAYER_ALREADY_IN_ROOM', 'Player is already in this room.');
   }
 
-  const isLobbyPhase =
-    next.phase === 'WAITING_FOR_PLAYERS' || next.phase === 'LOBBY';
-  const isPreGame = isLobbyPhase || next.phase === 'GAME_RESULTS';
+  const inLobby = isLobbyPhase(next.phase);
+  const isPreGame = inLobby || next.phase === 'GAME_RESULTS';
   const isBot = Boolean(player.isBot);
 
-  if (isBot && !isLobbyPhase) {
+  if (isBot && !inLobby) {
     throw new GameError(
       'INVALID_PHASE',
       'Bots can only be added in the lobby before the game starts.',
@@ -426,13 +421,6 @@ export function removePlayer(
   return next;
 }
 
-const MID_ROUND_PHASES: ReadonlySet<GamePhase> = new Set([
-  'CLUE_SUBMISSION',
-  'CARD_SUBMISSION',
-  'CARD_REVEAL',
-  'VOTING',
-]);
-
 /**
  * A seated player left during a game. Submissions and the required card count depend on who is
  * seated, so a round in progress cannot finish: hand submitted cards back and replay the round
@@ -445,7 +433,7 @@ function settleRoundAfterDeparture(
   storytellerIdBefore: string | null,
   options: EngineOptions,
 ): void {
-  const midRound = MID_ROUND_PHASES.has(state.phase);
+  const midRound = isMidRoundPhase(state.phase);
   if (!midRound && state.phase !== 'ROUND_RESULTS') {
     return;
   }
@@ -523,7 +511,7 @@ export function setPlayerConnected(
 
 export function setPlayerReady(state: GameState, playerId: string, isReady: boolean): GameState {
   const next = cloneState(state);
-  if (next.phase !== 'WAITING_FOR_PLAYERS' && next.phase !== 'LOBBY') {
+  if (!isLobbyPhase(next.phase)) {
     throw new GameError('INVALID_PHASE', 'Ready state can only be changed in the lobby.');
   }
   const player = next.players.find((p) => p.id === playerId);
@@ -564,11 +552,7 @@ export function updateRoomSettings(
     throw new GameError('NOT_HOST', 'Only the host can update room settings.');
   }
 
-  if (
-    next.phase !== 'WAITING_FOR_PLAYERS' &&
-    next.phase !== 'LOBBY' &&
-    next.phase !== 'GAME_RESULTS'
-  ) {
+  if (!isLobbyPhase(next.phase) && next.phase !== 'GAME_RESULTS') {
     throw new GameError('INVALID_PHASE', 'Settings can only be changed before a game starts.');
   }
 
@@ -615,7 +599,7 @@ export function addBot(
   if (!host || !host.isHost) {
     throw new GameError('NOT_HOST', 'Only the host can add bots.');
   }
-  if (state.phase !== 'WAITING_FOR_PLAYERS' && state.phase !== 'LOBBY') {
+  if (!isLobbyPhase(state.phase)) {
     throw new GameError(
       'INVALID_PHASE',
       'Bots can only be added in the lobby before the game starts.',
@@ -629,7 +613,7 @@ export function removeBot(state: GameState, hostId: string, botPlayerId: string)
   if (!host || !host.isHost) {
     throw new GameError('NOT_HOST', 'Only the host can remove bots.');
   }
-  if (state.phase !== 'WAITING_FOR_PLAYERS' && state.phase !== 'LOBBY') {
+  if (!isLobbyPhase(state.phase)) {
     throw new GameError(
       'INVALID_PHASE',
       'Bots can only be removed in the lobby before the game starts.',
@@ -669,12 +653,9 @@ function dealInitialHands(state: GameState, rng: RngFn): void {
 
 function beginNextRoundInternal(state: GameState, now: number): void {
   const activePlayers = getActivePlayers(state);
-  transitionTo(state, 'ROUND_START');
-
   state.roundNumber += 1;
   clearRoundState(state);
 
-  transitionTo(state, 'STORYTELLER_SELECTION');
   state.storytellerIndex = (state.storytellerIndex + 1) % activePlayers.length;
   state.storytellerId = activePlayers[state.storytellerIndex]!.id;
 
@@ -877,8 +858,6 @@ export function submitCards(
 }
 
 function calculateRoundScores(state: GameState): void {
-  transitionTo(state, 'SCORE_CALCULATION');
-
   const activePlayers = getActivePlayers(state);
   const storytellerId = state.storytellerId!;
   const nonStorytellers = activePlayers.filter((p) => p.id !== storytellerId);
@@ -1281,9 +1260,9 @@ export function getPlayerView(
 ): SanitizedGameState {
   const viewer = state.players.find((p) => p.id === playerId);
   const activePlayers = getActivePlayers(state);
-  const isResultsPhase = state.phase === 'ROUND_RESULTS' || state.phase === 'GAME_RESULTS';
+  const inResults = isResultsPhase(state.phase);
   const isRevealOrLater =
-    state.phase === 'CARD_REVEAL' || state.phase === 'VOTING' || isResultsPhase;
+    state.phase === 'CARD_REVEAL' || state.phase === 'VOTING' || inResults;
 
   const players: PlayerPublicState[] = state.players.map((p) => ({
     id: p.id,
@@ -1302,7 +1281,7 @@ export function getPlayerView(
   }));
 
   let revealedSubmissions: RevealedSubmission[] = [];
-  if (isResultsPhase && state.lastRoundSummary) {
+  if (inResults && state.lastRoundSummary) {
     revealedSubmissions = state.lastRoundSummary.revealedSubmissions.map((sub) => ({
       submissionId: sub.submissionId,
       cardId: sub.cardId,
@@ -1369,10 +1348,7 @@ export function getPlayerView(
 
 export function getPublicRoomSummary(state: GameState): PublicRoomSummary {
   const host = state.players.find((p) => p.isHost) ?? state.players[0];
-  const inProgress =
-    state.phase !== 'WAITING_FOR_PLAYERS' &&
-    state.phase !== 'LOBBY' &&
-    state.phase !== 'GAME_RESULTS';
+  const inProgress = !isLobbyPhase(state.phase) && state.phase !== 'GAME_RESULTS';
 
   return {
     roomId: state.roomId,

@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it, vi } from 'vitest';
+import { CLUE_MAX_LENGTH } from '@lick-it/shared';
 import {
   BOT_SYSTEM_PROMPT,
   BotBrain,
@@ -169,7 +170,7 @@ describe('BotBrain heuristic decisions', () => {
       const clueChoice = chooseClueHeuristic(allowedHand, descriptions, []);
       expect(allowedHand).toContain(clueChoice.cardId);
       expect(clueChoice.clue.trim().length).toBeGreaterThan(0);
-      expect(clueChoice.clue.length).toBeLessThanOrEqual(140);
+      expect(clueChoice.clue.length).toBeLessThanOrEqual(CLUE_MAX_LENGTH);
 
       const decoys = chooseDecoysHeuristic(allowedHand, 'Unrelated abstract prompt', 2, descriptions);
       expect(decoys).toHaveLength(2);
@@ -250,7 +251,7 @@ describe('BotBrain heuristic decisions', () => {
       const choice = chooseClueHeuristic(hand, realCatalog, usedClues, seededRng);
       expect(hand).toContain(choice.cardId);
       expect(choice.clue.length).toBeGreaterThan(0);
-      expect(choice.clue.length).toBeLessThanOrEqual(140);
+      expect(choice.clue.length).toBeLessThanOrEqual(CLUE_MAX_LENGTH);
       const key = choice.clue.toLowerCase();
       expect(seen.has(key)).toBe(false);
       seen.add(key);

@@ -14,7 +14,7 @@ import {
   Sparkles,
   UserPlus,
 } from 'lucide-react';
-import { AVATAR_PRESETS } from '@lick-it/shared';
+import { AVATAR_PRESETS, DEFAULT_AVATAR_ID, DISPLAY_NAME_MAX_LENGTH } from '@lick-it/shared';
 import { useGame } from '@/lib/game-store';
 import {
   clearLocalIdentityOnSignOut,
@@ -60,8 +60,6 @@ interface PlayerStats {
   correct_guesses: number;
   decoy_votes_received: number;
 }
-
-const DEFAULT_AVATAR_ID = AVATAR_PRESETS[0]?.id ?? 'fox';
 
 function extractRoomCode(games: RawGamePlayerRow['games']): string | null {
   if (!games) return null;
@@ -563,7 +561,7 @@ export default function AccountPage() {
                   id="account-nickname"
                   type="text"
                   minLength={identity.supabaseUserId ? 2 : 1}
-                  maxLength={24}
+                  maxLength={DISPLAY_NAME_MAX_LENGTH}
                   required
                   value={displayName}
                   onChange={(e) => {

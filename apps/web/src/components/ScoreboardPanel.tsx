@@ -19,7 +19,7 @@ export interface ScoreboardPanelProps {
   lastRoundSummary: RoundSummary | null;
   roundHistory: RoundSummary[];
   /** Current game phase (enables winner celebration on GAME_RESULTS) */
-  phase?: GamePhase;
+  phase: GamePhase;
   /** Winner player IDs when phase === 'GAME_RESULTS' */
   winnerIds?: string[];
   /** Layout variant: compact vertical sidebar/drawer or prominent featured centerpiece */
@@ -40,7 +40,7 @@ export function ScoreboardPanel({
   winningScore,
   lastRoundSummary,
   roundHistory,
-  phase = 'ROUND_START',
+  phase,
   winnerIds = [],
   variant = 'sidebar',
   playSounds = false,

@@ -13,7 +13,12 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { AVATAR_PRESETS, type PublicRoomSummary } from '@lick-it/shared';
+import {
+  AVATAR_PRESETS,
+  DEFAULT_AVATAR_ID,
+  DISPLAY_NAME_MAX_LENGTH,
+  type PublicRoomSummary,
+} from '@lick-it/shared';
 import { useGame } from '@/lib/game-store';
 import { useDialogFocus } from '@/lib/use-dialog-focus';
 import { EmptyState } from '@/components/EmptyState';
@@ -34,7 +39,7 @@ function pickHostAvatarId(seed: string): string {
   for (let i = 0; i < seed.length; i++) {
     hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
   }
-  return AVATAR_PRESETS[hash % AVATAR_PRESETS.length]?.id ?? 'fox';
+  return AVATAR_PRESETS[hash % AVATAR_PRESETS.length]?.id ?? DEFAULT_AVATAR_ID;
 }
 
 export default function PublicRoomsPage() {
@@ -54,7 +59,7 @@ export default function PublicRoomsPage() {
   const [joiningCode, setJoiningCode] = useState<string | null>(null);
   const [guestNameModalRoom, setGuestNameModalRoom] = useState<PublicRoomSummary | null>(null);
   const [guestName, setGuestName] = useState(identity.displayName || '');
-  const [guestAvatar, setGuestAvatar] = useState(identity.avatarId || 'fox');
+  const [guestAvatar, setGuestAvatar] = useState(identity.avatarId || DEFAULT_AVATAR_ID);
   const [joinError, setJoinError] = useState<string | null>(null);
   const guestModalRef = useRef<HTMLDivElement | null>(null);
   const closeGuestModal = useCallback(() => setGuestNameModalRoom(null), []);
@@ -403,7 +408,7 @@ export default function PublicRoomsPage() {
                     <input
                       id="rooms-guest-nickname"
                       type="text"
-                      maxLength={24}
+                      maxLength={DISPLAY_NAME_MAX_LENGTH}
                       required
                       autoFocus
                       value={guestName}

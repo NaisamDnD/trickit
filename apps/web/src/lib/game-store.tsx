@@ -11,16 +11,18 @@ import React, {
 } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { io, type Socket } from 'socket.io-client';
-import type {
-  AckResponse,
-  ChatMessage,
-  ClientToServerEvents,
-  GamePhase,
-  PublicRoomSummary,
-  SanitizedGameState,
-  ServerToClientEvents,
-  SessionJoinResult,
-  UpdateSettingsPayload,
+import {
+  isLobbyPhase,
+  type AckResponse,
+  type ChatMessage,
+  type ClientToServerEvents,
+  type GamePhase,
+  type PublicRoomSummary,
+  type SanitizedGameState,
+  type ServerToClientEvents,
+  type SessionJoinResult,
+  type SocketHandshakeAuth,
+  type UpdateSettingsPayload,
 } from '@lick-it/shared';
 import { loadCardManifest, preloadCards } from './cards';
 import { getServerUrl, SLOW_CONNECT_THRESHOLD_MS } from './server-wake';
@@ -254,17 +256,15 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       reconnectionDelay: 800,
       reconnectionDelayMax: 5000,
       // Read on every (re)connect so the server always verifies the current, unexpired sign-in.
-      // Read per (re)connect: sign-out rotates the player token and the session can change.
-      auth: (cb) => {
-        const playerToken = loadLocalIdentity().playerToken;
+      auth: (cb: (auth: SocketHandshakeAuth) => void) => {
         const supabase = getSupabaseClient();
         if (!supabase) {
-          cb({ playerToken });
+          cb({});
           return;
         }
         void supabase.auth.getSession().then(
-          ({ data }) => cb({ playerToken, accessToken: data.session?.access_token }),
-          () => cb({ playerToken }),
+          ({ data }) => cb({ accessToken: data.session?.access_token }),
+          () => cb({}),
         );
       },
     });
@@ -365,7 +365,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (
-        (state.phase === 'LOBBY' || state.phase === 'WAITING_FOR_PLAYERS') &&
+        isLobbyPhase(state.phase) &&
         prevPlayerCountRef.current > 0 &&
         state.players.length > prevPlayerCountRef.current
       ) {
@@ -765,26 +765,26 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const nextRound = useCallback(async (): Promise<AckResponse<void>> => {
     const socket = ensureSocket();
     if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
-    const res = await emitWithAck<void>(socket, 'game:next_round', { roomId: gameState?.roomId });
+    const res = await emitWithAck<void>(socket, 'game:next_round');
     if (res.ok) {
       playSound('cardSelect');
     } else {
       pushToast(res.error, 'error');
     }
     return res;
-  }, [ensureSocket, gameState?.roomId, pushToast]);
+  }, [ensureSocket, pushToast]);
 
   const playAgain = useCallback(async (): Promise<AckResponse<void>> => {
     const socket = ensureSocket();
     if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
-    const res = await emitWithAck<void>(socket, 'game:play_again', { roomId: gameState?.roomId });
+    const res = await emitWithAck<void>(socket, 'game:play_again');
     if (res.ok) {
       playSound('cardReveal');
     } else {
       pushToast(res.error, 'error');
     }
     return res;
-  }, [ensureSocket, gameState?.roomId, pushToast]);
+  }, [ensureSocket, pushToast]);
 
   const kickPlayer = useCallback(
     async (targetPlayerId: string): Promise<AckResponse<void>> => {
@@ -804,7 +804,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const addBot = useCallback(async (): Promise<AckResponse<void>> => {
     const socket = ensureSocket();
     if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
-    const res = await emitWithAck<void>(socket, 'host:add_bot', {});
+    const res = await emitWithAck<void>(socket, 'host:add_bot');
     if (!res.ok) {
       pushToast(res.error, 'error');
     }

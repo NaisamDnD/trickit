@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   __resetCardManifestForTests,
@@ -7,6 +8,7 @@ import {
   isUsingLocalCardFallback,
   loadCardManifest,
 } from './cards';
+import { CARD_COUNT } from './deck';
 
 const SAMPLE_MANIFEST = {
   version: 3,
@@ -120,5 +122,14 @@ describe('cards manifest loader & L8 local fallback', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(m1).toBe(m2);
     expect(m2).toBe(m3);
+  });
+});
+
+describe('CARD_COUNT', () => {
+  it('matches the shipped card manifest', () => {
+    const manifest = JSON.parse(
+      readFileSync(new URL('../../public/cards/manifest.json', import.meta.url), 'utf8'),
+    ) as { totalCards: number };
+    expect(CARD_COUNT).toBe(manifest.totalCards);
   });
 });

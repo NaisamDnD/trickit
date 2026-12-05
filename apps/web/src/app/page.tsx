@@ -18,11 +18,16 @@ import {
 } from 'lucide-react';
 import {
   AVATAR_PRESETS,
+  DEFAULT_AVATAR_ID,
   DEFAULT_ROOM_SETTINGS,
+  DISPLAY_NAME_MAX_LENGTH,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  ROOM_CODE_MAX_LENGTH,
+  ROOM_NAME_MAX_LENGTH,
   type RoomVisibility,
 } from '@lick-it/shared';
+import { CARD_COUNT } from '@/lib/deck';
 import { useGame } from '@/lib/game-store';
 import { AvatarBadge, getAvatarPreset } from '@/components/AvatarBadge';
 import {
@@ -116,7 +121,7 @@ export default function HomePage() {
   } = useGame();
 
   const [displayName, setDisplayName] = useState('');
-  const [avatarId, setAvatarId] = useState<string>(AVATAR_PRESETS[0]?.id ?? 'fox');
+  const [avatarId, setAvatarId] = useState<string>(DEFAULT_AVATAR_ID);
   const [roomCode, setRoomCode] = useState('');
   const [roomName, setRoomName] = useState(DEFAULT_ROOM_SETTINGS.roomName);
   const [visibility, setVisibility] = useState<RoomVisibility>('public');
@@ -279,10 +284,12 @@ export default function HomePage() {
               <div className="inline-flex items-center gap-2 rounded-full border border-[#D4BA82]/45 bg-[#131A2F]/75 backdrop-blur-md px-3.5 py-1.5 text-xs font-medium text-[#F8F0DF] shadow-md">
                 <Sparkles className="h-3.5 w-3.5 text-[#EBD191]" />
                 <span className="font-fantasy tracking-[0.14em] uppercase text-[11px] text-[#EBD191]">
-                  250 Hand-Painted Tales
+                  {CARD_COUNT} Hand-Painted Tales
                 </span>
                 <span className="text-[#B69A62]/70">·</span>
-                <span className="text-[#D8C5A5]">3–12 players</span>
+                <span className="text-[#D8C5A5]">
+                  {MIN_PLAYERS}–{MAX_PLAYERS} players
+                </span>
               </div>
             </div>
 
@@ -546,10 +553,10 @@ export default function HomePage() {
                       <input
                         id="home-nickname"
                         type="text"
-                        maxLength={24}
+                        maxLength={DISPLAY_NAME_MAX_LENGTH}
                         value={displayName}
                         onChange={(e) => setDisplayName(e.target.value)}
-                        placeholder="Inscribe your name (up to 24 characters)"
+                        placeholder={`Inscribe your name (up to ${DISPLAY_NAME_MAX_LENGTH} characters)`}
                         className={`mt-2 w-full rounded-xl border border-[#B69A62]/75 bg-[#FFFBF2] px-4 py-3 font-sans text-base font-semibold text-[#2E221A] placeholder:font-normal placeholder:text-[#5F4D3E] focus:border-[#713D46] ${FOCUS_RING}`}
                       />
                     </div>
@@ -674,7 +681,7 @@ export default function HomePage() {
                           <input
                             id="create-room-name"
                             type="text"
-                            maxLength={40}
+                            maxLength={ROOM_NAME_MAX_LENGTH}
                             value={roomName}
                             onChange={(e) => setRoomName(e.target.value)}
                             className={`mt-1.5 w-full rounded-xl border border-[#B69A62]/75 bg-[#FFFBF2] px-4 py-2.5 font-sans text-sm font-semibold text-[#2E221A] focus:border-[#713D46] ${FOCUS_RING}`}
@@ -789,7 +796,7 @@ export default function HomePage() {
                           <input
                             id="join-room-code"
                             type="text"
-                            maxLength={8}
+                            maxLength={ROOM_CODE_MAX_LENGTH}
                             value={roomCode}
                             onChange={(e) =>
                               setRoomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))
@@ -824,7 +831,7 @@ export default function HomePage() {
                   <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#C6A76C]/50 pt-4 text-xs text-[#5F4D3E]">
                     <span className="inline-flex items-center gap-1.5 font-semibold">
                       <Users className="h-3.5 w-3.5 text-[#713D46]" strokeWidth={1.7} />
-                      3–12 players per table
+                      {MIN_PLAYERS}–{MAX_PLAYERS} players per table
                     </span>
                     <Link
                       href="/rooms"
@@ -909,7 +916,7 @@ export default function HomePage() {
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
                 <div>
                   <p className="font-fantasy text-xs font-semibold uppercase tracking-[0.2em] text-[#EBD191]">
-                    From the 250-Card Illuminated Deck
+                    From the {CARD_COUNT}-Card Illuminated Deck
                   </p>
                   <h3 className="mt-1.5 font-display text-2xl sm:text-3xl font-semibold text-[#FFF8E8]">
                     Artefacts Waiting Inside the Deck
@@ -991,7 +998,7 @@ export default function HomePage() {
                       Deal the first hand tonight
                     </h3>
                     <p className="mt-1.5 max-w-lg font-sans text-sm text-[#D8C5A5] leading-relaxed">
-                      Zero downloads, instant invite links, and 250 original fairytale cards synced
+                      Zero downloads, instant invite links, and {CARD_COUNT} original fairytale cards synced
                       in real time across desktop and mobile.
                     </p>
                   </div>

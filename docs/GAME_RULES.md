@@ -37,34 +37,28 @@ The first player to reach the **target score** (default **30 points**, configura
 
 ---
 
-## 3. 11-Phase State Machine
+## 3. 8-Phase State Machine
 
 All game state lives exclusively on the server. Clients never receive other players' hands, card ownership during voting, or in-progress votes; they receive a sanitized projection (`getPlayerView(state, playerId)`).
 
 ```
-WAITING_FOR_PLAYERS ──► LOBBY ──► ROUND_START ──► STORYTELLER_SELECTION
-                                       ▲                     │
-                                       │                     ▼
-                                       │              CLUE_SUBMISSION
+WAITING_FOR_PLAYERS ──► LOBBY ──► CLUE_SUBMISSION ◄─────────┐
                                        │                     │
-                                       │                     ▼
-                                       │              CARD_SUBMISSION
+                                       ▼                     │
+                                 CARD_SUBMISSION             │
                                        │                     │
-                                       │                     ▼
-                                       │                CARD_REVEAL
+                                       ▼                     │
+                                  CARD_REVEAL                │
                                        │                     │
-                                       │                     ▼
-                                       │                  VOTING
+                                       ▼                     │
+                                     VOTING                  │
                                        │                     │
-                                       │                     ▼
-                                       │             SCORE_CALCULATION
-                                       │                     │
-                                       │                     ▼
-                                       └────────────── ROUND_RESULTS
-                                                             │
-                                               (win condition met)
-                                                             ▼
-                                                        GAME_RESULTS
+                                       ▼                     │
+                                 ROUND_RESULTS ──────────────┘
+                                       │
+                             (win condition met)
+                                       ▼
+                                  GAME_RESULTS
 ```
 
 ### Phase-by-Phase Transitions & Rules
@@ -72,16 +66,13 @@ WAITING_FOR_PLAYERS ──► LOBBY ──► ROUND_START ──► STORYTELLER_
 | # | Phase | Trigger to Enter | Allowed Actions | Visibility / Privacy | Transition Condition |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `WAITING_FOR_PLAYERS` | Room created (`< 3` players) | Join, leave, host updates settings | Room code, player list, settings | Automatically enters `LOBBY` once `>= 3` players are present (returns to `WAITING_FOR_PLAYERS` if count drops `< 3`). |
-| 2 | `LOBBY` | `>= 3` players in room | Join (up to 12), leave, ready toggle, host configures settings & clicks **Start Game** | Player list, ready states, settings | Host starts game with `>= 3` players → deals initial hands → `ROUND_START`. |
-| 3 | `ROUND_START` | Game started or previous round advanced | None (brief server transition) | Current round number, active Storyteller | Server increments `roundNumber`, selects next Storyteller, clears round buffers → `STORYTELLER_SELECTION`. |
-| 4 | `STORYTELLER_SELECTION` | Entered from `ROUND_START` | Storyteller picks 1 card from their hand (can combine with clue in UI) | Each player sees only their own hand | Storyteller selects card → `CLUE_SUBMISSION` (or directly `CARD_SUBMISSION` when submitted together with clue). |
-| 5 | `CLUE_SUBMISSION` | Storyteller card selected | Storyteller submits clue (`1–140` trimmed characters, non-empty) | Storyteller's selected card remains hidden from everyone else | Valid clue accepted → `CARD_SUBMISSION`. |
-| 6 | `CARD_SUBMISSION` | Clue broadcast to table | Non-storytellers submit required decoy card(s) (`2` in 3-player mode, `1` in 4–12 player mode) | Clue is public; submitted cards are hidden (only submission count/checkmarks shown) | All active non-storytellers have submitted required cards (or AFK timer auto-submits) → server shuffles table cards → `CARD_REVEAL`. |
-| 7 | `CARD_REVEAL` | All cards submitted & shuffled | None (brief dramatic flip/reveal beat) | All submitted cards shown face-up in randomized order; **ownership hidden** | Reveal delay elapses (or immediate transition) → `VOTING`. |
-| 8 | `VOTING` | Cards revealed on table | Non-storytellers cast 1 vote for a table card **not owned by themselves** | Submitted cards & clue visible; who voted for what is **hidden** (only who has voted is shown) | All active non-storytellers have voted (or AFK timer auto-votes) → `SCORE_CALCULATION`. |
-| 9 | `SCORE_CALCULATION` | All votes locked | None (server computes classic scoring & updates totals) | Server calculates per-player deltas and checks win/deck conditions | Scores applied → `ROUND_RESULTS`. |
-| 10 | `ROUND_RESULTS` | Scoring complete | Players inspect reveal (card owners, voter tokens, point breakdown); host or auto-timer advances | Full ownership, all votes, and score deltas revealed | If win condition or deck exhaustion met → `GAME_RESULTS`; otherwise replenish hands → `ROUND_START`. |
-| 11 | `GAME_RESULTS` | Target score reached or deck exhausted | View final standings, podium, round history; host can trigger **Play Again** (returns to `LOBBY`) | Final scores, placements, winners | Host resets room → `LOBBY` (or `WAITING_FOR_PLAYERS` if `< 3` remain). |
+| 2 | `LOBBY` | `>= 3` players in room | Join (up to 12), leave, ready toggle, host configures settings & clicks **Start Game** | Player list, ready states, settings | Host starts game with `>= 3` players → deals initial hands, picks the first Storyteller → `CLUE_SUBMISSION`. |
+| 3 | `CLUE_SUBMISSION` | Game started or next round begun (round number incremented, next Storyteller chosen) | Storyteller picks 1 card and submits a clue (`1–140` trimmed characters, non-empty) | Storyteller's selected card remains hidden from everyone else | Valid clue accepted → `CARD_SUBMISSION`. |
+| 4 | `CARD_SUBMISSION` | Clue broadcast to table | Non-storytellers submit required decoy card(s) (`2` in 3-player mode, `1` in 4–12 player mode) | Clue is public; submitted cards are hidden (only submission count/checkmarks shown) | All active non-storytellers have submitted required cards (or AFK timer auto-submits) → server shuffles table cards → `CARD_REVEAL`. |
+| 5 | `CARD_REVEAL` | All cards submitted & shuffled | None (brief dramatic flip/reveal beat) | All submitted cards shown face-up in randomized order; **ownership hidden** | Reveal delay elapses (or immediate transition) → `VOTING`. |
+| 6 | `VOTING` | Cards revealed on table | Non-storytellers cast 1 vote for a table card **not owned by themselves** | Submitted cards & clue visible; who voted for what is **hidden** (only who has voted is shown) | All active non-storytellers have voted (or AFK timer auto-votes) → server scores the round → `ROUND_RESULTS`. |
+| 7 | `ROUND_RESULTS` | Votes scored | Players inspect reveal (card owners, voter tokens, point breakdown); host or auto-timer advances | Full ownership, all votes, and score deltas revealed | If win condition or deck exhaustion met → `GAME_RESULTS`; otherwise replenish hands → `CLUE_SUBMISSION` (next round). |
+| 8 | `GAME_RESULTS` | Target score reached or deck exhausted | View final standings, podium, round history; host can trigger **Play Again** (returns to `LOBBY`) | Final scores, placements, winners | Host resets room → `LOBBY` (or `WAITING_FOR_PLAYERS` if `< 3` remain). |
 
 ---
 
@@ -158,7 +149,7 @@ $$\Delta_{\text{storyteller}} = 3, \qquad \Delta_{p} = \begin{cases} 3 + D_p & \
 ## 5. Win Conditions, Tie Handling & Deck Exhaustion
 
 ### Win Conditions
-After `SCORE_CALCULATION`, the game ends (transitioning from `ROUND_RESULTS` to `GAME_RESULTS`) if **either** of the following is true:
+After scoring, the game ends (transitioning from `ROUND_RESULTS` to `GAME_RESULTS`) if **either** of the following is true:
 1. **Target Score Reached:** One or more players have `score >= settings.targetScore` (default `30`; configurable e.g. `20`, `30`, `40`, `50`).
 2. **Deck Exhaustion:** There are not enough cards remaining in the draw pile to replenish every player's hand for the next round (i.e., `drawPile.length < cardsNeededForNextRound`, where `cardsNeededForNextRound` is `5` in 3-player mode or `N` in 4–12 player mode).
 
@@ -177,10 +168,10 @@ After `SCORE_CALCULATION`, the game ends (transitioning from `ROUND_RESULTS` to 
 
 LICK IT is engineered so a single disconnected or idle player can **never deadlock a room**:
 
-1. **Persistent Player Token (`playerToken`):**
-   - Each player receives a UUID token stored in browser storage.
+1. **Per-room Reconnect Token (`reconnectToken`):**
+   - Joining a room returns a random token stored in browser storage and rotated on every reattach.
    - Refreshing the page or briefly losing Wi-Fi automatically reattaches the player to their exact seat, hand, and score without losing progress.
-   - Opening a second tab with the same `playerToken` cleanly supersedes the older socket.
+   - Reattaching from a second tab cleanly supersedes the older socket.
 
 2. **Reconnection Grace Period (`RECONNECT_GRACE_MS`, default `90,000 ms` / 90s):**
    - When a socket disconnects, the player is marked `connected: false` and shown as "Reconnecting..." to the table.
@@ -188,7 +179,7 @@ LICK IT is engineered so a single disconnected or idle player can **never deadlo
    - If the player reconnects before the grace timer expires, they seamlessly resume.
 
 3. **Turn / Phase AFK Timeout (`TURN_AFK_TIMEOUT_MS`, default `120,000 ms` / 120s):**
-   - Active phases (`STORYTELLER_SELECTION`, `CLUE_SUBMISSION`, `CARD_SUBMISSION`, `VOTING`) are protected by server-side timers.
+   - Active phases (`CLUE_SUBMISSION`, `CARD_SUBMISSION`, `VOTING`) are protected by server-side timers.
    - If the **Storyteller** times out during selection/clue submission, the server auto-selects a valid card from their hand and submits a fallback clue (e.g., `"A mystery awaits..."`) so the round continues.
    - If a **non-storyteller** times out during `CARD_SUBMISSION`, the server auto-submits the required random card(s) from their hand.
    - If a **non-storyteller** times out during `VOTING`, the server auto-casts a valid vote for a random table card not owned by that player.

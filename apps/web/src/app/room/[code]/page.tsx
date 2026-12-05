@@ -31,8 +31,17 @@ import {
 } from 'lucide-react';
 import {
   AVATAR_PRESETS,
+  BOT_DIFFICULTIES,
+  CLUE_MAX_LENGTH,
+  DEFAULT_AVATAR_ID,
+  DEFAULT_ROOM_SETTINGS,
+  DISPLAY_NAME_MAX_LENGTH,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  ROOM_NAME_MAX_LENGTH,
+  SETTINGS_LIMITS,
+  isLobbyPhase,
+  isResultsPhase,
   type BotDifficulty,
   type GamePhase,
   type PlayerPublicState,
@@ -41,7 +50,6 @@ import {
 import { useGame } from '@/lib/game-store';
 import { useDialogFocus } from '@/lib/use-dialog-focus';
 import {
-  isRoomNotFoundResponse,
   resolveRoomGoneFromError,
   type RoomTerminalState,
 } from '@/lib/room-terminal';
@@ -76,15 +84,24 @@ import { shareOrDownloadGameResults } from '@/lib/share-results';
 const PHASE_VIEW: Record<GamePhase, string> = {
   WAITING_FOR_PLAYERS: 'lobby',
   LOBBY: 'lobby',
-  ROUND_START: 'clue',
-  STORYTELLER_SELECTION: 'clue',
   CLUE_SUBMISSION: 'clue',
   CARD_SUBMISSION: 'submission',
   CARD_REVEAL: 'voting',
   VOTING: 'voting',
-  SCORE_CALCULATION: 'results',
   ROUND_RESULTS: 'results',
   GAME_RESULTS: 'game_results',
+};
+
+// The host form offers a coarser slice of SETTINGS_LIMITS; clamping keeps it inside what the server accepts.
+const WINNING_SCORE_SLIDER = {
+  min: Math.max(10, SETTINGS_LIMITS.winningScore.min),
+  max: Math.min(60, SETTINGS_LIMITS.winningScore.max),
+  step: 5,
+};
+const TURN_TIMER_SLIDER = {
+  min: Math.max(30, SETTINGS_LIMITS.turnTimeoutSeconds.min),
+  max: Math.min(180, SETTINGS_LIMITS.turnTimeoutSeconds.max),
+  step: 15,
 };
 
 function useCountdown(deadlineAt: number | null): number | null {
@@ -144,7 +161,7 @@ export default function RoomPage() {
 
   // Guest join state when arriving via invite link
   const [guestName, setGuestName] = useState('');
-  const [guestAvatar, setGuestAvatar] = useState<string>(AVATAR_PRESETS[0]?.id ?? 'fox');
+  const [guestAvatar, setGuestAvatar] = useState<string>(DEFAULT_AVATAR_ID);
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [notFoundForCode, setNotFoundForCode] = useState<string | null>(null);
@@ -179,13 +196,21 @@ export default function RoomPage() {
 
   // Host settings draft
   const [settingsRoomName, setSettingsRoomName] = useState('');
-  const [settingsVisibility, setSettingsVisibility] = useState<RoomVisibility>('public');
-  const [settingsMaxPlayers, setSettingsMaxPlayers] = useState(8);
-  const [settingsWinningScore, setSettingsWinningScore] = useState(30);
+  const [settingsVisibility, setSettingsVisibility] = useState<RoomVisibility>(
+    DEFAULT_ROOM_SETTINGS.visibility,
+  );
+  const [settingsMaxPlayers, setSettingsMaxPlayers] = useState(DEFAULT_ROOM_SETTINGS.maxPlayers);
+  const [settingsWinningScore, setSettingsWinningScore] = useState(
+    DEFAULT_ROOM_SETTINGS.winningScore,
+  );
   const [settingsMaxRounds, setSettingsMaxRounds] = useState<string>('');
-  const [settingsAllowLateJoin, setSettingsAllowLateJoin] = useState(false);
-  const [settingsTimeout, setSettingsTimeout] = useState(90);
-  const [settingsBotDifficulty, setSettingsBotDifficulty] = useState<BotDifficulty>('normal');
+  const [settingsAllowLateJoin, setSettingsAllowLateJoin] = useState(
+    DEFAULT_ROOM_SETTINGS.allowLateJoin,
+  );
+  const [settingsTimeout, setSettingsTimeout] = useState(DEFAULT_ROOM_SETTINGS.turnTimeoutSeconds);
+  const [settingsBotDifficulty, setSettingsBotDifficulty] = useState<BotDifficulty>(
+    DEFAULT_ROOM_SETTINGS.botDifficulty,
+  );
 
   const secondsLeft = useCountdown(gameState?.phaseDeadlineAt ?? null);
 
@@ -232,7 +257,7 @@ export default function RoomPage() {
         if (cancelled) return;
         if (!res.ok) {
           setJoinError(res.error);
-          if (isRoomNotFoundResponse(res.code, res.error)) {
+          if (res.code === 'ROOM_NOT_FOUND') {
             setNotFoundForCode(routeCode);
           }
         }
@@ -298,8 +323,7 @@ export default function RoomPage() {
       currentScores[p.id] = p.score;
     }
     const roundNum = gameState.lastRoundSummary?.roundNumber ?? null;
-    const isLobbyPhase =
-      gameState.phase === 'WAITING_FOR_PLAYERS' || gameState.phase === 'LOBBY';
+    const inLobby = isLobbyPhase(gameState.phase);
 
     // First snapshot for this room (fresh load / reconnect): record baseline without animating
     if (initializedRoomRef.current !== gameState.roomCode) {
@@ -310,7 +334,7 @@ export default function RoomPage() {
       return;
     }
 
-    if (isLobbyPhase) {
+    if (inLobby) {
       prevRoundSummaryNumRef.current = roundNum;
       prevScoresByPlayerRef.current = currentScores;
       setLiveRoundTransition(null);
@@ -373,7 +397,7 @@ export default function RoomPage() {
       const res = await joinRoom(routeCode, { playerName: trimmed, avatar: guestAvatar });
       if (!res.ok) {
         setJoinError(res.error);
-        if (isRoomNotFoundResponse(res.code, res.error)) {
+        if (res.code === 'ROOM_NOT_FOUND') {
           setNotFoundForCode(routeCode);
         }
       }
@@ -430,11 +454,14 @@ export default function RoomPage() {
   const handleSaveHostSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsedMaxRounds = settingsMaxRounds.trim()
-      ? Math.max(1, Math.min(50, Number.parseInt(settingsMaxRounds, 10)))
+      ? Math.max(
+          SETTINGS_LIMITS.maxRounds.min,
+          Math.min(SETTINGS_LIMITS.maxRounds.max, Number.parseInt(settingsMaxRounds, 10)),
+        )
       : null;
 
     const res = await updateSettings({
-      roomName: settingsRoomName.trim() || 'Dreamweaver Salon',
+      roomName: settingsRoomName.trim() || DEFAULT_ROOM_SETTINGS.roomName,
       visibility: settingsVisibility,
       maxPlayers: settingsMaxPlayers,
       winningScore: settingsWinningScore,
@@ -724,7 +751,7 @@ export default function RoomPage() {
                 <input
                   id="invite-nickname"
                   type="text"
-                  maxLength={24}
+                  maxLength={DISPLAY_NAME_MAX_LENGTH}
                   required
                   autoFocus
                   value={guestName}
@@ -795,15 +822,13 @@ export default function RoomPage() {
   const nonStorytellers = activePlayers.filter((p) => p.id !== gameState.storytellerId);
   const submittedCount = nonStorytellers.filter((p) => p.hasSubmitted).length;
   const votedCount = nonStorytellers.filter((p) => p.hasVoted).length;
-  const isLobby = phase === 'WAITING_FOR_PLAYERS' || phase === 'LOBBY';
-  const isResultsPhase =
-    phase === 'SCORE_CALCULATION' || phase === 'ROUND_RESULTS' || phase === 'GAME_RESULTS';
+  const isLobby = isLobbyPhase(phase);
+  const inResults = isResultsPhase(phase);
   const canStart = activePlayers.length >= MIN_PLAYERS;
   const isTableFull = activePlayers.length >= gameState.settings.maxPlayers;
 
   const isClueActionActive =
-    (phase === 'ROUND_START' || phase === 'STORYTELLER_SELECTION' || phase === 'CLUE_SUBMISSION') &&
-    gameState.isStoryteller;
+    phase === 'CLUE_SUBMISSION' && gameState.isStoryteller;
   const isSubmitActionActive =
     phase === 'CARD_SUBMISSION' && !gameState.isStoryteller && !myPlayer?.hasSubmitted;
   const isVoteActionActive =
@@ -1282,7 +1307,7 @@ export default function RoomPage() {
                               <input
                                 id="settings-room-name"
                                 type="text"
-                                maxLength={40}
+                                maxLength={ROOM_NAME_MAX_LENGTH}
                                 value={settingsRoomName}
                                 onChange={(e) => setSettingsRoomName(e.target.value)}
                                 className="mt-1 w-full rounded-xl border border-[#C6A76C]/70 bg-[#FFFBF2] px-3 py-2 text-base sm:text-sm font-semibold text-[#2E221A] focus:border-[#713D46] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#713D46]"
@@ -1350,9 +1375,9 @@ export default function RoomPage() {
                                 <input
                                   id="settings-winning-score"
                                   type="range"
-                                  min={10}
-                                  max={60}
-                                  step={5}
+                                  min={WINNING_SCORE_SLIDER.min}
+                                  max={WINNING_SCORE_SLIDER.max}
+                                  step={WINNING_SCORE_SLIDER.step}
                                   value={settingsWinningScore}
                                   onChange={(e) => setSettingsWinningScore(Number(e.target.value))}
                                   className="mt-2 w-full accent-[#B69A62] cursor-pointer"
@@ -1371,8 +1396,8 @@ export default function RoomPage() {
                                 <input
                                   id="settings-max-rounds"
                                   type="number"
-                                  min={1}
-                                  max={50}
+                                  min={SETTINGS_LIMITS.maxRounds.min}
+                                  max={SETTINGS_LIMITS.maxRounds.max}
                                   placeholder="Unlimited"
                                   value={settingsMaxRounds}
                                   onChange={(e) => setSettingsMaxRounds(e.target.value)}
@@ -1390,9 +1415,9 @@ export default function RoomPage() {
                                 <input
                                   id="settings-turn-timer"
                                   type="range"
-                                  min={30}
-                                  max={180}
-                                  step={15}
+                                  min={TURN_TIMER_SLIDER.min}
+                                  max={TURN_TIMER_SLIDER.max}
+                                  step={TURN_TIMER_SLIDER.step}
                                   value={settingsTimeout}
                                   onChange={(e) => setSettingsTimeout(Number(e.target.value))}
                                   className="mt-2 w-full accent-[#202A46] cursor-pointer"
@@ -1415,9 +1440,11 @@ export default function RoomPage() {
                                 }
                                 className="mt-1 w-full rounded-xl border border-[#C6A76C]/70 bg-[#FFFBF2] px-3 py-2 text-base sm:text-sm font-semibold text-[#2E221A] focus:border-[#713D46] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#713D46] cursor-pointer"
                               >
-                                <option value="easy">Easy</option>
-                                <option value="normal">Normal</option>
-                                <option value="hard">Hard</option>
+                                {BOT_DIFFICULTIES.map((difficulty) => (
+                                  <option key={difficulty} value={difficulty}>
+                                    {difficulty.charAt(0).toUpperCase() + difficulty.slice(1)}
+                                  </option>
+                                ))}
                               </select>
                             </div>
 
@@ -1484,11 +1511,9 @@ export default function RoomPage() {
               )}
 
               {/* ==============================================================
-                  PHASE 2: STORYTELLER SELECTION / CLUE SUBMISSION
+                  PHASE 2: CLUE SUBMISSION
                  ============================================================== */}
-              {(phase === 'ROUND_START' ||
-                phase === 'STORYTELLER_SELECTION' ||
-                phase === 'CLUE_SUBMISSION') && (
+              {phase === 'CLUE_SUBMISSION' && (
                 <div className="space-y-6">
                   {gameState.isStoryteller ? (
                     <ParchmentSheet ornate className="p-5 sm:p-6">
@@ -1515,7 +1540,7 @@ export default function RoomPage() {
                         <input
                           id="storyteller-clue-input"
                           type="text"
-                          maxLength={140}
+                          maxLength={CLUE_MAX_LENGTH}
                           value={clueInput}
                           onChange={(e) => setClueInput(e.target.value)}
                           placeholder="Type your clue (e.g. 'A forgotten childhood dream')..."
@@ -1886,9 +1911,9 @@ export default function RoomPage() {
               )}
 
               {/* ==============================================================
-                  PHASE 6: SCORE CALCULATION / ROUND RESULTS
+                  PHASE 6: ROUND RESULTS
                  ============================================================== */}
-              {(phase === 'SCORE_CALCULATION' || phase === 'ROUND_RESULTS') && (
+              {phase === 'ROUND_RESULTS' && (
                 <div className="space-y-6">
                   {gameState.lastRoundSummary && (
                     <ParchmentSheet ornate className="p-6">
@@ -2178,7 +2203,7 @@ export default function RoomPage() {
               isLobby ? 'lg:col-span-4' : 'lg:col-span-3'
             }`}
           >
-            {!isLobby && !isResultsPhase && (
+            {!isLobby && !inResults && (
               <ScoreboardPanel
                 players={activePlayers}
                 myPlayerId={gameState.myPlayerId}

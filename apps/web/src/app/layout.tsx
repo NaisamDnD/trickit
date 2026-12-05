@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { Cinzel, Fraunces, Manrope } from 'next/font/google';
+import { MAX_PLAYERS, MIN_PLAYERS } from '@lick-it/shared';
+import { CARD_COUNT } from '@/lib/deck';
 import './globals.css';
 import { GameProvider } from '@/lib/game-store';
 import { Navbar } from '@/components/Navbar';
@@ -40,7 +42,7 @@ export const metadata: Metadata = {
     template: '%s | LICK IT',
   },
   description:
-    'Step into an enchanted storybook world for 3–12 players. Whisper clever clues, weave illustrated illusions from 250 hand-painted cards, and uncover the Storyteller’s secret online.',
+    `Step into an enchanted storybook world for ${MIN_PLAYERS}–${MAX_PLAYERS} players. Whisper clever clues, weave illustrated illusions from ${CARD_COUNT} hand-painted cards, and uncover the Storyteller’s secret online.`,
   icons: {
     icon: [
       { url: '/favicon.svg', type: 'image/svg+xml' },
@@ -56,7 +58,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'LICK IT — Realm of Whispered Tales',
     description:
-      'Play LICK IT online with friends. 250 hand-illustrated fairytale cards, 3–12 players, real-time multiplayer.',
+      `Play LICK IT online with friends. ${CARD_COUNT} hand-illustrated fairytale cards, ${MIN_PLAYERS}–${MAX_PLAYERS} players, real-time multiplayer.`,
     images: [
       {
         url: '/og-image.png',
@@ -71,7 +73,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'LICK IT — Realm of Whispered Tales',
     description:
-      'Play LICK IT online with friends. 250 hand-illustrated fairytale cards, 3–12 players, real-time multiplayer.',
+      `Play LICK IT online with friends. ${CARD_COUNT} hand-illustrated fairytale cards, ${MIN_PLAYERS}–${MAX_PLAYERS} players, real-time multiplayer.`,
     images: ['/og-image.png'],
   },
 };

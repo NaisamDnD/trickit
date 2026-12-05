@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useRef } from 'react';
+import { MAX_PLAYERS, MIN_PLAYERS } from '@lick-it/shared';
+import { CARD_COUNT } from '@/lib/deck';
 import { createPortal } from 'react-dom';
 import { X, Sparkles, Layers, Vote, Trophy, Users } from 'lucide-react';
 import { useDialogFocus } from '@/lib/use-dialog-focus';
@@ -83,8 +85,10 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
           <div className="p-6 sm:p-7">
             <p className="font-display text-base sm:text-lg text-[#5F4D3E] leading-relaxed">
               An enchanted storytelling party game for{' '}
-              <strong className="text-[#2E221A]">3–12 players</strong> across{' '}
-              <strong className="text-[#2E221A]">250 hand-painted cards</strong>. Give
+              <strong className="text-[#2E221A]">
+                {MIN_PLAYERS}–{MAX_PLAYERS} players
+              </strong> across{' '}
+              <strong className="text-[#2E221A]">{CARD_COUNT} hand-painted cards</strong>. Give
               clues clever enough for some friends to find your card — yet subtle enough that not
               everyone does.
             </p>

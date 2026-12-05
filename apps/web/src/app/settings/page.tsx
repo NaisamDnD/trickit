@@ -11,6 +11,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { DEFAULT_AVATAR_ID } from '@lick-it/shared';
 import { useGame } from '@/lib/game-store';
 import { SOUNDTRACK_TITLE } from '@/lib/music';
 import { playSound, type SoundEffect } from '@/lib/sound';
@@ -290,7 +291,7 @@ export default function SettingsPage() {
         <MidnightPanel className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <AvatarBadge
-              avatarId={identity.avatarId || 'fox'}
+              avatarId={identity.avatarId || DEFAULT_AVATAR_ID}
               name={identity.displayName || 'Guest'}
               size="md"
             />

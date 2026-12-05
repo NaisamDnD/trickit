@@ -1,37 +1,17 @@
+import type { BotDifficulty } from './rules.js';
+import type { RoomErrorCode } from './events.js';
+
 export type GamePhase =
   | 'WAITING_FOR_PLAYERS'
   | 'LOBBY'
-  | 'ROUND_START'
-  | 'STORYTELLER_SELECTION'
   | 'CLUE_SUBMISSION'
   | 'CARD_SUBMISSION'
   | 'CARD_REVEAL'
   | 'VOTING'
-  | 'SCORE_CALCULATION'
   | 'ROUND_RESULTS'
   | 'GAME_RESULTS';
 
-export const GAME_PHASES: readonly GamePhase[] = [
-  'WAITING_FOR_PLAYERS',
-  'LOBBY',
-  'ROUND_START',
-  'STORYTELLER_SELECTION',
-  'CLUE_SUBMISSION',
-  'CARD_SUBMISSION',
-  'CARD_REVEAL',
-  'VOTING',
-  'SCORE_CALCULATION',
-  'ROUND_RESULTS',
-  'GAME_RESULTS',
-] as const;
-
 export type RoomVisibility = 'public' | 'private';
-export type BotDifficulty = 'easy' | 'normal' | 'hard';
-
-export const MIN_PLAYERS = 3;
-export const MAX_PLAYERS = 12;
-export const DEFAULT_WINNING_SCORE = 30;
-export const DEFAULT_TURN_TIMEOUT_SECONDS = 90;
 
 export interface RoomSettings {
   roomName: string;
@@ -48,10 +28,10 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
   roomName: 'Dreamweaver Salon',
   visibility: 'public',
   maxPlayers: 8,
-  winningScore: DEFAULT_WINNING_SCORE,
+  winningScore: 30,
   maxRounds: null,
   allowLateJoin: false,
-  turnTimeoutSeconds: DEFAULT_TURN_TIMEOUT_SECONDS,
+  turnTimeoutSeconds: 90,
   botDifficulty: 'normal',
 };
 
@@ -192,4 +172,4 @@ export interface ChatMessage {
 
 export type AckResponse<T = void> =
   | { ok: true; data: T }
-  | { ok: false; error: string; code?: string };
+  | { ok: false; error: string; code?: RoomErrorCode };

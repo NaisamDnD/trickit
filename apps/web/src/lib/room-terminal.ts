@@ -23,23 +23,6 @@ export interface RoomGoneResolution {
   clearReconnectToken: boolean;
 }
 
-const ROOM_GONE_CODES = new Set([
-  'ROOM_NOT_FOUND',
-  'ROOM_EXPIRED',
-  'SERVER_RESTARTING',
-  'SESSION_SUPERSEDED',
-]);
-
-export function isRoomGoneErrorCode(code?: string): boolean {
-  return Boolean(code && ROOM_GONE_CODES.has(code));
-}
-
-export function isRoomNotFoundResponse(code?: string, error?: string): boolean {
-  if (code === 'ROOM_NOT_FOUND') return true;
-  if (!error) return false;
-  return /room.*not found|table.*not found|no longer exists/i.test(error);
-}
-
 export function resolveRoomGoneFromError(
   code: string | undefined,
   message: string | undefined,
@@ -134,10 +117,6 @@ export function resolveRoomGoneFromAutoRejoinFailure(
 ): RoomGoneResolution {
   const classified = resolveRoomGoneFromError(code, error, roomCode);
   if (classified) return classified;
-
-  if (isRoomNotFoundResponse(code, error)) {
-    return resolveRoomGoneFromError('ROOM_NOT_FOUND', error, roomCode)!;
-  }
 
   return {
     terminal: {

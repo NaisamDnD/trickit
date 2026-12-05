@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { isRoomGoneCode } from '@lick-it/shared';
 import {
-  isRoomGoneErrorCode,
-  isRoomNotFoundResponse,
   resolveRoomGoneFromAutoRejoinFailure,
   resolveRoomGoneFromError,
   resolveRoomGoneFromKick,
@@ -9,12 +8,12 @@ import {
 
 describe('room-terminal state classifier', () => {
   it('identifies all terminal room-gone error codes', () => {
-    expect(isRoomGoneErrorCode('ROOM_NOT_FOUND')).toBe(true);
-    expect(isRoomGoneErrorCode('ROOM_EXPIRED')).toBe(true);
-    expect(isRoomGoneErrorCode('SERVER_RESTARTING')).toBe(true);
-    expect(isRoomGoneErrorCode('SESSION_SUPERSEDED')).toBe(true);
-    expect(isRoomGoneErrorCode('INVALID_PHASE')).toBe(false);
-    expect(isRoomGoneErrorCode(undefined)).toBe(false);
+    expect(isRoomGoneCode('ROOM_NOT_FOUND')).toBe(true);
+    expect(isRoomGoneCode('ROOM_EXPIRED')).toBe(true);
+    expect(isRoomGoneCode('SERVER_RESTARTING')).toBe(true);
+    expect(isRoomGoneCode('SESSION_SUPERSEDED')).toBe(true);
+    expect(isRoomGoneCode('INVALID_PHASE')).toBe(false);
+    expect(isRoomGoneCode(undefined)).toBe(false);
   });
 
   it('clears reconnect token for gone/expired/restarting rooms, but preserves it for SESSION_SUPERSEDED', () => {
@@ -47,13 +46,13 @@ describe('room-terminal state classifier', () => {
   });
 
   it('maps auto-rejoin failures to room_not_found or rejoin_failed terminal states', () => {
-    const notFoundByMsg = resolveRoomGoneFromAutoRejoinFailure(
-      undefined,
-      'Room not found.',
+    const notFound = resolveRoomGoneFromAutoRejoinFailure(
+      'ROOM_NOT_FOUND',
+      'Room NOPE99 was not found.',
       'NOPE99',
     );
-    expect(notFoundByMsg.terminal.kind).toBe('room_not_found');
-    expect(notFoundByMsg.clearReconnectToken).toBe(true);
+    expect(notFound.terminal.kind).toBe('room_not_found');
+    expect(notFound.clearReconnectToken).toBe(true);
 
     const generic = resolveRoomGoneFromAutoRejoinFailure(
       'GAME_IN_PROGRESS',
@@ -63,11 +62,5 @@ describe('room-terminal state classifier', () => {
     expect(generic.terminal.kind).toBe('rejoin_failed');
     expect(generic.clearReconnectToken).toBe(true);
     expect(generic.terminal.message).toBe('Game already started.');
-  });
-
-  it('detects room-not-found responses by code or message', () => {
-    expect(isRoomNotFoundResponse('ROOM_NOT_FOUND', 'anything')).toBe(true);
-    expect(isRoomNotFoundResponse(undefined, 'Room not found')).toBe(true);
-    expect(isRoomNotFoundResponse('ROOM_FULL', 'Room is full')).toBe(false);
   });
 });

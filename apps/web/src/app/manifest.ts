@@ -1,11 +1,13 @@
 import type { MetadataRoute } from 'next';
+import { MAX_PLAYERS, MIN_PLAYERS } from '@lick-it/shared';
+import { CARD_COUNT } from '@/lib/deck';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'LICK IT',
     short_name: 'LICK IT',
     description:
-      'Step into an enchanted storybook world for 3–12 players. Whisper clever clues, weave illustrated illusions from 250 hand-painted cards, and uncover the Storyteller’s secret online.',
+      `Step into an enchanted storybook world for ${MIN_PLAYERS}–${MAX_PLAYERS} players. Whisper clever clues, weave illustrated illusions from ${CARD_COUNT} hand-painted cards, and uncover the Storyteller’s secret online.`,
     start_url: '/',
     display: 'standalone',
     background_color: '#0D1B18',

@@ -161,7 +161,7 @@ describe('Server Audit Regression Suite', () => {
     expect(jBob.ok).toBe(true);
     if (!jBob.ok) return;
 
-    await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+    await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
     const pClue = waitForState(bob, (st) => st.phase === 'CLUE_SUBMISSION');
     await emitWithAck<void>((ack) => host.emit('room:start_game', ack));
     await pClue;
@@ -305,7 +305,7 @@ describe('Server Audit Regression Suite', () => {
     expect(bobRejoin.data.state.isHost).toBe(true);
     expect(specEverHost).toBe(false);
 
-    const nextRes = await emitWithAck<void>((ack) => bobBack.emit('game:next_round', {}, ack));
+    const nextRes = await emitWithAck<void>((ack) => bobBack.emit('game:next_round', ack));
     expect(nextRes.ok).toBe(true);
   });
 
@@ -342,8 +342,8 @@ describe('Server Audit Regression Suite', () => {
     await emitWithAck<SessionJoinResult>((ack) =>
       bob1.emit('room:join', { roomCode: rA1.data.roomCode, playerName: 'Bob', avatar: 'owl' }, ack),
     );
-    await emitWithAck<void>((ack) => alice1.emit('host:add_bot', {}, ack));
-    await emitWithAck<void>((ack) => alice1.emit('host:add_bot', {}, ack));
+    await emitWithAck<void>((ack) => alice1.emit('host:add_bot', ack));
+    await emitWithAck<void>((ack) => alice1.emit('host:add_bot', ack));
     await emitWithAck<void>((ack) => alice1.emit('room:start_game', ack));
 
     bob1.disconnect();
@@ -371,7 +371,7 @@ describe('Server Audit Regression Suite', () => {
     );
     expect(jBob2.ok).toBe(true);
     if (!jBob2.ok) return;
-    await emitWithAck<void>((ack) => alice2.emit('host:add_bot', {}, ack));
+    await emitWithAck<void>((ack) => alice2.emit('host:add_bot', ack));
 
     const pClue2 = waitForState(alice2, (st) => st.phase === 'CLUE_SUBMISSION');
     await emitWithAck<void>((ack) => alice2.emit('room:start_game', ack));
@@ -434,7 +434,7 @@ describe('Server Audit Regression Suite', () => {
     expect(endState3.players.some((p) => p.name === 'B3')).toBe(false);
 
     const pWait3 = waitForState(a3, (st) => st.phase === 'WAITING_FOR_PLAYERS');
-    const paRes = await emitWithAck<void>((ack) => a3.emit('game:play_again', {}, ack));
+    const paRes = await emitWithAck<void>((ack) => a3.emit('game:play_again', ack));
     expect(paRes.ok).toBe(true);
     const waitState3 = await pWait3;
     expect(waitState3.players.some((p) => p.name === 'B3')).toBe(false);
@@ -495,8 +495,8 @@ describe('Server Audit Regression Suite', () => {
     expect(created.ok).toBe(true);
     if (!created.ok) return;
 
-    await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
-    await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+    await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
+    await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
 
     const pClue = waitForState(host, (st) => st.phase === 'CLUE_SUBMISSION');
     await emitWithAck<void>((ack) => host.emit('room:start_game', ack));
@@ -548,8 +548,8 @@ describe('Server Audit Regression Suite', () => {
     );
     expect(c2.ok).toBe(true);
     if (!c2.ok) return;
-    await emitWithAck<void>((ack) => h2.emit('host:add_bot', {}, ack));
-    await emitWithAck<void>((ack) => h2.emit('host:add_bot', {}, ack));
+    await emitWithAck<void>((ack) => h2.emit('host:add_bot', ack));
+    await emitWithAck<void>((ack) => h2.emit('host:add_bot', ack));
     const pClue2 = waitForState(h2, (st) => st.phase === 'CLUE_SUBMISSION');
     await emitWithAck<void>((ack) => h2.emit('room:start_game', ack));
     const clue2 = await pClue2;
@@ -783,8 +783,8 @@ describe('Server Audit Regression Suite', () => {
     if (!created.ok) return;
     const roomId = created.data.roomId;
 
-    await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
-    await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+    await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
+    await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
 
     const pClue = waitForState(host, (st) => st.phase === 'CLUE_SUBMISSION');
     await emitWithAck<void>((ack) => host.emit('room:start_game', ack));
@@ -797,7 +797,7 @@ describe('Server Audit Regression Suite', () => {
     await pRes;
 
     const pEnd = waitForState(host, (st) => st.phase === 'GAME_RESULTS');
-    await emitWithAck<void>((ack) => host.emit('game:next_round', {}, ack));
+    await emitWithAck<void>((ack) => host.emit('game:next_round', ack));
     await pEnd;
 
     expect(server.botBrain.getRoomAiCallCount(roomId)).toBeGreaterThan(0);
@@ -812,7 +812,7 @@ describe('Server Audit Regression Suite', () => {
     expect('chatHistory' in managedRoom).toBe(false);
 
     const pLobby = waitForState(host, (st) => st.phase === 'LOBBY');
-    await emitWithAck<void>((ack) => host.emit('game:play_again', {}, ack));
+    await emitWithAck<void>((ack) => host.emit('game:play_again', ack));
     await pLobby;
 
     expect(managedRoom.usedClues.size).toBe(0);
@@ -1284,8 +1284,8 @@ describe('Server Audit Regression Suite', () => {
       bruteRight.emit('room:create', { playerName: 'BruteHost', avatar: 'fox' }, ack),
     );
     expect(bruteCreate.ok).toBe(true);
-    await emitWithAck<void>((ack) => bruteRight.emit('host:add_bot', {}, ack));
-    await emitWithAck<void>((ack) => bruteRight.emit('host:add_bot', {}, ack));
+    await emitWithAck<void>((ack) => bruteRight.emit('host:add_bot', ack));
+    await emitWithAck<void>((ack) => bruteRight.emit('host:add_bot', ack));
     const bruteClueP = waitForState(bruteRight, (st) => st.phase === 'CLUE_SUBMISSION');
     await emitWithAck<void>((ack) => bruteRight.emit('room:start_game', ack));
     const bruteClue = await bruteClueP;
@@ -1378,8 +1378,8 @@ describe('Server Audit Regression Suite', () => {
     }
 
     // S11/D3: Reattach WITHOUT accessToken (signed out) clears session.userId before persistence!
-    await emitWithAck<void>((ack) => tab2.emit('host:add_bot', {}, ack));
-    await emitWithAck<void>((ack) => tab2.emit('host:add_bot', {}, ack));
+    await emitWithAck<void>((ack) => tab2.emit('host:add_bot', ack));
+    await emitWithAck<void>((ack) => tab2.emit('host:add_bot', ack));
 
     const guestTab = await open(url); // no accessToken!
     const guestReattach = await emitWithAck<SessionJoinResult>((ack) =>
@@ -1407,7 +1407,7 @@ describe('Server Audit Regression Suite', () => {
     );
     await pRes;
     const pEnd = waitForState(guestTab, (st) => st.phase === 'GAME_RESULTS');
-    await emitWithAck<void>((ack) => guestTab.emit('game:next_round', {}, ack));
+    await emitWithAck<void>((ack) => guestTab.emit('game:next_round', ack));
     await pEnd;
 
     expect(persisted).toHaveLength(1);
@@ -1465,8 +1465,8 @@ describe('Server Audit Regression Suite', () => {
         ack,
       ),
     );
-    await emitWithAck<void>((ack) => h1.emit('host:add_bot', {}, ack));
-    await emitWithAck<void>((ack) => h1.emit('host:add_bot', {}, ack));
+    await emitWithAck<void>((ack) => h1.emit('host:add_bot', ack));
+    await emitWithAck<void>((ack) => h1.emit('host:add_bot', ack));
     const pClue1 = waitForState(h1, (st) => st.phase === 'CLUE_SUBMISSION');
     await emitWithAck<void>((ack) => h1.emit('room:start_game', ack));
     const c1 = await pClue1;
@@ -1505,8 +1505,8 @@ describe('Server Audit Regression Suite', () => {
         ack,
       ),
     );
-    await emitWithAck<void>((ack) => h2.emit('host:add_bot', {}, ack));
-    await emitWithAck<void>((ack) => h2.emit('host:add_bot', {}, ack));
+    await emitWithAck<void>((ack) => h2.emit('host:add_bot', ack));
+    await emitWithAck<void>((ack) => h2.emit('host:add_bot', ack));
     const pClue2 = waitForState(h2, (st) => st.phase === 'CLUE_SUBMISSION');
     await emitWithAck<void>((ack) => h2.emit('room:start_game', ack));
     const c2 = await pClue2;
@@ -1584,8 +1584,8 @@ describe('Server Audit Regression Suite', () => {
     await emitWithAck<SessionJoinResult>((ack) =>
       sErr.emit('room:create', { playerName: 'ErrHost', avatar: 'fox', settings: { maxPlayers: 3 } }, ack),
     );
-    await emitWithAck<void>((ack) => sErr.emit('host:add_bot', {}, ack));
-    await emitWithAck<void>((ack) => sErr.emit('host:add_bot', {}, ack));
+    await emitWithAck<void>((ack) => sErr.emit('host:add_bot', ack));
+    await emitWithAck<void>((ack) => sErr.emit('host:add_bot', ack));
     const pErrClue = waitForState(sErr, (st) => st.phase === 'CLUE_SUBMISSION');
     await emitWithAck<void>((ack) => sErr.emit('room:start_game', ack));
     const errClue = await pErrClue;
@@ -1657,7 +1657,7 @@ describe('Server Audit Regression Suite', () => {
     await resP;
 
     const r2ClueP = waitForState(a2, (st) => st.phase === 'CLUE_SUBMISSION' && st.roundNumber === 2);
-    await emitWithAck<void>((ack) => a2.emit('game:next_round', {}, ack));
+    await emitWithAck<void>((ack) => a2.emit('game:next_round', ack));
     await r2ClueP;
 
     // Now c2 leaves mid-Round 2 -> NOT_ENOUGH_PLAYERS with 1 completed round -> starts in-flight persistence!

@@ -1,8 +1,9 @@
 import { randomInt } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
-import * as z4 from 'zod/v4';
-import { sanitizeText, type BotDifficulty } from '@lick-it/shared';
+import * as z4 from 'zod';
+import { CLUE_MAX_LENGTH, sanitizeText, type BotDifficulty } from '@lick-it/shared';
+import { getRequiredSubmissions } from '@lick-it/game-engine';
 import { BOT_CLUES, normalizeClueForDedup } from './bots.js';
 import type { CardDescription, CardDescriptionsCatalog } from './cards.js';
 import {
@@ -95,7 +96,7 @@ You never see images directly — each card is given to you as a text catalog en
 GAME RULES & SCORING:
 - Each round has one Storyteller and several non-storytellers.
 - Step 1 (Clue): The Storyteller secretly selects 1 card from their hand and writes a short clue for it.
-- Step 2 (Decoys): Each non-storyteller selects 1 decoy card from their hand (or 2 cards in a 3-player game) that fits the clue in hopes of attracting votes.
+- Step 2 (Decoys): Each non-storyteller selects 1 decoy card from their hand (or ${getRequiredSubmissions(3, false)} cards in a 3-player game) that fits the clue in hopes of attracting votes.
 - Step 3 (Reveal & Vote): All submitted cards are shuffled and revealed anonymously. Each non-storyteller votes for the 1 card they believe belongs to the Storyteller (never their own card).
 - Scoring:
   * If ALL or NONE of the non-storytellers guess the Storyteller's card: Storyteller scores 0; every other player scores 2.
@@ -127,7 +128,6 @@ OUTPUT DISCIPLINE:
 - Never invent, alter, or duplicate card IDs.
 - Follow the required JSON output schema strictly.`;
 
-const CLUE_MAX_LENGTH = 140;
 const AI_MAX_TOKENS = 1024;
 const AI_MAX_RETRIES = 0;
 const MAX_PROMPT_USED_CLUES = 30;
@@ -157,7 +157,7 @@ export const VOTE_MISREAD_CHANCE_BY_DIFFICULTY: Record<BotDifficulty, number> = 
 
 const ClueOutputSchema = z4.object({
   cardId: z4.string().describe('Exact card ID selected from your hand'),
-  clue: z4.string().describe('Evocative Dixit clue (typically 1-6 words, max 140 characters)'),
+  clue: z4.string().describe(`Evocative Dixit clue (typically 1-6 words, max ${CLUE_MAX_LENGTH} characters)`),
 });
 
 const DecoysOutputSchema = z4.object({
