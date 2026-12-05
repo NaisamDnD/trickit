@@ -268,7 +268,8 @@ async function main() {
     return;
   }
 
-  const supabaseUrl = rawSupabaseUrl.replace(/\/+$/, "");
+  // Accept the Data API URL too (https://x.supabase.co/rest/v1/) by keeping only the origin.
+  const supabaseUrl = new URL(rawSupabaseUrl).origin;
   const storageBase = `${supabaseUrl}/storage/v1`;
   const authHeaders = {
     apikey: serviceRoleKey,
