@@ -5,6 +5,8 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { Crown, Flag, Sparkles } from 'lucide-react';
 import type { GamePhase, PlayerPublicState, RoundSummary } from '@lick-it/shared';
 import { playSound } from '@/lib/sound';
+import { isBotThinking } from '@/lib/bot-thinking';
+import { BotThinkingBadge } from '../BotThinkingBadge';
 import {
   BOARD_ARTWORK_SRC,
   BOARD_PATH_SPACES,
@@ -734,6 +736,13 @@ export function LanternTrailBoard({
                             <span className="truncate font-display font-semibold">
                               {occ.player.name}
                             </span>
+                            {isBotThinking(occ.player, phase, storytellerId) && (
+                              <BotThinkingBadge
+                                tone="dark"
+                                variant="dots"
+                                reducedMotion={reducedMotion}
+                              />
+                            )}
                           </span>
                           <span className="font-code text-[10px] font-bold text-[#FFE592] shrink-0">
                             {occ.player.score}
@@ -767,6 +776,7 @@ export function LanternTrailBoard({
           const isMe = item.player.id === myPlayerId;
           const isSt = item.player.id === storytellerId;
           const isWinner = isGameResults && winnerIds.includes(item.player.id);
+          const isThinking = isBotThinking(item.player, phase, storytellerId);
           const isHighlighted = highlightedPlayerId === item.player.id;
 
           // Z-index priority: hovered/legend-highlighted > winner > current player > lower y (painter's depth)
@@ -791,6 +801,7 @@ export function LanternTrailBoard({
               isMe={isMe}
               isStoryteller={isSt}
               isWinner={isWinner}
+              isThinking={isThinking}
               lapBadge={item.lapBadge}
               deltaBubble={deltaBubbles[item.player.id] ?? null}
               hopStepId={hopStepIds[item.player.id] ?? 0}

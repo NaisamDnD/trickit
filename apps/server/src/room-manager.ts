@@ -607,74 +607,39 @@ export class RoomManager {
           room.state.players.some((p) => p.id === existingPlayerId);
 
         if (existingPlayerId && existingSession && playerExistsInState) {
-          // If this socket was in a different room, leave it first
-          const currentMembership = this.socketToMembership.get(socket.id);
-          if (
-            currentMembership &&
-            (currentMembership.roomId !== roomId ||
-              currentMembership.playerId !== existingPlayerId)
-          ) {
-            this.leaveCurrentRoomIfAny(socket);
-          }
-
-          // Cancel pending disconnect grace timer
-          if (existingSession.disconnectTimer) {
-            clearTimeout(existingSession.disconnectTimer);
-            existingSession.disconnectTimer = undefined;
-          }
-
-          // Supersede duplicate socket cleanly if another socket is still bound
-          if (existingSession.socketId && existingSession.socketId !== socket.id) {
-            const oldSocketId = existingSession.socketId;
-            this.socketToMembership.delete(oldSocketId);
-            const oldSocket = this.io.sockets.sockets.get(oldSocketId);
-            if (oldSocket) {
-              oldSocket.emit('room:error', {
-                code: 'SESSION_SUPERSEDED',
-                message: 'Your session was opened in another tab or window.',
-              });
-              void oldSocket.leave(this.socketRoomChannel(roomId));
-              oldSocket.disconnect(true);
-            }
-          }
-
-          existingSession.socketId = socket.id;
-          const userId = this.extractAuthenticatedUserId(socket);
-          if (userId) {
-            existingSession.userId = userId;
-          }
-
-          this.socketToMembership.set(socket.id, {
-            roomId,
-            playerId: existingPlayerId,
-          });
-          void socket.join(this.socketRoomChannel(roomId));
-
-          room.state = setPlayerConnected(room.state, existingPlayerId, true);
-          this.touchRoom(room);
-
-          const sanitized = getPlayerView(room.state, existingPlayerId);
-
-          socket.emit('player:session', {
-            playerId: existingPlayerId,
-            reconnectToken: existingSession.reconnectToken,
-            roomId,
-            roomCode: room.state.roomCode,
-          });
-
-          this.broadcastRoomState(room);
-
-          safeAck(ack, {
-            ok: true,
-            data: {
-              roomId,
-              roomCode: room.state.roomCode,
-              playerId: existingPlayerId,
-              reconnectToken: existingSession.reconnectToken,
-              state: sanitized,
-            },
-          });
+          this.reattachPlayerSession(socket, room, existingPlayerId, existingSession, ack);
           return;
+        }
+      }
+
+      // Rejoin a started game without a valid token (e.g. new device / cleared storage)
+      // if exactly one disconnected, non-bot seat matches the requested name.
+      const isMidGame =
+        room.state.phase !== 'WAITING_FOR_PLAYERS' &&
+        room.state.phase !== 'LOBBY' &&
+        room.state.phase !== 'GAME_RESULTS';
+
+      if (isMidGame) {
+        const normalizedName = parsed.playerName.trim().toLowerCase();
+        const matchingSeats = room.state.players.filter(
+          (p) =>
+            !p.isBot &&
+            !p.isConnected &&
+            p.name.trim().toLowerCase() === normalizedName,
+        );
+
+        if (matchingSeats.length === 1) {
+          const matchedPlayer = matchingSeats[0]!;
+          const existingSession = room.playersById.get(matchedPlayer.id);
+          if (existingSession) {
+            room.tokenToPlayerId.delete(existingSession.reconnectToken);
+            const rotatedToken = generateReconnectToken();
+            existingSession.reconnectToken = rotatedToken;
+            room.tokenToPlayerId.set(rotatedToken, matchedPlayer.id);
+
+            this.reattachPlayerSession(socket, room, matchedPlayer.id, existingSession, ack);
+            return;
+          }
         }
       }
 
@@ -731,6 +696,84 @@ export class RoomManager {
     } catch (err) {
       safeAck(ack, toErrorResponse(err));
     }
+  }
+
+  private reattachPlayerSession(
+    socket: TypedSocket,
+    room: ManagedRoom,
+    existingPlayerId: string,
+    existingSession: ManagedPlayerSession,
+    ack: (res: AckResponse<SessionJoinResult>) => void,
+  ): void {
+    const roomId = room.state.roomId;
+
+    // If this socket was in a different room, leave it first
+    const currentMembership = this.socketToMembership.get(socket.id);
+    if (
+      currentMembership &&
+      (currentMembership.roomId !== roomId ||
+        currentMembership.playerId !== existingPlayerId)
+    ) {
+      this.leaveCurrentRoomIfAny(socket);
+    }
+
+    // Cancel pending disconnect grace timer
+    if (existingSession.disconnectTimer) {
+      clearTimeout(existingSession.disconnectTimer);
+      existingSession.disconnectTimer = undefined;
+    }
+
+    // Supersede duplicate socket cleanly if another socket is still bound
+    if (existingSession.socketId && existingSession.socketId !== socket.id) {
+      const oldSocketId = existingSession.socketId;
+      this.socketToMembership.delete(oldSocketId);
+      const oldSocket = this.io.sockets.sockets.get(oldSocketId);
+      if (oldSocket) {
+        oldSocket.emit('room:error', {
+          code: 'SESSION_SUPERSEDED',
+          message: 'Your session was opened in another tab or window.',
+        });
+        void oldSocket.leave(this.socketRoomChannel(roomId));
+        oldSocket.disconnect(true);
+      }
+    }
+
+    existingSession.socketId = socket.id;
+    const userId = this.extractAuthenticatedUserId(socket);
+    if (userId) {
+      existingSession.userId = userId;
+    }
+
+    this.socketToMembership.set(socket.id, {
+      roomId,
+      playerId: existingPlayerId,
+    });
+    void socket.join(this.socketRoomChannel(roomId));
+
+    room.state = setPlayerConnected(room.state, existingPlayerId, true);
+    this.touchRoom(room);
+
+    const sanitized = getPlayerView(room.state, existingPlayerId);
+
+    socket.emit('player:session', {
+      playerId: existingPlayerId,
+      reconnectToken: existingSession.reconnectToken,
+      roomId,
+      roomCode: room.state.roomCode,
+    });
+
+    this.broadcastRoomState(room);
+
+    safeAck(ack, {
+      ok: true,
+      data: {
+        roomId,
+        roomCode: room.state.roomCode,
+        playerId: existingPlayerId,
+        reconnectToken: existingSession.reconnectToken,
+        state: sanitized,
+      },
+    });
   }
 
   private handleLeaveRoom(
@@ -1353,6 +1396,7 @@ export class RoomManager {
     }
 
     const roomId = room.state.roomId;
+    const difficulty = room.state.settings.botDifficulty;
     const usedCluesSnapshot = this.collectUsedClues(room);
     const handSnapshot = [...bot.hand];
     const clueSnapshot = room.state.clue ?? '';
@@ -1419,7 +1463,7 @@ export class RoomManager {
         );
         return { phase: 'CARD_SUBMISSION', cardIds };
       }
-      const cardId = this.botBrain.chooseVoteFallback(eligibleCardIds, clueSnapshot);
+      const cardId = this.botBrain.chooseVoteFallback(eligibleCardIds, clueSnapshot, difficulty);
       return { phase: 'VOTING', cardId };
     };
 
@@ -1474,6 +1518,7 @@ export class RoomManager {
         const choice = await this.botBrain.chooseClue({
           hand: handSnapshot,
           usedClues: usedCluesSnapshot,
+          difficulty,
           botName: bot.name,
           roomId,
           signal: task.abortController.signal,
@@ -1486,6 +1531,7 @@ export class RoomManager {
           clue: clueSnapshot,
           count: requiredCount,
           usedClues: usedCluesSnapshot,
+          difficulty,
           botName: bot.name,
           roomId,
           signal: task.abortController.signal,
@@ -1496,6 +1542,7 @@ export class RoomManager {
         candidates: eligibleCardIds,
         clue: clueSnapshot,
         usedClues: usedCluesSnapshot,
+        difficulty,
         botName: bot.name,
         roomId,
         signal: task.abortController.signal,

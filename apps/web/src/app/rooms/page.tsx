@@ -16,6 +16,7 @@ import { AVATAR_PRESETS, type PublicRoomSummary } from '@lick-it/shared';
 import { useGame } from '@/lib/game-store';
 import { EmptyState } from '@/components/EmptyState';
 import { AvatarBadge } from '@/components/AvatarBadge';
+import { WakingRealmNotice } from '@/components/WakingRealmNotice';
 import {
   ChapterDivider,
   MidnightPanel,
@@ -43,6 +44,7 @@ export default function PublicRoomsPage() {
     identity,
     updateIdentity,
     connectionStatus,
+    isSlowConnecting,
   } = useGame();
 
   const [query, setQuery] = useState('');
@@ -198,7 +200,14 @@ export default function PublicRoomsPage() {
           </div>
         )}
 
-        {filteredRooms.length === 0 ? (
+        {isSlowConnecting && publicRooms.length === 0 ? (
+          <div className="mx-auto max-w-xl">
+            <WakingRealmNotice
+              variant="panel"
+              actionLabel="Public tables will appear automatically once connected."
+            />
+          </div>
+        ) : filteredRooms.length === 0 ? (
           <EmptyState
             title={query ? 'No tables match your inquiry' : 'The clearing is quiet tonight'}
             description={

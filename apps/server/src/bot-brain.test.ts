@@ -7,6 +7,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   BOT_SYSTEM_PROMPT,
   BotBrain,
+  HEURISTIC_CLUE_TEMPLATE_COUNT,
+  VOTE_MISREAD_CHANCE_BY_DIFFICULTY,
   chooseClueHeuristic,
   chooseDecoysHeuristic,
   chooseVoteHeuristic,
@@ -220,6 +222,81 @@ describe('BotBrain heuristic decisions', () => {
 
     const vote = chooseVoteHeuristic(hand.slice(0, 3), 'Anything', null);
     expect(hand.slice(0, 3)).toContain(vote);
+  });
+
+  it('has at least 150 varied heuristic clue templates and links clues to the chosen card', () => {
+    expect(HEURISTIC_CLUE_TEMPLATE_COUNT).toBeGreaterThanOrEqual(150);
+
+    const realDescriptionsPath = resolve(__dirname, '..', '..', '..', 'assets', 'cards', 'descriptions.json');
+    const realCatalog = loadCardDescriptions(undefined, realDescriptionsPath);
+    expect(realCatalog).not.toBeNull();
+    if (!realCatalog) return;
+
+    const allCardIds = Object.keys(realCatalog);
+    const usedClues: string[] = [];
+    const seen = new Set<string>();
+    let foundByVoter = 0;
+
+    let seed = 1337;
+    const seededRng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 0x100000000;
+    };
+
+    for (let i = 0; i < 40; i += 1) {
+      const start = (i * 5) % (allCardIds.length - 6);
+      const hand = allCardIds.slice(start, start + 6);
+      const choice = chooseClueHeuristic(hand, realCatalog, usedClues, seededRng);
+      expect(hand).toContain(choice.cardId);
+      expect(choice.clue.length).toBeGreaterThan(0);
+      expect(choice.clue.length).toBeLessThanOrEqual(140);
+      const key = choice.clue.toLowerCase();
+      expect(seen.has(key)).toBe(false);
+      seen.add(key);
+      usedClues.push(choice.clue);
+
+      const chosenDesc = realCatalog[choice.cardId]!;
+      expect(scoreCardAgainstClue(chosenDesc, choice.clue)).toBeGreaterThan(0);
+
+      const decoys = allCardIds.filter((id) => id !== choice.cardId).slice(i * 3, i * 3 + 3);
+      const voted = chooseVoteHeuristic([choice.cardId, ...decoys], choice.clue, realCatalog, noMisread);
+      if (voted === choice.cardId) {
+        foundByVoter += 1;
+      }
+    }
+
+    expect(foundByVoter).toBeGreaterThanOrEqual(25);
+  });
+
+  it('applies difficulty-specific vote misread chances (easy 0.5, normal 0.35, hard 0.15)', () => {
+    expect(VOTE_MISREAD_CHANCE_BY_DIFFICULTY).toEqual({
+      easy: 0.5,
+      normal: 0.35,
+      hard: 0.15,
+    });
+
+    const candidates = ['card_002', 'card_004', 'card_006', 'card_008'];
+    const clue = 'Boundless imagination and escapism in the clouds';
+    // card_006 is the unambiguous top match. Use fixed rng to test misread thresholds.
+    const makeFixedRng = (val: number) => () => val;
+
+    // 0.10 < 0.15: all difficulties misread (pick 2nd-ranked card, not card_006)
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.1), 'hard')).not.toBe('card_006');
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.1), 'normal')).not.toBe('card_006');
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.1), 'easy')).not.toBe('card_006');
+
+    // 0.25: hard (>=0.15) finds card_006; normal (<0.35) and easy (<0.5) misread
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.25), 'hard')).toBe('card_006');
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.25), 'normal')).not.toBe('card_006');
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.25), 'easy')).not.toBe('card_006');
+
+    // 0.42: hard & normal find card_006; easy (<0.5) still misreads
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.42), 'hard')).toBe('card_006');
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.42), 'normal')).toBe('card_006');
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.42), 'easy')).not.toBe('card_006');
+
+    // 0.60: all difficulties pick card_006
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.6), 'easy')).toBe('card_006');
   });
 });
 
@@ -544,6 +621,82 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
     expect(sentFormat?.parse?.(JSON.stringify({ cardId: 'card_009' }))).toEqual({
       cardId: 'card_009',
     });
+  });
+
+  it('adds a difficulty guidance line to AI prompts and threads difficulty into vote fallback', async () => {
+    const parseMock = vi
+      .fn<BotAnthropicClient['messages']['parse']>()
+      .mockResolvedValueOnce({
+        stop_reason: 'end_turn',
+        parsed_output: { cardId: 'card_004', clue: 'Open door' },
+      })
+      .mockResolvedValueOnce({
+        stop_reason: 'end_turn',
+        parsed_output: { cardId: 'card_004', clue: 'Where roots keep secrets' },
+      })
+      .mockResolvedValueOnce({
+        stop_reason: 'end_turn',
+        parsed_output: { cardIds: ['card_002'] },
+      })
+      .mockResolvedValueOnce({
+        stop_reason: 'end_turn',
+        parsed_output: { cardId: 'card_006' },
+      })
+      .mockResolvedValueOnce({
+        stop_reason: 'refusal',
+        parsed_output: null,
+      })
+      .mockResolvedValueOnce({
+        stop_reason: 'refusal',
+        parsed_output: null,
+      });
+
+    const brain = new BotBrain({
+      rng: () => 0.25,
+      descriptions,
+      client: { messages: { parse: parseMock } },
+      logger: () => {},
+    });
+
+    await brain.chooseClue({ hand: ['card_002', 'card_004'], usedClues: [], difficulty: 'easy' });
+    await brain.chooseClue({ hand: ['card_002', 'card_004'], usedClues: [], difficulty: 'hard' });
+    await brain.chooseDecoys({
+      hand: ['card_002', 'card_004'],
+      clue: 'Longing',
+      count: 1,
+      difficulty: 'hard',
+    });
+    await brain.chooseVote({
+      candidates: ['card_002', 'card_006'],
+      clue: 'Imagination in the clouds',
+      difficulty: 'easy',
+    });
+
+    const easyCluePrompt = String(parseMock.mock.calls[0]![0].messages[0]?.content);
+    const hardCluePrompt = String(parseMock.mock.calls[1]![0].messages[0]?.content);
+    const hardDecoyPrompt = String(parseMock.mock.calls[2]![0].messages[0]?.content);
+    const easyVotePrompt = String(parseMock.mock.calls[3]![0].messages[0]?.content);
+
+    expect(easyCluePrompt).toMatch(/Difficulty:\s*Easy/i);
+    expect(easyCluePrompt).toMatch(/literal/i);
+    expect(hardCluePrompt).toMatch(/Difficulty:\s*Hard/i);
+    expect(hardCluePrompt).toMatch(/subtle/i);
+    expect(hardDecoyPrompt).toMatch(/Difficulty:\s*Hard/i);
+    expect(easyVotePrompt).toMatch(/Difficulty:\s*Easy/i);
+
+    // Fallback on refusal respects difficulty with rng = 0.25: hard finds card_006, easy misreads
+    const fallbackHard = await brain.chooseVote({
+      candidates: ['card_002', 'card_004', 'card_006', 'card_008'],
+      clue: 'Boundless imagination and escapism in the clouds',
+      difficulty: 'hard',
+    });
+    const fallbackEasy = await brain.chooseVote({
+      candidates: ['card_002', 'card_004', 'card_006', 'card_008'],
+      clue: 'Boundless imagination and escapism in the clouds',
+      difficulty: 'easy',
+    });
+    expect(fallbackHard).toBe('card_006');
+    expect(fallbackEasy).not.toBe('card_006');
   });
 });
 

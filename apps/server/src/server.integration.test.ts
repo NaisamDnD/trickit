@@ -529,6 +529,177 @@ describe('LICK IT Multiplayer Server Integration', () => {
     expect(p2DuplicateTab.connected).toBe(true);
   });
 
+  it('lets a disconnected player rejoin a started game by name without a token, while rejecting ambiguous/connected/unknown/bot joins', async () => {
+    const p1 = await trackSocket();
+    const p2 = await trackSocket();
+    const p3 = await trackSocket();
+
+    const created = await emitWithAck<SessionJoinResult>((ack) =>
+      p1.emit(
+        'room:create',
+        {
+          playerName: 'Alice',
+          avatar: 'fox',
+          settings: { maxPlayers: 6, botDifficulty: 'hard' },
+        },
+        ack,
+      ),
+    );
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(created.data.state.settings.botDifficulty).toBe('hard');
+    const { roomCode } = created.data;
+
+    // Host can update botDifficulty in lobby
+    const diffUpdated = waitForState(p1, (st) => st.settings.botDifficulty === 'easy');
+    const updateDiffRes = await emitWithAck<void>((ack) =>
+      p1.emit('room:update_settings', { botDifficulty: 'easy' }, ack),
+    );
+    expect(updateDiffRes.ok).toBe(true);
+    await diffUpdated;
+
+    const j2 = await emitWithAck<SessionJoinResult>((ack) =>
+      p2.emit('room:join', { roomCode, playerName: 'Bob', avatar: 'owl' }, ack),
+    );
+    const j3 = await emitWithAck<SessionJoinResult>((ack) =>
+      p3.emit('room:join', { roomCode, playerName: 'Charlie', avatar: 'cat' }, ack),
+    );
+    expect(j2.ok && j3.ok).toBe(true);
+    if (!j2.ok || !j3.ok) return;
+
+    // Add a bot so we can also verify bots are never claimed by name
+    const botAdded = waitForState(p1, (st) => st.players.some((p) => p.isBot));
+    const addBotRes = await emitWithAck<void>((ack) => p1.emit('host:add_bot', {}, ack));
+    expect(addBotRes.ok).toBe(true);
+    const stateWithBot = await botAdded;
+    const botName = stateWithBot.players.find((p) => p.isBot)!.name;
+
+    const p2CluePromise = waitForState(p2, (st) => st.phase === 'CLUE_SUBMISSION');
+    const startRes = await emitWithAck<void>((ack) => p1.emit('room:start_game', ack));
+    expect(startRes.ok).toBe(true);
+    const p2BeforeDisconnect = await p2CluePromise;
+    const savedHand = [...p2BeforeDisconnect.myHand];
+
+    // Bob disconnects mid-game
+    const p1SeesBobOffline = waitForState(
+      p1,
+      (st) => st.players.find((p) => p.id === j2.data.playerId)?.isConnected === false,
+    );
+    p2.disconnect();
+    await p1SeesBobOffline;
+
+    // 1. Unknown name without token still gets GAME_IN_PROGRESS
+    const strangerSocket = await trackSocket();
+    const strangerJoin = await emitWithAck<SessionJoinResult>((ack) =>
+      strangerSocket.emit('room:join', { roomCode, playerName: 'Stranger', avatar: 'moon' }, ack),
+    );
+    expect(strangerJoin.ok).toBe(false);
+    if (!strangerJoin.ok) {
+      expect(strangerJoin.code).toBe('GAME_IN_PROGRESS');
+    }
+
+    // 2. Connected human's name without token still gets GAME_IN_PROGRESS
+    const connectedJoin = await emitWithAck<SessionJoinResult>((ack) =>
+      strangerSocket.emit('room:join', { roomCode, playerName: 'alice', avatar: 'moon' }, ack),
+    );
+    expect(connectedJoin.ok).toBe(false);
+    if (!connectedJoin.ok) {
+      expect(connectedJoin.code).toBe('GAME_IN_PROGRESS');
+    }
+
+    // 3. Bot's name without token still gets GAME_IN_PROGRESS
+    const botNameJoin = await emitWithAck<SessionJoinResult>((ack) =>
+      strangerSocket.emit('room:join', { roomCode, playerName: botName, avatar: 'moon' }, ack),
+    );
+    expect(botNameJoin.ok).toBe(false);
+    if (!botNameJoin.ok) {
+      expect(botNameJoin.code).toBe('GAME_IN_PROGRESS');
+    }
+
+    // 4. New device (no token) matching the single disconnected seat case-insensitively + trimmed reclaims Bob's seat
+    const bobNewDevice = await trackSocket();
+    const p1SeesBobOnline = waitForState(
+      p1,
+      (st) => st.players.find((p) => p.id === j2.data.playerId)?.isConnected === true,
+    );
+    const rejoinedByName = await emitWithAck<SessionJoinResult>((ack) =>
+      bobNewDevice.emit('room:join', { roomCode, playerName: '  bOb  ', avatar: 'dragon' }, ack),
+    );
+    expect(rejoinedByName.ok).toBe(true);
+    if (!rejoinedByName.ok) return;
+
+    expect(rejoinedByName.data.playerId).toBe(j2.data.playerId);
+    expect(rejoinedByName.data.reconnectToken).not.toBe(j2.data.reconnectToken);
+    expect(rejoinedByName.data.state.myHand).toEqual(savedHand);
+    expect(rejoinedByName.data.state.players.find((p) => p.id === j2.data.playerId)?.isConnected).toBe(true);
+    await p1SeesBobOnline;
+
+    // 5. Old reconnect token is now invalid (cannot hijack Bob's connected seat)
+    const oldDeviceRetry = await trackSocket();
+    const oldTokenJoin = await emitWithAck<SessionJoinResult>((ack) =>
+      oldDeviceRetry.emit(
+        'room:join',
+        {
+          roomCode,
+          playerName: 'Bob',
+          avatar: 'owl',
+          reconnectToken: j2.data.reconnectToken,
+        },
+        ack,
+      ),
+    );
+    expect(oldTokenJoin.ok).toBe(false);
+    if (!oldTokenJoin.ok) {
+      expect(oldTokenJoin.code).toBe('GAME_IN_PROGRESS');
+    }
+
+    // 6. Ambiguous case: two disconnected non-bot seats with the same name -> must reject with GAME_IN_PROGRESS
+    const host2 = await trackSocket();
+    const dupA = await trackSocket();
+    const dupB = await trackSocket();
+    const dupRoom = await emitWithAck<SessionJoinResult>((ack) =>
+      host2.emit('room:create', { playerName: 'Host', avatar: 'fox' }, ack),
+    );
+    expect(dupRoom.ok).toBe(true);
+    if (!dupRoom.ok) return;
+
+    const dA = await emitWithAck<SessionJoinResult>((ack) =>
+      dupA.emit('room:join', { roomCode: dupRoom.data.roomCode, playerName: 'Sam', avatar: 'owl' }, ack),
+    );
+    const dB = await emitWithAck<SessionJoinResult>((ack) =>
+      dupB.emit('room:join', { roomCode: dupRoom.data.roomCode, playerName: 'sam', avatar: 'cat' }, ack),
+    );
+    expect(dA.ok && dB.ok).toBe(true);
+    if (!dA.ok || !dB.ok) return;
+
+    const dupStarted = waitForState(host2, (st) => st.phase === 'CLUE_SUBMISSION');
+    await emitWithAck<void>((ack) => host2.emit('room:start_game', ack));
+    await dupStarted;
+
+    const bothOffline = waitForState(
+      host2,
+      (st) =>
+        st.players.find((p) => p.id === dA.data.playerId)?.isConnected === false &&
+        st.players.find((p) => p.id === dB.data.playerId)?.isConnected === false,
+    );
+    dupA.disconnect();
+    dupB.disconnect();
+    await bothOffline;
+
+    const ambiguousJoiner = await trackSocket();
+    const ambigRes = await emitWithAck<SessionJoinResult>((ack) =>
+      ambiguousJoiner.emit(
+        'room:join',
+        { roomCode: dupRoom.data.roomCode, playerName: 'SAM', avatar: 'moon' },
+        ack,
+      ),
+    );
+    expect(ambigRes.ok).toBe(false);
+    if (!ambigRes.ok) {
+      expect(ambigRes.code).toBe('GAME_IN_PROGRESS');
+    }
+  });
+
   it('automatically transfers host when the host disconnects', async () => {
     const host = await trackSocket();
     const guest = await trackSocket();

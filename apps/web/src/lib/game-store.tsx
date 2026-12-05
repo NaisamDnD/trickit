@@ -22,6 +22,7 @@ import type {
   UpdateSettingsPayload,
 } from '@lick-it/shared';
 import { loadCardManifest, preloadCards } from './cards';
+import { getServerUrl, SLOW_CONNECT_THRESHOLD_MS } from './server-wake';
 import {
   clearRoomReconnectToken,
   getRoomReconnectToken,
@@ -63,6 +64,8 @@ const STORAGE_KEY_HIGH_CONTRAST = 'lickit:pref:highContrast';
 
 interface GameContextValue {
   connectionStatus: ConnectionStatus;
+  isSlowConnecting: boolean;
+  waitForConnection: (signal?: AbortSignal) => Promise<boolean>;
   gameState: SanitizedGameState | null;
   publicRooms: PublicRoomSummary[];
   chatMessages: ChatMessage[];
@@ -113,6 +116,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const activeRoomCodeRef = useRef<string | null>(null);
 
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('connecting');
+  const [isSlowConnecting, setIsSlowConnecting] = useState(false);
   const [gameState, setGameState] = useState<SanitizedGameState | null>(null);
   const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -198,7 +202,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   // Initialize single Socket.IO connection
   useEffect(() => {
-    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:4000';
+    const socketUrl = getServerUrl();
     const localId = loadLocalIdentity();
 
     const socket: TypedSocket = io(socketUrl, {
@@ -345,6 +349,51 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       socketRef.current = null;
     };
   }, [pushToast]);
+
+  // Flag slow connections (e.g. Render free-tier cold start) once disconnected/connecting exceeds ~3s.
+  // Depends only on `isConnected` so connecting -> reconnecting transitions do not reset the timer.
+  const isConnected = connectionStatus === 'connected';
+  useEffect(() => {
+    if (isConnected) {
+      setIsSlowConnecting(false);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setIsSlowConnecting(true);
+    }, SLOW_CONNECT_THRESHOLD_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [isConnected]);
+
+  const waitForConnection = useCallback((signal?: AbortSignal): Promise<boolean> => {
+    const socket = socketRef.current;
+    if (socket?.connected) {
+      return Promise.resolve(true);
+    }
+    if (!socket || signal?.aborted) {
+      return Promise.resolve(false);
+    }
+
+    return new Promise((resolve) => {
+      const cleanup = () => {
+        socket.off('connect', onConnect);
+        signal?.removeEventListener('abort', onAbort);
+      };
+      const onConnect = () => {
+        cleanup();
+        resolve(true);
+      };
+      const onAbort = () => {
+        cleanup();
+        resolve(false);
+      };
+      socket.once('connect', onConnect);
+      signal?.addEventListener('abort', onAbort, { once: true });
+    });
+  }, []);
 
   const updateIdentity = useCallback(
     async (updates: { displayName?: string; avatarId?: string }) => {
@@ -698,6 +747,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<GameContextValue>(
     () => ({
       connectionStatus,
+      isSlowConnecting,
+      waitForConnection,
       gameState,
       publicRooms,
       chatMessages,
@@ -732,6 +783,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       connectionStatus,
+      isSlowConnecting,
+      waitForConnection,
       gameState,
       publicRooms,
       chatMessages,

@@ -599,9 +599,26 @@ describe('LICK IT Game Engine', () => {
 
     it('updates room settings only for host in lobby', () => {
       let state = setupLobby(4);
-      state = updateRoomSettings(state, 'p1', { winningScore: 40, roomName: 'Twilight Hall' });
+      expect(state.settings.botDifficulty).toBe('normal');
+
+      state = updateRoomSettings(state, 'p1', {
+        winningScore: 40,
+        roomName: 'Twilight Hall',
+        botDifficulty: 'hard',
+      });
       expect(state.settings.winningScore).toBe(40);
       expect(state.settings.roomName).toBe('Twilight Hall');
+      expect(state.settings.botDifficulty).toBe('hard');
+      expect(getPlayerView(state, 'p2').settings.botDifficulty).toBe('hard');
+
+      state = updateRoomSettings(state, 'p1', { botDifficulty: 'easy' });
+      expect(state.settings.botDifficulty).toBe('easy');
+
+      expect(() =>
+        updateRoomSettings(state, 'p1', {
+          botDifficulty: 'impossible' as unknown as 'normal',
+        }),
+      ).toThrow(/botDifficulty/i);
 
       expect(() => updateRoomSettings(state, 'p2', { winningScore: 20 })).toThrow(/host/i);
     });

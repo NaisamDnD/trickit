@@ -43,6 +43,8 @@ export const roomCodeSchema = z
     message: 'Room code must be 4-8 alphanumeric characters.',
   });
 
+export const botDifficultySchema = z.enum(['easy', 'normal', 'hard']);
+
 export const roomSettingsPartialSchema = z.object({
   roomName: sanitizedString(1, 40, 'Room name').optional(),
   visibility: z.enum(['public', 'private']).optional(),
@@ -51,6 +53,7 @@ export const roomSettingsPartialSchema = z.object({
   maxRounds: z.number().int().min(1).max(50).nullable().optional(),
   allowLateJoin: z.boolean().optional(),
   turnTimeoutSeconds: z.number().int().min(15).max(300).optional(),
+  botDifficulty: botDifficultySchema.optional(),
 });
 
 export const createRoomSchema = z.object({

@@ -422,6 +422,21 @@ body {
   }
 }
 
+@keyframes botThinkingDot {
+  0%, 100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+.animate-bot-thinking-dot {
+  animation: botThinkingDot 1.2s ease-in-out infinite;
+}
+
 .animate-firefly {
   animation: fireflyDrift var(--ff-dur, 9s) ease-in-out var(--ff-delay, 0s) infinite;
 }

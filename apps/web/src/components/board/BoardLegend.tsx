@@ -3,7 +3,10 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowUp, BookOpen, ChevronDown, ChevronUp, Crown, Sparkles, WifiOff } from 'lucide-react';
-import type { PlayerPublicState, RoundSummary } from '@lick-it/shared';
+import type { GamePhase, PlayerPublicState, RoundSummary } from '@lick-it/shared';
+import { isBotThinking } from '@/lib/bot-thinking';
+import { buildRoundRecapEntry } from '@/lib/round-history';
+import { BotThinkingBadge } from '../BotThinkingBadge';
 import { computeRankedPlayers } from './boardMath';
 import { getSeatColor } from './seatColors';
 import { StandeePawnSvg } from './BoardToken';
@@ -12,6 +15,7 @@ export interface BoardLegendProps {
   players: PlayerPublicState[];
   myPlayerId: string;
   storytellerId: string | null;
+  phase?: GamePhase;
   winnerIds: string[];
   lastRoundSummary: RoundSummary | null;
   roundHistory: RoundSummary[];
@@ -27,6 +31,7 @@ export function BoardLegend({
   players,
   myPlayerId,
   storytellerId,
+  phase,
   winnerIds,
   lastRoundSummary,
   roundHistory,
@@ -64,6 +69,7 @@ export function BoardLegend({
           const isMe = player.id === myPlayerId;
           const isSt = player.id === storytellerId;
           const isWinner = winnerIds.includes(player.id);
+          const isThinking = isBotThinking(player, phase, storytellerId);
           const rankGain = rankChanges[player.id] ?? 0;
           const isHighlighted = highlightedPlayerId === player.id;
 
@@ -131,6 +137,12 @@ export function BoardLegend({
                         {!compact && <span>Teller</span>}
                       </span>
                     )}
+                    {isThinking && (
+                      <BotThinkingBadge
+                        tone="light"
+                        variant={compact ? 'dots' : 'pill'}
+                      />
+                    )}
                     {!player.isConnected && (
                       <span title="Disconnected" className="text-[#713D46]">
                         <WifiOff className="h-3 w-3" />
@@ -192,43 +204,32 @@ export function BoardLegend({
           {showHistory && (
             <div className="mt-2 max-h-52 space-y-2 overflow-y-auto pr-1">
               {[...roundHistory].reverse().map((round) => {
-                const st = players.find((p) => p.id === round.storytellerId);
-                const outcomeLabel =
-                  round.outcome === 'ALL_GUESSED'
-                    ? 'All guessed'
-                    : round.outcome === 'NONE_GUESSED'
-                      ? 'None guessed'
-                      : 'Split';
+                const entry = buildRoundRecapEntry(round, players);
                 return (
                   <div
-                    key={round.roundNumber}
+                    key={entry.roundNumber}
                     className="rounded-xl border border-[#C6A76C]/60 bg-[#FFFBF2]/92 p-2 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-fantasy text-[10px] font-bold uppercase tracking-wider text-[#713D46]">
-                        Ch. {round.roundNumber} · {outcomeLabel}
+                        Ch. {entry.roundNumber} · {entry.outcomeLabel}
                       </span>
                       <span className="truncate text-[11px] font-semibold text-[#5F4D3E]">
-                        {st?.name ?? 'Storyteller'}
+                        {entry.storytellerName}
                       </span>
                     </div>
                     <p className="mt-0.5 font-display italic text-sm leading-snug text-[#2E221A]">
-                      &ldquo;{round.clue}&rdquo;
+                      &ldquo;{entry.clue}&rdquo;
                     </p>
                     <div className="mt-1 flex flex-wrap gap-1">
-                      {round.scoreBreakdowns
-                        .filter((b) => b.totalDelta > 0)
-                        .map((b) => {
-                          const p = players.find((pl) => pl.id === b.playerId);
-                          return (
-                            <span
-                              key={b.playerId}
-                              className="rounded-full bg-[#F0E5CF] border border-[#C6A76C]/60 px-1.5 py-0.5 text-[10px] font-semibold text-[#2E221A]"
-                            >
-                              {p?.name ?? 'Player'} +{b.totalDelta}
-                            </span>
-                          );
-                        })}
+                      {entry.scorers.map((scorer) => (
+                        <span
+                          key={scorer.playerId}
+                          className="rounded-full bg-[#F0E5CF] border border-[#C6A76C]/60 px-1.5 py-0.5 text-[10px] font-semibold text-[#2E221A]"
+                        >
+                          {scorer.name} +{scorer.totalDelta}
+                        </span>
+                      ))}
                     </div>
                   </div>
                 );

@@ -3,6 +3,7 @@ import {
   DEFAULT_ROOM_SETTINGS,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  type BotDifficulty,
   type GameEndReason,
   type GamePhase,
   type PlayerPublicState,
@@ -115,6 +116,8 @@ const FALLBACK_CLUES = [
   'Whispers from afar',
 ] as const;
 
+const VALID_BOT_DIFFICULTIES = new Set<BotDifficulty>(['easy', 'normal', 'hard']);
+
 export function assertValidTransition(from: GamePhase, to: GamePhase): void {
   const allowed = VALID_PHASE_TRANSITIONS[from];
   if (!allowed.includes(to)) {
@@ -223,6 +226,13 @@ export function createGameState(options: CreateGameOptions): GameState {
     throw new GameError(
       'INVALID_SETTINGS',
       `maxPlayers must be between ${MIN_PLAYERS} and ${MAX_PLAYERS}.`,
+    );
+  }
+
+  if (!VALID_BOT_DIFFICULTIES.has(settings.botDifficulty)) {
+    throw new GameError(
+      'INVALID_SETTINGS',
+      'botDifficulty must be one of easy, normal, or hard.',
     );
   }
 
@@ -436,6 +446,13 @@ export function updateRoomSettings(
     throw new GameError(
       'INVALID_SETTINGS',
       'maxPlayers cannot be smaller than the current number of players.',
+    );
+  }
+
+  if (!VALID_BOT_DIFFICULTIES.has(merged.botDifficulty)) {
+    throw new GameError(
+      'INVALID_SETTINGS',
+      'botDifficulty must be one of easy, normal, or hard.',
     );
   }
 

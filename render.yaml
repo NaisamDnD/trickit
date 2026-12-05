@@ -50,3 +50,6 @@ services:
         value: claude-opus-5-5
       - key: BOT_AI_ENABLED
         value: "true"
+      # Optional Sentry error tracking (no-op when unset)
+      - key: SENTRY_DSN
+        sync: false

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -38,8 +38,10 @@ import {
   VesperGuide,
 } from '@/components/FantasyAtmosphere';
 import { HowToPlayModal } from '@/components/HowToPlayModal';
+import { WakingRealmNotice } from '@/components/WakingRealmNotice';
 import { playSound } from '@/lib/sound';
-import { CARD_DECK_VERSION } from '@/lib/cards';
+import { getCardUrls } from '@/lib/cards';
+import { wakeServer } from '@/lib/server-wake';
 
 const SHOWCASE_CARDS = [
   { id: 'card_001', rotate: -18, y: 26, z: 1, floatDelay: 0 },
@@ -96,8 +98,16 @@ const SCRIM_FEATHER =
 export default function HomePage() {
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion();
-  const { identity, identityLoaded, updateIdentity, createRoom, joinRoom, connectionStatus } =
-    useGame();
+  const {
+    identity,
+    identityLoaded,
+    updateIdentity,
+    createRoom,
+    joinRoom,
+    connectionStatus,
+    isSlowConnecting,
+    waitForConnection,
+  } = useGame();
 
   const [displayName, setDisplayName] = useState('');
   const [avatarId, setAvatarId] = useState<string>(AVATAR_PRESETS[0]?.id ?? 'fox');
@@ -109,8 +119,18 @@ export default function HomePage() {
 
   const [activeTab, setActiveTab] = useState<'create' | 'join'>('create');
   const [submitting, setSubmitting] = useState(false);
+  const [waitingForServer, setWaitingForServer] = useState<'create' | 'join' | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [howToOpen, setHowToOpen] = useState(false);
+  const wakeAbortRef = useRef<AbortController | null>(null);
+
+  // Fire an early /health ping on mount so a sleeping Render server starts waking immediately.
+  useEffect(() => {
+    wakeServer();
+    return () => {
+      wakeAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (identityLoaded) {
@@ -128,6 +148,28 @@ export default function HomePage() {
     }
   };
 
+  const ensureConnectedForAction = async (mode: 'create' | 'join'): Promise<boolean> => {
+    if (connectionStatus === 'connected') return true;
+    wakeServer(true);
+    const controller = new AbortController();
+    wakeAbortRef.current?.abort();
+    wakeAbortRef.current = controller;
+    setWaitingForServer(mode);
+    const connected = await waitForConnection(controller.signal);
+    if (wakeAbortRef.current === controller) {
+      wakeAbortRef.current = null;
+    }
+    setWaitingForServer(null);
+    return connected;
+  };
+
+  const handleCancelWakeWait = () => {
+    wakeAbortRef.current?.abort();
+    wakeAbortRef.current = null;
+    setWaitingForServer(null);
+    setSubmitting(false);
+  };
+
   const handleCreateRoom = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -138,6 +180,11 @@ export default function HomePage() {
     }
 
     setSubmitting(true);
+    const connected = await ensureConnectedForAction('create');
+    if (!connected) {
+      setSubmitting(false);
+      return;
+    }
     await updateIdentity({ displayName: trimmedName, avatarId });
     const res = await createRoom(
       {
@@ -172,6 +219,11 @@ export default function HomePage() {
     }
 
     setSubmitting(true);
+    const connected = await ensureConnectedForAction('join');
+    if (!connected) {
+      setSubmitting(false);
+      return;
+    }
     await updateIdentity({ displayName: trimmedName, avatarId });
     const res = await joinRoom(code, { playerName: trimmedName, avatar: avatarId });
     setSubmitting(false);
@@ -184,13 +236,27 @@ export default function HomePage() {
   };
 
   const activePreset = getAvatarPreset(avatarId);
-  const isSubmitDisabled = submitting || connectionStatus !== 'connected';
+  const isSubmitDisabled = submitting;
   const submitButtonClass = isSubmitDisabled
     ? `w-full inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full border border-[#B69A62]/45 bg-[#D8C5A5]/70 px-6 py-3.5 font-fantasy text-base font-bold tracking-[0.08em] text-[#5F4D3E]/70 shadow-none cursor-not-allowed ${FOCUS_RING}`
     : `royal-play-btn w-full inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full px-6 py-3.5 font-fantasy text-base font-bold tracking-[0.08em] cursor-pointer ${FOCUS_RING}`;
 
   return (
     <>
+      {waitingForServer !== null && isSlowConnecting && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-[#0D1B18]">
+          <WakingRealmNotice
+            variant="fullscreen"
+            actionLabel={
+              waitingForServer === 'create'
+                ? 'Opening your table as soon as the server wakes'
+                : 'Entering the table as soon as the server wakes'
+            }
+            onCancel={handleCancelWakeWait}
+          />
+        </div>
+      )}
+
       <PageTurnShell chapterKey="home" className="overflow-x-hidden">
         {/* ============================================================
             REALM I — THE ENCHANTED KINGDOM PORTAL (Full Fantasy Hero)
@@ -284,6 +350,14 @@ export default function HomePage() {
                     How to Play
                   </button>
                 </div>
+
+                {isSlowConnecting && waitingForServer === null && (
+                  <WakingRealmNotice
+                    variant="panel"
+                    compact
+                    className="mt-5 max-w-xl mx-auto lg:mx-0"
+                  />
+                )}
               </div>
 
               {/* Right Stage: Original Mascot Vesper the Lantern-Keeper with Interactive Whispers */}
@@ -350,7 +424,7 @@ export default function HomePage() {
                         }`}
                       >
                         <img
-                          src={`/cards/thumbnails/${card.id}.webp?v=${CARD_DECK_VERSION}`}
+                          src={getCardUrls(card.id).thumbnailUrl}
                           alt={`LICK IT illustrated card ${card.id}`}
                           className="h-full w-full object-cover"
                           draggable={false}
@@ -555,6 +629,15 @@ export default function HomePage() {
                       </button>
                     </div>
 
+                    {isSlowConnecting && waitingForServer === null && (
+                      <WakingRealmNotice
+                        variant="panel"
+                        compact
+                        actionLabel="You can still click below — we'll enter as soon as it wakes."
+                        className="mt-4"
+                      />
+                    )}
+
                     {formError && (
                       <div
                         role="alert"
@@ -668,7 +751,11 @@ export default function HomePage() {
                           disabled={isSubmitDisabled}
                           className={`mt-2 ${submitButtonClass}`}
                         >
-                          {submitting ? 'Lighting the lanterns...' : 'Create table'}
+                          {waitingForServer === 'create'
+                            ? 'Waking up the realm...'
+                            : submitting
+                              ? 'Lighting the lanterns...'
+                              : 'Create table'}
                           <ArrowRight
                             className={`h-4 w-4 ${isSubmitDisabled ? 'text-[#5F4D3E]/60' : 'text-[#F2DC9F]'}`}
                             strokeWidth={1.8}
@@ -705,7 +792,11 @@ export default function HomePage() {
                           disabled={isSubmitDisabled}
                           className={submitButtonClass}
                         >
-                          {submitting ? 'Entering clearing...' : 'Join table'}
+                          {waitingForServer === 'join'
+                            ? 'Waking up the realm...'
+                            : submitting
+                              ? 'Entering clearing...'
+                              : 'Join table'}
                           <ArrowRight
                             className={`h-4 w-4 ${isSubmitDisabled ? 'text-[#5F4D3E]/60' : 'text-[#F2DC9F]'}`}
                             strokeWidth={1.8}
@@ -819,7 +910,7 @@ export default function HomePage() {
                   <figure key={plate.id} className="group flex flex-col items-center">
                     <div className="relative w-full aspect-[2/3] overflow-hidden rounded-[16px] border border-[#D4BA82]/55 bg-[#131A2F] shadow-card transition-all duration-300 group-hover:-translate-y-1.5 group-hover:border-[#F2DC9F] group-hover:shadow-card-hover">
                       <img
-                        src={`/cards/thumbnails/${plate.id}.webp?v=${CARD_DECK_VERSION}`}
+                        src={getCardUrls(plate.id).thumbnailUrl}
                         alt={`Storybook gallery ${plate.caption}`}
                         loading="lazy"
                         className="h-full w-full object-cover"

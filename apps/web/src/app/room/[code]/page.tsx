@@ -31,6 +31,7 @@ import {
   AVATAR_PRESETS,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  type BotDifficulty,
   type GamePhase,
   type PlayerPublicState,
   type RoomVisibility,
@@ -56,7 +57,11 @@ import {
 } from '@/components/FantasyAtmosphere';
 import { playSound } from '@/lib/sound';
 import { useTurnNudge } from '@/lib/turn-nudge';
+import { isBotThinking } from '@/lib/bot-thinking';
 import { FirstGameGuide } from '@/components/FirstGameGuide';
+import { BotThinkingBadge } from '@/components/BotThinkingBadge';
+import { StorySoFarRecap } from '@/components/StorySoFarRecap';
+import { WakingRealmNotice } from '@/components/WakingRealmNotice';
 
 // Phases that share one screen map to the same view, so the page only scrolls to top when the screen actually changes.
 const PHASE_VIEW: Record<GamePhase, string> = {
@@ -100,6 +105,7 @@ export default function RoomPage() {
 
   const {
     connectionStatus,
+    isSlowConnecting,
     gameState,
     chatMessages,
     identity,
@@ -159,6 +165,7 @@ export default function RoomPage() {
   const [settingsMaxRounds, setSettingsMaxRounds] = useState<string>('');
   const [settingsAllowLateJoin, setSettingsAllowLateJoin] = useState(false);
   const [settingsTimeout, setSettingsTimeout] = useState(90);
+  const [settingsBotDifficulty, setSettingsBotDifficulty] = useState<BotDifficulty>('normal');
 
   const secondsLeft = useCountdown(gameState?.phaseDeadlineAt ?? null);
 
@@ -227,6 +234,7 @@ export default function RoomPage() {
     );
     setSettingsAllowLateJoin(gameState.settings.allowLateJoin);
     setSettingsTimeout(gameState.settings.turnTimeoutSeconds);
+    setSettingsBotDifficulty(gameState.settings.botDifficulty);
   }, [gameState?.settings]);
 
   useEffect(() => {
@@ -344,6 +352,7 @@ export default function RoomPage() {
       maxRounds: Number.isNaN(parsedMaxRounds) ? null : parsedMaxRounds,
       allowLateJoin: settingsAllowLateJoin,
       turnTimeoutSeconds: settingsTimeout,
+      botDifficulty: settingsBotDifficulty,
     });
     if (res.ok) {
       pushToast('Room settings updated!', 'success');
@@ -423,6 +432,16 @@ export default function RoomPage() {
           </ParchmentSheet>
         </div>
       </div>
+    );
+  }
+
+  // Slow initial server wake-up screen (Render free-tier cold start > ~3s)
+  if (isSlowConnecting && (!gameState || gameState.roomCode !== routeCode)) {
+    return (
+      <WakingRealmNotice
+        variant="fullscreen"
+        actionLabel={`Preparing room ${routeCode} once the server wakes`}
+      />
     );
   }
 
@@ -678,11 +697,21 @@ export default function RoomPage() {
           </div>
         </header>
 
+        {/* Slow reconnect banner while already inside a room */}
+        {isSlowConnecting && (
+          <WakingRealmNotice
+            variant="panel"
+            compact
+            actionLabel="Reconnecting to your table…"
+          />
+        )}
+
         {/* Compact Live Player Strip during Active Gameplay (mobile only; desktop uses sidebar board) */}
         {!isLobby && phase !== 'GAME_RESULTS' && (
           <div className="flex lg:hidden items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
             {activePlayers.map((p) => {
               const isSt = p.id === gameState.storytellerId;
+              const isThinking = isBotThinking(p, phase, gameState.storytellerId);
               const isDone =
                 phase === 'CARD_SUBMISSION'
                   ? !isSt && p.hasSubmitted
@@ -717,6 +746,7 @@ export default function RoomPage() {
                       Bot
                     </span>
                   )}
+                  {isThinking && <BotThinkingBadge tone="dark" variant="dots" />}
                   <span className="font-code text-[11px] font-bold text-[#EBD191]">
                     {p.score}
                   </span>
@@ -1113,6 +1143,27 @@ export default function RoomPage() {
                               </div>
                             </div>
 
+                            <div>
+                              <label
+                                htmlFor="settings-bot-difficulty"
+                                className="block font-fantasy text-[11px] font-bold uppercase tracking-[0.14em] text-[#5F4D3E]"
+                              >
+                                Bot difficulty
+                              </label>
+                              <select
+                                id="settings-bot-difficulty"
+                                value={settingsBotDifficulty}
+                                onChange={(e) =>
+                                  setSettingsBotDifficulty(e.target.value as BotDifficulty)
+                                }
+                                className="mt-1 w-full rounded-xl border border-[#C6A76C]/70 bg-[#FFFBF2] px-3 py-2 text-sm font-semibold text-[#2E221A] focus:border-[#713D46] focus:outline-none cursor-pointer"
+                              >
+                                <option value="easy">Easy</option>
+                                <option value="normal">Normal</option>
+                                <option value="hard">Hard</option>
+                              </select>
+                            </div>
+
                             <label className="inline-flex items-center gap-2.5 text-xs font-semibold text-[#2E221A] cursor-pointer pt-1">
                               <input
                                 type="checkbox"
@@ -1231,12 +1282,15 @@ export default function RoomPage() {
                           />
                         )}
                       </div>
-                      <span className="inline-flex items-center gap-1.5 font-fantasy text-xs font-bold uppercase tracking-[0.2em] text-[#EBD191]">
+                      <span className="inline-flex flex-wrap items-center justify-center gap-1.5 font-fantasy text-xs font-bold uppercase tracking-[0.2em] text-[#EBD191]">
                         Storyteller&apos;s Turn
                         {storyteller?.isBot && (
                           <span className="rounded-full border border-[#D4BA82]/55 bg-[#202A46]/90 px-1.5 py-[1px] text-[9px] font-bold tracking-wider text-[#EBD191]">
                             Bot
                           </span>
+                        )}
+                        {isBotThinking(storyteller, phase, gameState.storytellerId) && (
+                          <BotThinkingBadge tone="dark" className="normal-case tracking-normal" />
                         )}
                       </span>
                       <h2 className="mt-1.5 font-display text-2xl font-bold text-[#FFF8E8]">
@@ -1319,29 +1373,38 @@ export default function RoomPage() {
                         Wait by the candlelight while everyone matches your clue.
                       </p>
                       <div className="mt-4 flex flex-wrap justify-center gap-2">
-                        {nonStorytellers.map((p) => (
-                          <span
-                            key={p.id}
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${
-                              p.hasSubmitted
-                                ? 'border-[#4EA898]/70 bg-[#172B27] text-[#F8F0DF]'
-                                : 'border-[#D4BA82]/30 bg-[#0E1824] text-[#D8C5A5]/75'
-                            }`}
-                          >
-                            <AvatarBadge
-                              avatarId={p.avatar}
-                              size="xs"
-                              className="!h-5 !w-5"
-                            />
-                            {p.name}
-                            {p.isBot && (
-                              <span className="rounded-full border border-[#D4BA82]/45 bg-[#202A46]/90 px-1.5 py-[0.5px] font-fantasy text-[9px] font-bold uppercase tracking-wider text-[#EBD191]">
-                                Bot
-                              </span>
-                            )}{' '}
-                            {p.hasSubmitted ? '✓' : '...'}
-                          </span>
-                        ))}
+                        {nonStorytellers.map((p) => {
+                          const thinking = isBotThinking(p, phase, gameState.storytellerId);
+                          return (
+                            <span
+                              key={p.id}
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${
+                                p.hasSubmitted
+                                  ? 'border-[#4EA898]/70 bg-[#172B27] text-[#F8F0DF]'
+                                  : 'border-[#D4BA82]/30 bg-[#0E1824] text-[#D8C5A5]/75'
+                              }`}
+                            >
+                              <AvatarBadge
+                                avatarId={p.avatar}
+                                size="xs"
+                                className="!h-5 !w-5"
+                              />
+                              {p.name}
+                              {p.isBot && (
+                                <span className="rounded-full border border-[#D4BA82]/45 bg-[#202A46]/90 px-1.5 py-[0.5px] font-fantasy text-[9px] font-bold uppercase tracking-wider text-[#EBD191]">
+                                  Bot
+                                </span>
+                              )}
+                              {p.hasSubmitted ? (
+                                '✓'
+                              ) : thinking ? (
+                                <BotThinkingBadge tone="dark" variant="dots" />
+                              ) : (
+                                '...'
+                              )}
+                            </span>
+                          );
+                        })}
                       </div>
                     </MidnightPanel>
                   ) : myPlayer?.hasSubmitted ? (
@@ -1357,6 +1420,40 @@ export default function RoomPage() {
                         Waiting for the rest of the table ({submittedCount}/{nonStorytellers.length}
                         )...
                       </p>
+                      <div className="mt-4 flex flex-wrap justify-center gap-2">
+                        {nonStorytellers.map((p) => {
+                          const thinking = isBotThinking(p, phase, gameState.storytellerId);
+                          return (
+                            <span
+                              key={p.id}
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${
+                                p.hasSubmitted
+                                  ? 'border-[#4EA898]/70 bg-[#172B27] text-[#F8F0DF]'
+                                  : 'border-[#D4BA82]/30 bg-[#0E1824] text-[#D8C5A5]/75'
+                              }`}
+                            >
+                              <AvatarBadge
+                                avatarId={p.avatar}
+                                size="xs"
+                                className="!h-5 !w-5"
+                              />
+                              {p.name}
+                              {p.isBot && (
+                                <span className="rounded-full border border-[#D4BA82]/45 bg-[#202A46]/90 px-1.5 py-[0.5px] font-fantasy text-[9px] font-bold uppercase tracking-wider text-[#EBD191]">
+                                  Bot
+                                </span>
+                              )}
+                              {p.hasSubmitted ? (
+                                '✓'
+                              ) : thinking ? (
+                                <BotThinkingBadge tone="dark" variant="dots" />
+                              ) : (
+                                '...'
+                              )}
+                            </span>
+                          );
+                        })}
+                      </div>
                     </MidnightPanel>
                   ) : (
                     <div className="space-y-4">
@@ -1452,6 +1549,35 @@ export default function RoomPage() {
                         As Storyteller, you watch in silence — see who recognizes your card.
                       </p>
                     )}
+
+                    {phase === 'VOTING' &&
+                      (myPlayer?.hasVoted || gameState.isStoryteller) &&
+                      nonStorytellers.some((p) => isBotThinking(p, phase, gameState.storytellerId)) && (
+                        <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+                          {nonStorytellers.map((p) => {
+                            const thinking = isBotThinking(p, phase, gameState.storytellerId);
+                            return (
+                              <span
+                                key={p.id}
+                                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                                  p.hasVoted
+                                    ? 'border-[#4EA898]/60 bg-[#EDF8F6] text-[#172B27]'
+                                    : 'border-[#C6A76C]/70 bg-[#FFFBF2] text-[#5F4D3E]'
+                                }`}
+                              >
+                                <span className="truncate max-w-[96px]">{p.name}</span>
+                                {p.hasVoted ? (
+                                  <Check className="h-3 w-3 text-[#2E7D6B]" />
+                                ) : thinking ? (
+                                  <BotThinkingBadge tone="light" variant="dots" />
+                                ) : (
+                                  '…'
+                                )}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
                   </ParchmentSheet>
 
                   {/* Revealed Anonymous Cards Gallery */}
@@ -1753,6 +1879,12 @@ export default function RoomPage() {
                       </div>
                     </ParchmentSheet>
                   </motion.div>
+
+                  {/* End-of-Game Scrollable Round Recap ("Story so far") */}
+                  <StorySoFarRecap
+                    roundHistory={gameState.roundHistory}
+                    players={gameState.players}
+                  />
                 </div>
               )}
             </PageTurnShell>

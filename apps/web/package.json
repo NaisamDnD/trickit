@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@lick-it/shared": "workspace:*",
+    "@sentry/nextjs": "^11.23.0",
     "@supabase/supabase-js": "^2.49.4",
     "clsx": "^2.1.1",
     "framer-motion": "^12.6.3",

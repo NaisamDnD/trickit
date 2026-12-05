@@ -26,6 +26,7 @@ export const GAME_PHASES: readonly GamePhase[] = [
 ] as const;
 
 export type RoomVisibility = 'public' | 'private';
+export type BotDifficulty = 'easy' | 'normal' | 'hard';
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 12;
@@ -40,6 +41,7 @@ export interface RoomSettings {
   maxRounds: number | null;
   allowLateJoin: boolean;
   turnTimeoutSeconds: number;
+  botDifficulty: BotDifficulty;
 }
 
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
@@ -50,6 +52,7 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
   maxRounds: null,
   allowLateJoin: false,
   turnTimeoutSeconds: DEFAULT_TURN_TIMEOUT_SECONDS,
+  botDifficulty: 'normal',
 };
 
 export interface CardAsset {

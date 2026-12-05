@@ -122,6 +122,7 @@ export function ScoreboardPanel({
               players={players}
               myPlayerId={myPlayerId}
               storytellerId={storytellerId}
+              phase={phase}
               winnerIds={winnerIds}
               lastRoundSummary={lastRoundSummary}
               roundHistory={roundHistory}
@@ -159,6 +160,7 @@ export function ScoreboardPanel({
             players={players}
             myPlayerId={myPlayerId}
             storytellerId={storytellerId}
+            phase={phase}
             winnerIds={winnerIds}
             lastRoundSummary={lastRoundSummary}
             roundHistory={roundHistory}

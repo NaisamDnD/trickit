@@ -458,6 +458,8 @@ export interface BoardTokenProps {
   isMe: boolean;
   isStoryteller: boolean;
   isWinner: boolean;
+  /** Whether this bot is currently thinking about its move */
+  isThinking?: boolean;
   /** Current lap badge (e.g. "+30") when score loops past 30 */
   lapBadge: string | null;
   /** Active positive delta bubble (e.g. +3) shown while scoring */
@@ -487,6 +489,7 @@ export function BoardToken({
   isMe,
   isStoryteller,
   isWinner,
+  isThinking = false,
   lapBadge,
   deltaBubble,
   hopStepId,
@@ -526,6 +529,7 @@ export function BoardToken({
     isMe ? 'You' : null,
     isStoryteller ? 'Storyteller' : null,
     isWinner ? 'Winner' : null,
+    isThinking ? 'Thinking' : null,
     lapBadge ? `Lap ${lapBadge}` : null,
   ]
     .filter(Boolean)
@@ -611,6 +615,25 @@ export function BoardToken({
         )}
       </AnimatePresence>
 
+      {/* Subtle Bot "thinking…" bubble floating above token when bot still needs to act */}
+      {isThinking && !(deltaBubble !== null && deltaBubble > 0) && (
+        <span
+          aria-hidden="true"
+          data-testid="board-token-thinking"
+          className="pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 z-40 inline-flex items-center gap-[2px] rounded-full border border-[#EBD191]/85 bg-[#18233E]/95 px-1.5 py-[3px] shadow-[0_4px_10px_rgba(6,12,24,0.85)]"
+        >
+          {[0, 1, 2].map((idx) => (
+            <span
+              key={idx}
+              className={`inline-block h-1 w-1 rounded-full bg-[#FFE699] ${
+                reducedMotion ? 'opacity-90' : 'animate-bot-thinking-dot'
+              }`}
+              style={reducedMotion ? undefined : { animationDelay: `${idx * 180}ms` }}
+            />
+          ))}
+        </span>
+      )}
+
       {/* Parabolic hop arc wrapper */}
       <motion.div
         key={`hop-arc-${hopStepId}`}
@@ -674,6 +697,11 @@ export function BoardToken({
           ) : null}
 
           {/* Lap badge (+30, +60) when looping past space 30 */}
+          {isThinking && (
+            <div className="mt-0.5 font-display italic text-[10px] font-semibold text-[#EBD191]">
+              Thinking…
+            </div>
+          )}
           {lapBadge && (
             <span
               aria-hidden="true"
@@ -712,6 +740,11 @@ export function BoardToken({
                     : preset.name}
             </span>
           </div>
+          {isThinking && (
+            <div className="mt-0.5 font-display italic text-[10px] font-semibold text-[#EBD191]">
+              Thinking…
+            </div>
+          )}
           {lapBadge && (
             <div className="mt-0.5 text-[10px] font-semibold text-[#82EBFA]">
               Lap bonus {lapBadge}
