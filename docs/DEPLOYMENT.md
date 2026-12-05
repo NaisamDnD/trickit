@@ -134,8 +134,8 @@ Every variable below matches `.env.example`, `render.yaml`, and the actual `proc
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | **Yes (prod)** | `https://lick-it.vercel.app` | Canonical public URL of the frontend used for Next.js `metadataBase` / OpenGraph URLs (no trailing slash). |
-| `NEXT_PUBLIC_SOCKET_URL` | **Yes (prod)** | `http://localhost:4000` | Public HTTPS URL of the Socket.IO backend (e.g. `https://lick-it-server.onrender.com`). |
+| `NEXT_PUBLIC_SITE_URL` | **Yes (prod)** | `https://lick-it.vercel.app` | Canonical public URL of the frontend used for Next.js `metadataBase` / OpenGraph URLs, robots/sitemap and the shared results card footer. |
+| `NEXT_PUBLIC_SOCKET_URL` | **Yes (prod)** | `http://localhost:4000` | Public HTTPS URL of the Socket.IO backend (e.g. `https://lick-it-server.onrender.com`). The Content-Security-Policy `connect-src` allows exactly this origin, so it is read at build time. |
 | `NEXT_PUBLIC_SUPABASE_URL` | Optional | — | Supabase project URL for browser auth & leaderboard reads. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional | — | Supabase public `anon` key (safe for browser; protected by RLS). |
 | `NEXT_PUBLIC_CARD_BASE_URL` | Optional | *(unset -> `/cards`)* | Public CDN or Supabase Storage base URL for card images (e.g. `https://<ref>.supabase.co/storage/v1/object/public/cards`). Falls back to local `/cards` if unset or if an image fails to load. |
