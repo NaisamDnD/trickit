@@ -40,7 +40,6 @@ function resolveCardAssetUrl(assetPath: string, useLocal = false): string {
   const localOnly = useLocal || forceLocalFallback;
   if (/^https?:\/\//i.test(assetPath)) {
     if (!localOnly) return assetPath;
-    // Strip remote host/prefix to recover the local /cards relative path when falling back.
     const match = assetPath.match(/\/((?:optimized|thumbnails)\/[^?#]+)$/i);
     if (match) {
       return `${LOCAL_CARD_BASE_PATH}/${match[1]}`;
@@ -124,9 +123,6 @@ export async function loadCardManifest(): Promise<Map<string, CardUrlEntry>> {
   return manifestPromise;
 }
 
-/**
- * Synchronous URL resolver with deterministic fallback matching the canonical card pipeline.
- */
 export function getCardUrls(cardId: string): CardUrlEntry {
   const fromCache = cachedMap?.get(cardId);
   if (fromCache) return fromCache;
@@ -140,16 +136,10 @@ export function getCardUrls(cardId: string): CardUrlEntry {
   };
 }
 
-/**
- * Helper for thumbnail-sized showcase/gallery artwork using the canonical cards pipeline.
- */
 export function getCardThumbnailUrl(cardId: string): string {
   return getCardUrls(cardId).thumbnailUrl;
 }
 
-/**
- * Preload a list of card images into the browser cache.
- */
 export function preloadCards(
   cardIds: string[],
   variant: 'optimized' | 'thumbnail' = 'optimized',

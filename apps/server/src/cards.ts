@@ -42,9 +42,6 @@ const cardDescriptionsFileSchema = z.object({
   cards: z.record(z.string().trim().min(1), cardDescriptionSchema),
 });
 
-/**
- * Loads and validates all card assets from assets/cards/manifest.json.
- */
 export function loadCardDeck(manifestPath?: string): CardAsset[] {
   const resolvedPath = resolveCardManifestPath(manifestPath);
   const raw = readFileSync(resolvedPath, 'utf8');

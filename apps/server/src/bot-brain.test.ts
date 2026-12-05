@@ -487,11 +487,9 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
     expect(clueOpts?.timeout).toBeLessThanOrEqual(25_000);
     expect(clueOpts?.signal).toBeInstanceOf(AbortSignal);
 
-    // Decoy and vote calls use low effort
     expect(parseMock.mock.calls[1]![0].output_config?.effort).toBe('low');
     expect(parseMock.mock.calls[2]![0].output_config?.effort).toBe('low');
 
-    // One log line per AI decision
     expect(logs).toHaveLength(3);
     expect(logs[0]).toMatch(/\[bot-brain\] bot=Bramble decision=clue ms=\d+ outcome=ok/);
     expect(logs[1]).toMatch(/\[bot-brain\] bot=Wisp decision=decoy ms=\d+ outcome=ok/);
@@ -692,7 +690,6 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
     expect(parseMock).toHaveBeenCalledTimes(2);
     expect(logs[2]).toMatch(/outcome=fallback:room_cap$/);
 
-    // A different room has its own independent quota
     const otherRoom = await brain.chooseVote({
       candidates,
       clue: 'Nostalgia',
@@ -877,7 +874,6 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
       }),
     );
 
-    // Let first wave enter semaphore
     await Promise.resolve();
     expect(inFlight).toBe(3);
     expect(peakInFlight).toBe(3);
@@ -886,7 +882,6 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
     abortCtrl.abort();
     await new Promise((r) => setTimeout(r, 40));
 
-    // Drain remaining calls
     while (resolvers.length > 0) {
       const next = resolvers.shift()!;
       next();
@@ -992,7 +987,6 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
     expect(logs[0]).toMatch(/\[bot-brain\] bot=Clover decision=vote ms=\d+ outcome=fallback:anthropic_error/);
     expect(logs[0]).not.toContain(fakeSecretKey);
 
-    // Also verify the zodOutputFormat helper passed in params actually parses valid JSON
     const sentFormat = parseMock.mock.calls[0]![0].output_config?.format as
       | { type: string; parse?: (content: string) => unknown }
       | undefined;

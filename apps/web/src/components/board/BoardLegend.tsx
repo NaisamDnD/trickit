@@ -89,7 +89,6 @@ export function BoardLegend({
               } ${!player.isConnected ? 'opacity-70' : ''}`}
             >
               <div className="flex items-center gap-1.5 min-w-0">
-                {/* Tied-aware competition rank (1, 1, 3) */}
                 <span
                   className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-fantasy text-[11px] font-bold ${
                     rank === 1
@@ -101,7 +100,6 @@ export function BoardLegend({
                   {isWinner ? <Crown className="h-3 w-3" /> : rank}
                 </span>
 
-                {/* Matching miniature standee pawn icon */}
                 <span className="h-7 w-6 shrink-0" aria-hidden="true">
                   <StandeePawnSvg
                     avatarId={player.avatar}
@@ -112,7 +110,6 @@ export function BoardLegend({
                   />
                 </span>
 
-                {/* Player name + markers */}
                 <div className="min-w-0">
                   <div className="flex items-center gap-1 flex-wrap">
                     <span className="truncate font-display text-xs sm:text-[13px] font-bold text-[#2E221A] max-w-[105px] sm:max-w-[130px]">
@@ -152,7 +149,6 @@ export function BoardLegend({
                 </div>
               </div>
 
-              {/* Delta, rank climb, and total score */}
               <div className="flex items-center gap-1.5 shrink-0">
                 {rankGain > 0 && (
                   <span
@@ -182,7 +178,6 @@ export function BoardLegend({
         })}
       </ol>
 
-      {/* Collapsible Chapter History */}
       {roundHistory.length > 0 && (
         <div className="pt-2.5 border-t border-[#C6A76C]/50">
           <button

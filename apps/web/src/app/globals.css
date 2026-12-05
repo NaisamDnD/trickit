@@ -1,7 +1,6 @@
 @import "tailwindcss";
 
 @theme inline {
-  /* Enchanted Fantasy World Palette */
   --color-forest: var(--forest);
   --color-woodland: var(--woodland);
   --color-forest-deep: var(--forest-deep);
@@ -20,7 +19,6 @@
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
 
-  /* Expressive Fantasy Typography */
   --font-fantasy: var(--font-fantasy), "Cinzel", Georgia, serif;
   --font-display: var(--font-display), "Fraunces", Georgia, "Times New Roman", serif;
   --font-literary: var(--font-display), "Fraunces", Georgia, "Times New Roman", serif;
@@ -30,7 +28,6 @@
 }
 
 :root {
-  /* Core Fantasy Palette */
   --forest: #172B27;
   --woodland: #243D32;
   --forest-deep: #0D1B18;
@@ -51,25 +48,21 @@
   --firefly: #F5CE78;
   --enchanted-teal: #4EA898;
 
-  /* Radii */
   --radius-sm: 10px;
   --radius-md: 16px;
   --radius-lg: 24px;
   --radius-card: 18px;
   --radius-pill: 9999px;
 
-  /* Tactile Tabletop & Storybook Shadows */
   --shadow-card: 0 14px 30px -6px rgba(6, 12, 16, 0.55), 0 4px 10px -2px rgba(6, 12, 16, 0.35);
   --shadow-card-hover: 0 26px 46px -8px rgba(6, 12, 16, 0.7), 0 10px 22px -4px rgba(235, 209, 145, 0.22);
   --shadow-panel: 0 20px 48px -14px rgba(6, 12, 16, 0.65), 0 4px 14px -2px rgba(6, 12, 16, 0.35);
 
-  /* Motion */
   --ease-card: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-deal: 380ms;
   --duration-flip: 480ms;
 }
 
-/* High contrast accessibility mode */
 html[data-high-contrast="true"] {
   --forest: #091412;
   --woodland: #12261F;
@@ -190,7 +183,6 @@ html[data-high-contrast="true"] :focus-visible {
   outline-offset: 2px;
 }
 
-/* Base layout */
 html {
   background-color: var(--forest-deep);
   color: var(--parchment);
@@ -225,11 +217,6 @@ body {
   contain-intrinsic-size: auto 900px;
 }
 
-/* ============================================================
-   Tactile Painted Fantasy Surfaces
-   ============================================================ */
-
-/* Real Painterly Antique Parchment Scroll & Folio Surface */
 .surface-parchment {
   background-color: var(--parchment);
   background-image:
@@ -240,7 +227,6 @@ body {
   color: var(--ink);
 }
 
-/* Deep Painted Emerald & Indigo Damask Velvet Surface */
 .surface-forest {
   background-color: var(--forest);
   background-image:
@@ -250,7 +236,6 @@ body {
   color: var(--parchment);
 }
 
-/* Starlit Midnight-Blue Glass Sanctuary Panel (breaks beige monotony) */
 .surface-midnight {
   background-color: rgba(19, 27, 46, 0.84);
   background-image:
@@ -267,7 +252,6 @@ body {
   backdrop-filter: blur(12px);
 }
 
-/* Heirloom Storybook Double-Gilded Frame */
 .storybook-frame {
   position: relative;
   border: 1px solid rgba(212, 186, 130, 0.58);
@@ -277,7 +261,6 @@ body {
     var(--shadow-panel);
 }
 
-/* Heroic Gilded Wax-Seal Fantasy Action Button */
 .wax-seal-btn {
   position: relative;
   overflow: hidden;
@@ -320,7 +303,6 @@ body {
   filter: brightness(0.97);
 }
 
-/* Heroic Royal Gold Crest Button (Homepage Primary Play Gateway) */
 .royal-play-btn {
   position: relative;
   overflow: hidden;
@@ -362,7 +344,6 @@ body {
   transform: translateX(140%);
 }
 
-/* Secondary Realm Glass Pill Button */
 .realm-pill-btn {
   background: linear-gradient(180deg, rgba(32, 42, 70, 0.82) 0%, rgba(19, 34, 42, 0.88) 100%);
   color: var(--ivory);
@@ -380,7 +361,6 @@ body {
   background: linear-gradient(180deg, rgba(40, 54, 88, 0.9) 0%, rgba(28, 49, 44, 0.92) 100%);
 }
 
-/* Antique Gold Hairline Rule */
 .gold-hairline {
   height: 1px;
   background: linear-gradient(
@@ -393,7 +373,6 @@ body {
   );
 }
 
-/* Typography helpers */
 .font-fantasy {
   font-family: var(--font-fantasy), "Cinzel", Georgia, serif;
 }
@@ -414,12 +393,10 @@ body {
   font-family: var(--font-mono);
 }
 
-/* Subtle gold engraved text shadow for painted backdrops */
 .text-shadow-realm {
   text-shadow: 0 2px 14px rgba(5, 12, 16, 0.85), 0 1px 3px rgba(5, 12, 16, 0.9);
 }
 
-/* Tactile shadows */
 .shadow-card {
   box-shadow: var(--shadow-card);
 }
@@ -432,7 +409,6 @@ body {
   box-shadow: var(--shadow-panel);
 }
 
-/* 3D card flip helpers */
 .perspective-1000 {
   perspective: 1000px;
 }
@@ -449,10 +425,6 @@ body {
 .rotate-y-180 {
   transform: rotateY(180deg);
 }
-
-/* ============================================================
-   Tasteful Environmental Keyframes (GPU-Accelerated)
-   ============================================================ */
 
 @keyframes fireflyDrift {
   0%, 100% {
@@ -541,7 +513,6 @@ body {
   animation: leafGlider var(--leaf-dur, 14s) ease-in-out var(--leaf-delay, 0s) infinite;
 }
 
-/* Custom warm storybook scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -560,7 +531,6 @@ body {
   background: rgba(235, 209, 145, 0.72);
 }
 
-/* Hide scrollbars cleanly where used */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -569,7 +539,6 @@ body {
   scrollbar-width: none;
 }
 
-/* Safe-area padding utilities */
 .pb-safe {
   padding-bottom: calc(1rem + env(safe-area-inset-bottom));
 }
@@ -588,13 +557,11 @@ body {
   padding-right: env(safe-area-inset-right);
 }
 
-/* Focus ring */
 :focus-visible {
   outline: 2px solid var(--gold-bright);
   outline-offset: 2px;
 }
 
-/* Reduced motion support (system or user toggle) */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

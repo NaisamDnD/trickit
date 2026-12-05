@@ -109,7 +109,6 @@ async function main() {
   console.log("============================================================");
   console.log(`Source directory : ${sourceDir}`);
 
-  // 1. Verify source directory exists
   try {
     const stat = await fs.stat(sourceDir);
     if (!stat.isDirectory()) {
@@ -122,7 +121,6 @@ async function main() {
     process.exit(1);
   }
 
-  // 2. Discover candidate image files
   const dirEntries = await fs.readdir(sourceDir, { withFileTypes: true });
   const discoveredFiles = dirEntries
     .filter((entry) => entry.isFile() && ALLOWED_EXTENSIONS.has(path.extname(entry.name).toLowerCase()))
@@ -136,7 +134,6 @@ async function main() {
     process.exit(1);
   }
 
-  // 3. Ensure all output directories exist
   await ensureDirs([
     PATHS.originalDir,
     PATHS.optimizedDir,
@@ -145,7 +142,6 @@ async function main() {
     PATHS.webThumbnailsDir,
   ]);
 
-  // 4. Validate, hash, preserve originals, and generate derivatives
   const invalidFiles = [];
   const hashToIds = new Map();
   let totalOriginalBytes = 0;
@@ -170,11 +166,9 @@ async function main() {
 
       totalOriginalBytes += buffer.length;
 
-      // Copy original untouched to assets/cards/original/
       const originalDest = path.join(PATHS.originalDir, preservedOriginalName);
       await fs.copyFile(srcPath, originalDest);
 
-      // Generate optimized WebP (800x1200, quality 85, preserving aspect ratio & alpha)
       const optimizedBuffer = await sharp(buffer)
         .resize(OPTIMIZED_WIDTH, OPTIMIZED_HEIGHT, {
           fit: "inside",
@@ -191,7 +185,6 @@ async function main() {
         fs.writeFile(path.join(PATHS.webOptimizedDir, webpFilename), optimizedBuffer),
       ]);
 
-      // Generate thumbnail WebP (320x480, quality 80, preserving aspect ratio & alpha)
       const thumbBuffer = await sharp(buffer)
         .resize(THUMB_WIDTH, THUMB_HEIGHT, {
           fit: "inside",
@@ -207,7 +200,6 @@ async function main() {
         fs.writeFile(path.join(PATHS.webThumbnailsDir, webpFilename), thumbBuffer),
       ]);
 
-      // Generate 120x180 contact sheet tile buffer in memory
       const tileBuffer = await sharp(buffer)
         .resize(CONTACT_TILE_W, CONTACT_TILE_H, {
           fit: "contain",
@@ -239,7 +231,6 @@ async function main() {
   const validResults = processed.filter((r) => r && r.ok);
   const cards = validResults.map((r) => r.entry);
 
-  // 5. Duplicate detection via SHA-256
   for (const card of cards) {
     const list = hashToIds.get(card.sha256) || [];
     list.push(`${card.id} (${card.originalFile})`);
@@ -247,7 +238,6 @@ async function main() {
   }
   const duplicates = [...hashToIds.entries()].filter(([, list]) => list.length > 1);
 
-  // 6. Generate 15x10 visual contact sheet (assets/cards/contact-sheet.webp)
   const rowsNeeded = Math.max(CONTACT_ROWS, Math.ceil(validResults.length / CONTACT_COLS));
   const sheetWidth = CONTACT_COLS * CONTACT_TILE_W;
   const sheetHeight = rowsNeeded * CONTACT_TILE_H;
@@ -272,7 +262,6 @@ async function main() {
 
   const contactSheetStat = await fs.stat(PATHS.contactSheet);
 
-  // 7. Write canonical manifest.json to both assets/cards/ and apps/web/public/cards/
   const manifest = {
     version: 1,
     generatedAt: new Date().toISOString(),
@@ -286,7 +275,6 @@ async function main() {
     fs.writeFile(PATHS.webManifest, manifestJson, "utf8"),
   ]);
 
-  // 8. Print summary report & verify expected card count
   const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(2);
 
   console.log("------------------------------------------------------------");

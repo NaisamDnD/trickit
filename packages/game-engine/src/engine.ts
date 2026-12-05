@@ -392,7 +392,6 @@ export function removePlayer(
   const removedActiveIdx = getActivePlayers(next).findIndex((p) => p.id === playerId);
   const [removed] = next.players.splice(idx, 1);
 
-  // Reassign seat indices cleanly
   next.players.forEach((p, i) => {
     p.seatIndex = i;
   });
@@ -684,7 +683,6 @@ export function startGame(
     );
   }
 
-  // Promote spectators up to maxPlayers
   promoteSpectatorsUpToLimit(next);
 
   const activePlayers = getActivePlayers(next);
@@ -835,11 +833,9 @@ export function submitCards(
     }
   }
 
-  // Remove cards from player's hand and lock submission
   player.hand = player.hand.filter((id) => !cardIds.includes(id));
   next.submissions[playerId] = [...cardIds];
 
-  // Check if all active non-storytellers have submitted
   const nonStorytellers = activePlayers.filter((p) => p.id !== next.storytellerId);
   const allSubmitted = nonStorytellers.every((p) => Boolean(next.submissions[p.id]));
 
@@ -889,7 +885,6 @@ function calculateRoundScores(state: GameState): void {
     outcome = 'SOME_GUESSED';
   }
 
-  // Bonus votes received by each non-storyteller across all of their submitted cards
   const bonusByPlayer: Record<string, number> = {};
   for (const p of activePlayers) {
     bonusByPlayer[p.id] = 0;
@@ -1047,17 +1042,14 @@ export function checkGameEndCondition(
     return 'NOT_ENOUGH_PLAYERS';
   }
 
-  // 1. Winning score reached
   if (activePlayers.some((p) => p.score >= state.settings.winningScore)) {
     return 'WINNING_SCORE';
   }
 
-  // 2. Max rounds reached
   if (state.settings.maxRounds !== null && state.roundNumber >= state.settings.maxRounds) {
     return 'MAX_ROUNDS';
   }
 
-  // 3. Deck exhaustion check (cannot replenish players to full hand size)
   const cardsNeeded = countCardsNeededForHands(state);
   const available = options.reshuffleDiscards
     ? state.deck.length + state.discardPile.length

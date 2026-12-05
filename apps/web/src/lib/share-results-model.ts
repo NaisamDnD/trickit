@@ -60,9 +60,6 @@ export function pickBestClue(roundHistory: readonly RoundSummary[]): RoundSummar
   return roundHistory[roundHistory.length - 1] ?? null;
 }
 
-/**
- * Computes normalized display data for the shareable end-of-game results card.
- */
 export function buildShareResultsModel(input: ShareResultsInput): ShareResultsModel {
   const playerById = new Map<string, PlayerPublicState>();
   for (const player of input.players) {

@@ -161,7 +161,6 @@ export default function RoomPage() {
 
   useTurnNudge(gameState?.roomCode === routeCode ? gameState : null);
 
-  // Guest join state when arriving via invite link
   const [guestName, setGuestName] = useState('');
   const [guestAvatar, setGuestAvatar] = useState<string>(DEFAULT_AVATAR_ID);
   const [joining, setJoining] = useState(false);
@@ -169,7 +168,6 @@ export default function RoomPage() {
   const [notFoundForCode, setNotFoundForCode] = useState<string | null>(null);
   const autoJoinAttemptedRef = useRef(false);
 
-  // Gameplay local selections
   const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
   const [clueInput, setClueInput] = useState('');
   const [selectedVoteId, setSelectedVoteId] = useState<string | null>(null);
@@ -178,7 +176,6 @@ export default function RoomPage() {
   const [sharingResults, setSharingResults] = useState(false);
   const [revealFlipped, setRevealFlipped] = useState(false);
 
-  // Mobile drawers
   const [mobileDrawer, setMobileDrawer] = useState<'none' | 'scores' | 'chat'>('none');
   const mobileDrawerRef = useRef<HTMLDivElement | null>(null);
   const closeMobileDrawer = useCallback(() => setMobileDrawer('none'), []);
@@ -196,7 +193,6 @@ export default function RoomPage() {
   const prevScoresByPlayerRef = useRef<Record<string, number>>({});
   const [liveRoundTransition, setLiveRoundTransition] = useState<LiveRoundTransition | null>(null);
 
-  // Host settings draft
   const [settingsRoomName, setSettingsRoomName] = useState('');
   const [settingsVisibility, setSettingsVisibility] = useState<RoomVisibility>(
     DEFAULT_ROOM_SETTINGS.visibility,
@@ -216,7 +212,6 @@ export default function RoomPage() {
 
   const secondsLeft = useCountdown(gameState?.phaseDeadlineAt ?? null);
 
-  // Reset room-entry refs/errors whenever navigating to a different room code (M12).
   useEffect(() => {
     autoJoinAttemptedRef.current = false;
     setJoinError(null);
@@ -681,7 +676,6 @@ export default function RoomPage() {
     );
   }
 
-  // Slow initial server wake-up screen (Render free-tier cold start > ~3s)
   if (isSlowConnecting && (!gameState || gameState.roomCode !== routeCode)) {
     return (
       <WakingRealmNotice
@@ -691,7 +685,6 @@ export default function RoomPage() {
     );
   }
 
-  // Joining / Connecting spinner
   if (!identityLoaded || (joining && (!gameState || gameState.roomCode !== routeCode))) {
     return (
       <LoadingScreen
@@ -701,7 +694,6 @@ export default function RoomPage() {
     );
   }
 
-  // Direct Invite Guest Entry card if not yet joined into this room
   if (!gameState || gameState.roomCode !== routeCode) {
     return (
       <div className="relative flex-1 flex items-center justify-center overflow-x-hidden px-4 py-12 sm:py-16">
@@ -818,7 +810,6 @@ export default function RoomPage() {
     );
   }
 
-  // Active Room State
   const phase = gameState.phase;
   const activePlayers = gameState.players.filter((p) => !p.isSpectator);
   const nonStorytellers = activePlayers.filter((p) => p.id !== gameState.storytellerId);
@@ -842,7 +833,6 @@ export default function RoomPage() {
       ? 'grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3.5 sm:gap-4'
       : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3.5 sm:gap-4';
 
-  // Dynamic Fantasy World Environment per Game Phase!
   const realmEnvironment: RealmEnvironment = isLobby
     ? 'clearing'
     : phase === 'GAME_RESULTS'
@@ -851,7 +841,6 @@ export default function RoomPage() {
 
   return (
     <div className="relative flex-1 flex flex-col overflow-x-hidden">
-      {/* Phase-Aware Full-Bleed Painted Environment */}
       <RealmBackdrop environment={realmEnvironment} fixed />
       <FirstGameGuide phase={phase} />
       {(isLobby || phase === 'GAME_RESULTS') && (
@@ -863,7 +852,6 @@ export default function RoomPage() {
           hasMobileStickyBar ? 'pb-32 md:pb-5' : 'pb-safe'
         } flex-1 flex flex-col gap-4 sm:gap-5`}
       >
-        {/* Top Gilded Midnight Tabletop Header Bar */}
         <header className="surface-midnight flex flex-wrap items-center justify-between gap-3 rounded-2xl px-3.5 sm:px-5 py-3">
           <div className="flex flex-wrap items-center gap-3 min-w-0">
             <div className="min-w-0">
@@ -955,7 +943,6 @@ export default function RoomPage() {
           </div>
         </header>
 
-        {/* Slow reconnect banner while already inside a room */}
         {isSlowConnecting && (
           <WakingRealmNotice
             variant="panel"
@@ -964,7 +951,6 @@ export default function RoomPage() {
           />
         )}
 
-        {/* Compact Live Player Strip during Active Gameplay (mobile only; desktop uses sidebar board) */}
         {!isLobby && phase !== 'GAME_RESULTS' && (
           <div className="flex lg:hidden items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
             {activePlayers.map((p) => {
@@ -1022,19 +1008,13 @@ export default function RoomPage() {
           </div>
         )}
 
-        {/* Main Responsive Grid */}
         <div className="grid gap-6 lg:grid-cols-12 items-start flex-1">
-          {/* Primary Tabletop Area */}
           <div className={`${isLobby ? 'lg:col-span-8' : 'lg:col-span-9'} min-w-0`}>
             <PageTurnShell chapterKey={phase} className="space-y-6">
-              {/* ==============================================================
-                  PHASE 1: LOBBY / WAITING FOR PLAYERS ("The Moonlit Clearing")
-                 ============================================================== */}
               {isLobby && (
                 <div className="space-y-5">
                   <ChapterDivider label="The Moonlit Clearing · The Gathering" tone="dark" />
 
-                  {/* Visual Magical Table Gathering Showcase (Companions Around the Lantern Table) */}
                   <MidnightPanel ornate className="p-5 sm:p-6">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="min-w-0">
@@ -1070,7 +1050,6 @@ export default function RoomPage() {
                       </button>
                     </div>
 
-                    {/* Visual Companion Circle Around the Glowing Storybook */}
                     <div
                       aria-hidden="true"
                       className="mt-5 flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-[#D4BA82]/30 bg-[#0E1824]/60 px-4 py-4"
@@ -1105,7 +1084,6 @@ export default function RoomPage() {
                         </div>
                       ))}
 
-                      {/* Empty glowing lantern seats waiting for companions */}
                       {Array.from({
                         length: Math.max(0, Math.min(4, MIN_PLAYERS - activePlayers.length)),
                       }).map((_, i) => (
@@ -1121,9 +1099,7 @@ export default function RoomPage() {
                     </div>
                   </MidnightPanel>
 
-                  {/* Open-Book Two-Page Parchment Spread */}
                   <div className="grid gap-5 xl:grid-cols-12 items-stretch">
-                    {/* Left Page: Seated Companions Roster */}
                     <ParchmentSheet
                       ornate
                       className="xl:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-5"
@@ -1244,7 +1220,6 @@ export default function RoomPage() {
                         </div>
                       </div>
 
-                      {/* Primary Lobby Action Row */}
                       <div className="pt-3 border-t border-[#C6A76C]/55 flex flex-wrap items-center gap-3">
                         <button
                           type="button"
@@ -1277,7 +1252,6 @@ export default function RoomPage() {
                       </div>
                     </ParchmentSheet>
 
-                    {/* Right Page: Chronicle Settings */}
                     <ParchmentSheet className="xl:col-span-5 p-5 sm:p-6 flex flex-col justify-between">
                       {gameState.isHost ? (
                         <form onSubmit={handleSaveHostSettings} className="space-y-4">
@@ -1512,9 +1486,6 @@ export default function RoomPage() {
                 </div>
               )}
 
-              {/* ==============================================================
-                  PHASE 2: CLUE SUBMISSION
-                 ============================================================== */}
               {phase === 'CLUE_SUBMISSION' && (
                 <div className="space-y-6">
                   {gameState.isStoryteller ? (
@@ -1591,7 +1562,6 @@ export default function RoomPage() {
                     </MidnightPanel>
                   )}
 
-                  {/* Private Hand on the Painted Velvet Tabletop */}
                   <div>
                     <div className="flex items-center justify-between mb-3">
                       <h3 className="font-fantasy text-base sm:text-lg font-bold text-[#FFF8E8] text-shadow-realm">
@@ -1626,12 +1596,8 @@ export default function RoomPage() {
                 </div>
               )}
 
-              {/* ==============================================================
-                  PHASE 3: CARD SUBMISSION (DECOYS)
-                 ============================================================== */}
               {phase === 'CARD_SUBMISSION' && (
                 <div className="space-y-6">
-                  {/* Illuminated Clue Scroll */}
                   <ParchmentSheet ornate className="p-6 text-center">
                     <div className="flex items-center justify-center gap-2 font-fantasy text-xs font-bold uppercase tracking-[0.2em] text-[#713D46]">
                       <Sparkles className="h-3.5 w-3.5 text-[#B69A62]" />
@@ -1789,12 +1755,8 @@ export default function RoomPage() {
                 </div>
               )}
 
-              {/* ==============================================================
-                  PHASE 4 & 5: CARD REVEAL & VOTING
-                 ============================================================== */}
               {(phase === 'CARD_REVEAL' || phase === 'VOTING') && (
                 <div className="space-y-6">
-                  {/* Clue & Voting Scroll */}
                   <ParchmentSheet ornate className="p-5 sm:p-6 text-center">
                     <span className="font-fantasy text-xs font-bold uppercase tracking-[0.2em] text-[#713D46]">
                       {phase === 'CARD_REVEAL' ? 'Shuffling & Revealing' : 'Time to Vote'}
@@ -1870,7 +1832,6 @@ export default function RoomPage() {
                       )}
                   </ParchmentSheet>
 
-                  {/* Revealed Anonymous Cards Gallery */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
                     {gameState.revealedSubmissions.map((sub, idx) => {
                       const isOwn = gameState.mySubmittedCardIds.includes(sub.cardId);
@@ -1912,9 +1873,6 @@ export default function RoomPage() {
                 </div>
               )}
 
-              {/* ==============================================================
-                  PHASE 6: ROUND RESULTS
-                 ============================================================== */}
               {phase === 'ROUND_RESULTS' && (
                 <div className="space-y-6">
                   {gameState.lastRoundSummary && (
@@ -1962,7 +1920,6 @@ export default function RoomPage() {
                     </ParchmentSheet>
                   )}
 
-                  {/* Revealed Cards with Gilded Storyteller Halo, Owners & Voter Medallions (shown BEFORE big scoreboard) */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
                     {gameState.revealedSubmissions.map((sub, idx) => {
                       const owner = sub.ownerId ? playerMap.get(sub.ownerId) ?? null : null;
@@ -1985,7 +1942,6 @@ export default function RoomPage() {
                     })}
                   </div>
 
-                  {/* Prominent Illustrated Game Board (visible to both desktop & mobile without opening drawer) */}
                   <ScoreboardPanel
                     variant="featured"
                     players={activePlayers}
@@ -2000,7 +1956,6 @@ export default function RoomPage() {
                     liveRoundTransition={liveRoundTransition}
                   />
 
-                  {/* Animated Chapter Score Ledger */}
                   {gameState.lastRoundSummary && (
                     <ParchmentSheet className="p-4 sm:p-5">
                       <h3 className="font-fantasy text-lg font-bold text-[#172B27] mb-3">
@@ -2060,9 +2015,6 @@ export default function RoomPage() {
                 </div>
               )}
 
-              {/* ==============================================================
-                  PHASE 7: GAME RESULTS ("The Floating Starlit Sanctuary")
-                 ============================================================== */}
               {phase === 'GAME_RESULTS' && (
                 <div className="space-y-6">
                   <m.div
@@ -2095,7 +2047,6 @@ export default function RoomPage() {
                         </div>
                       </div>
 
-                      {/* Winner Portraits */}
                       <div className="mt-6 flex flex-wrap justify-center gap-4">
                         {gameState.winnerIds.map((wid) => {
                           const winner = playerMap.get(wid);
@@ -2129,7 +2080,6 @@ export default function RoomPage() {
                         })}
                       </div>
 
-                      {/* Featured Illustrated Finale Board & Tied Standings */}
                       <div className="mt-7 text-left">
                         <ScoreboardPanel
                           variant="featured"
@@ -2146,7 +2096,6 @@ export default function RoomPage() {
                         />
                       </div>
 
-                      {/* Epilogue Actions */}
                       <div className="mt-8 flex flex-col items-center gap-3">
                         <div className="flex flex-wrap items-center justify-center gap-3">
                           {gameState.isHost && (
@@ -2189,7 +2138,6 @@ export default function RoomPage() {
                     </ParchmentSheet>
                   </m.div>
 
-                  {/* End-of-Game Scrollable Round Recap ("Story so far") */}
                   <StorySoFarRecap
                     roundHistory={gameState.roundHistory}
                     players={gameState.players}
@@ -2199,7 +2147,6 @@ export default function RoomPage() {
             </PageTurnShell>
           </div>
 
-          {/* Right Desktop Sidebar: Illustrated Lantern Trail Board (hidden during results to avoid duplicate board) + Table Whispers */}
           <aside
             className={`hidden lg:flex flex-col gap-5 ${
               isLobby ? 'lg:col-span-4' : 'lg:col-span-3'
@@ -2230,7 +2177,6 @@ export default function RoomPage() {
           </aside>
         </div>
 
-        {/* Mobile Sticky Bottom Action Bar (clue + selection count + primary CTA) */}
         {hasMobileStickyBar && (
           <div
             data-testid="mobile-action-bar"
@@ -2313,7 +2259,6 @@ export default function RoomPage() {
           </div>
         )}
 
-        {/* Mobile Slide-Over Drawer for Chronicle Ledger / Table Whispers (portaled above Navbar) */}
         {mobileDrawer !== 'none' &&
           typeof document !== 'undefined' &&
           createPortal(

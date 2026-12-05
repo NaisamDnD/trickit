@@ -8,7 +8,6 @@ export interface BotThinkingBadgeProps {
   tone?: 'light' | 'dark';
   /** 'pill' shows "thinking" + 3 dots; 'dots' shows a compact thought bubble with 3 dots */
   variant?: 'pill' | 'dots';
-  /** Override reduced motion (e.g. when parent already computed it) */
   reducedMotion?: boolean;
   className?: string;
 }

@@ -42,12 +42,10 @@ export default function SettingsPage() {
       chapterKey="settings"
       className="relative min-h-viewport-main overflow-x-hidden"
     >
-      {/* Floating Starlit Observatory Fantasy Environment */}
       <RealmBackdrop environment="sanctuary" fixed priority />
       <AmbientFireflies count={6} className="fixed" />
 
       <div className="relative z-10 mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-6">
-        {/* Starlit Sanctuary Header */}
         <MidnightPanel ornate className="p-6 sm:p-8">
           <ChapterDivider
             label="Starlit Observatory · Preferences"
@@ -62,7 +60,6 @@ export default function SettingsPage() {
           </p>
         </MidnightPanel>
 
-        {/* Background Soundtrack */}
         <ParchmentSheet ornate className="p-6 sm:p-8 space-y-5">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
@@ -128,7 +125,6 @@ export default function SettingsPage() {
           </div>
         </ParchmentSheet>
 
-        {/* Sound Effects */}
         <ParchmentSheet ornate className="p-6 sm:p-8 space-y-6">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
@@ -213,7 +209,6 @@ export default function SettingsPage() {
           </div>
         </ParchmentSheet>
 
-        {/* Motion & Reading Comfort */}
         <ParchmentSheet ornate className="p-6 sm:p-8 space-y-5">
           <div className="flex items-center gap-2.5">
             <Eye className="h-5 w-5 text-[#713D46]" />
@@ -289,7 +284,6 @@ export default function SettingsPage() {
           </div>
         </ParchmentSheet>
 
-        {/* Link to Chronicler's Profile */}
         <MidnightPanel className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <AvatarBadge

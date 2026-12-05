@@ -29,7 +29,6 @@ export function LoadingScreen({
       <AmbientFireflies count={6} />
 
       <div className="relative z-10 flex flex-col items-center">
-        {/* Vesper + Fanned Painted Card Backs */}
         <div className="relative mb-6 flex items-end justify-center gap-4">
           <m.img
             src="/assets/characters/vesper-thinking.webp"

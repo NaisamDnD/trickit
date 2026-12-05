@@ -152,11 +152,9 @@ export default function PublicRoomsPage() {
       chapterKey="rooms"
       className="relative min-h-[calc(100dvh-4rem)] overflow-x-hidden"
     >
-      {/* Full-Page Moonlit Woodland Clearing Fantasy Environment */}
       <RealmBackdrop environment="clearing" fixed />
       <AmbientFireflies count={12} className="fixed" />
 
-      {/* Moonlit Clearing Header */}
       <section className="relative z-10 px-4 sm:px-6 lg:px-8 pt-10 pb-8 sm:pt-12">
         <div className="mx-auto max-w-6xl">
           <MidnightPanel ornate className="p-6 sm:p-8">
@@ -197,7 +195,6 @@ export default function PublicRoomsPage() {
               </div>
             </div>
 
-            {/* Search Scroll Input */}
             <div className="mt-6 max-w-lg">
               <label htmlFor="rooms-search-input" className="sr-only">
                 Search public rooms
@@ -218,7 +215,6 @@ export default function PublicRoomsPage() {
         </div>
       </section>
 
-      {/* Open Tables Grid */}
       <section className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pb-16">
         {joinError && (
           <div
@@ -354,7 +350,6 @@ export default function PublicRoomsPage() {
         )}
       </section>
 
-      {/* Instant Parchment Guest Modal if user hasn't set a nickname yet */}
       {guestNameModalRoom &&
         typeof document !== 'undefined' &&
         createPortal(

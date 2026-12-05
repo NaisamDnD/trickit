@@ -278,10 +278,6 @@ export interface MidnightPanelProps {
   ornate?: boolean;
 }
 
-/**
- * Rich midnight-blue & gilded glass sanctuary panel for environmental variety
- * across lobbies, public realms, and gameplay headers.
- */
 export function MidnightPanel({
   children,
   className = '',

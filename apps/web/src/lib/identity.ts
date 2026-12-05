@@ -90,10 +90,6 @@ export function saveLocalIdentity(updates: {
   return loadLocalIdentity();
 }
 
-/**
- * Sync identity with Supabase user metadata if signed in.
- * Prefers the cloud display name and avatar over locally cached guest values.
- */
 export async function syncIdentityWithSupabase(
   supabaseOverride?: IdentitySupabaseAuthClient | null,
 ): Promise<PlayerIdentity> {
@@ -122,7 +118,6 @@ export async function syncIdentityWithSupabase(
           ? user.user_metadata.avatar_url
           : '';
 
-    // Prefer the signed-in account's cloud display name over stale local guest cache.
     const displayName = metaName || local.displayName || user.email?.split('@')[0] || '';
     const avatarId = AVATAR_PRESETS.some((p) => p.id === metaAvatar)
       ? metaAvatar
@@ -195,11 +190,6 @@ export function clearLocalIdentityOnSignOut(): PlayerIdentity {
   return loadLocalIdentity();
 }
 
-/**
- * Auth state change handler helper for `game-store.tsx`'s `onAuthStateChange` subscription:
- * clears local identity & reconnect tokens on sign-out and re-syncs cloud metadata on sign-in
- * or profile updates.
- */
 export async function syncIdentityForAuthChange(
   event: string,
   nextUserId: string | null,

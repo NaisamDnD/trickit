@@ -95,14 +95,12 @@ describe('music controller (F1 & F14)', () => {
   it('does not create or load Audio on initial mount and starts playback with preload=none on first gesture', async () => {
     const { createdAudio, fakeDocument } = setupFakeBrowser();
 
-    // Initial mount sync (even across React StrictMode double-invoke)
     syncBackgroundMusic({ enabled: true, volume: 0.2 });
     stopBackgroundMusic();
     syncBackgroundMusic({ enabled: true, volume: 0.2 });
 
     expect(createdAudio).toHaveLength(0);
 
-    // First user interaction unlocks and lazily creates Audio with preload='none'
     fakeDocument.dispatch('pointerdown');
     await Promise.resolve();
 

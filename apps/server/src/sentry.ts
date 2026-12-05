@@ -11,10 +11,6 @@ const REPO_ROOT = resolve(__dirname, '..', '..', '..');
 let initialized = false;
 let enabled = false;
 
-/**
- * Initialize Sentry on the server when SENTRY_DSN is set.
- * Complete no-op when SENTRY_DSN is unset or empty.
- */
 export function initSentry(): boolean {
   if (initialized) {
     return enabled;

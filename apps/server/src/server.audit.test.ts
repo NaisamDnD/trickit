@@ -119,9 +119,6 @@ describe('Server Audit Regression Suite', () => {
     vi.restoreAllMocks();
   });
 
-  // =========================================================================
-  // M1 & S5: Host grace period, non-spectator host transfer, dual-drop recovery
-  // =========================================================================
   it('M1/S5: preserves host across quick refresh, never promotes spectators, and recovers from dual-drop in ROUND_RESULTS', async () => {
     const server = trackServer(
       createServer({
@@ -166,7 +163,6 @@ describe('Server Audit Regression Suite', () => {
     await emitWithAck<void>((ack) => host.emit('room:start_game', ack));
     await pClue;
 
-    // Late spectator joins mid-game
     const spec = await open(url);
     const jSpec = await emitWithAck<SessionJoinResult>((ack) =>
       spec.emit('room:join', { roomCode: code, playerName: 'Watcher', avatar: 'cat' }, ack),
@@ -203,7 +199,6 @@ describe('Server Audit Regression Suite', () => {
     if (!rejoinHost.ok) return;
     expect(rejoinHost.data.state.isHost).toBe(true);
 
-    // Play a round to ROUND_RESULTS
     let hostState = rejoinHost.data.state;
     hostRefreshed.on('game:state', (st) => {
       hostState = st;
@@ -244,7 +239,6 @@ describe('Server Audit Regression Suite', () => {
         hostRefreshed.emit('game:cast_vote', { submissionId: choice.submissionId }, ack),
       );
     } else {
-      // Bot storyteller submits clue automatically
       const [hSub, bSub] = await Promise.all([
         waitForState(hostRefreshed, (st) => st.phase === 'CARD_SUBMISSION'),
         waitForState(bob, (st) => st.phase === 'CARD_SUBMISSION'),
@@ -309,9 +303,6 @@ describe('Server Audit Regression Suite', () => {
     expect(nextRes.ok).toBe(true);
   });
 
-  // =========================================================================
-  // M3: Ghost players never keep rooms alive and are pruned on game end / playAgain
-  // =========================================================================
   it('M3: deletes zombie rooms when only expired ghosts + bots remain and prunes ghosts on game end / playAgain', async () => {
     const server = trackServer(
       createServer({
@@ -380,27 +371,14 @@ describe('Server Audit Regression Suite', () => {
     bob2.disconnect();
     await sleep(200); // Bob2's grace expires mid-game
 
-    // Force round to complete quickly by setting short phaseDeadlineAt via internal state?
-    // Better: play Alice2 + Bob2 (wait: Bob2 is offline, so advance directly by moving Alice2 & waiting?
-    // Instead, create a room with 3 humans + 1 bot, or test with turnTimeoutSeconds? No, let's check:
-    // Alice2 + Bob2 + 2 Bots -> we can use roomManager's state or just leave Bob2 offline until game ends.
-    // Wait: we can trigger GAME_RESULTS cleanly by having Alice2 + Bob2 + Carol2 (3 humans) where Bob2 is ghost,
-    // and Carol2 leaves -> NOT_ENOUGH_PLAYERS -> GAME_RESULTS! Let's also test normal next_round -> GAME_RESULTS
-    // when Bob2 is ghost by setting phaseDeadlineAt on the test server? Let's just have 3 humans + 0 bots:
-    // Alice + Bob (ghost) + Carol -> Carol leaves -> 2 active players -> GAME_RESULTS -> Bob ghost pruned -> Alice remains!
     const roomMap = (
       server.roomManager as unknown as {
         roomsById: Map<string, { state: { phaseDeadlineAt: number | null } }>;
       }
     ).roomsById;
     const managed = roomMap.get(rA2.data.roomId)!;
-    // Play out round 1 via Alice2 + short timeout on Bob2's missing turn
     const gameResultsP = waitForState(alice2, (st) => st.phase === 'ROUND_RESULTS');
-    // Trigger AFK fast by adjusting the room's internal state? Even simpler: emit clue/cards/vote or test via Carol leave!
     expect(managed).toBeDefined();
-    // Add Carol in a fresh 3-human + 1-bot test? Actually, let's drive Round 1 using handleTimeoutAction timing:
-    // We can set phaseDeadlineAt = Date.now() + 20 and call schedulePhaseTimers, OR test with Carol leaving in Scenario C.
-    // Let's test BOTH: first trigger GAME_RESULTS via Carol leaving after Bob's grace expired:
     alice2.disconnect();
     await sleep(200); // Alice2's grace also expires -> room with ghost Bob2 + Bot MUST be deleted!
     expect(server.roomManager.getActiveRoomCount()).toBe(0);
@@ -441,9 +419,6 @@ describe('Server Audit Regression Suite', () => {
     expect(waitState3.players).toHaveLength(1);
   });
 
-  // =========================================================================
-  // B3: Bots pause when 0 humans connected and resume on reconnect
-  // =========================================================================
   it('B3: pauses bot timers and makes zero AI calls while no human is connected, then resumes on reconnect', async () => {
     let aiCallsWhileDisconnected = 0;
     let humanDisconnected = false;
@@ -502,30 +477,15 @@ describe('Server Audit Regression Suite', () => {
     await emitWithAck<void>((ack) => host.emit('room:start_game', ack));
     const clueState = await pClue;
 
-    // Submit clue so bots would normally immediately start CARD_SUBMISSION AI calls,
-    // wait — disconnect right after submitting clue! Actually even better: disconnect
-    // right before bots act, or start a bot-storyteller round. Here we submit clue and disconnect immediately:
     const subPromise = waitForState(host, (st) => st.phase === 'CARD_SUBMISSION');
     await emitWithAck<void>((ack) =>
       host.emit('game:submit_clue', { cardId: clueState.myHand[0]!, clue: 'Lantern harbor' }, ack),
     );
     await subPromise;
 
-    // Wait a moment? No, disconnect right BEFORE bots enter VOTING or disconnect BEFORE clue in round 2!
-    // Let's finish round 1 so round 2 has a BOT storyteller, then disconnect BEFORE bots act in round 2!
     const pR1End = waitForState(host, (st) => st.phase === 'ROUND_RESULTS');
     await pR1End;
 
-    // Now advance to Round 2 (bot storyteller!), disconnect immediately on receiving CLUE_SUBMISSION
-    // Better yet, disconnect BEFORE calling next_round? No, only host can call next_round.
-    // Give botDelayMs enough time? No, with botDelayMs 15..30, AI starts immediately on next_round.
-    // So instead test the exact repro: host disconnects while in CARD_SUBMISSION with a slow bot delay,
-    // OR host disconnects in ROUND_RESULTS? Wait: in B3, when human disconnects in CLUE_SUBMISSION and
-    // another phase isn't active yet, bots are aborted; when human reconnects, bots resume and finish the phase!
-    // Let's test with a fresh room where botDelayMs is 200ms and host disconnects during CLUE_SUBMISSION
-    // when bot is storyteller? Wait: Round 1 storyteller is seat 0 (host).
-    // Let's test pausing in CARD_SUBMISSION: disconnect right after submit_clue when botDelay is slow,
-    // assert bots do NOT complete CARD_SUBMISSION while host is disconnected, then reconnect -> bots resume and complete!
     const slowBotServer = trackServer(
       createServer({
         config: {
@@ -557,7 +517,6 @@ describe('Server Audit Regression Suite', () => {
     await emitWithAck<void>((ack) =>
       h2.emit('game:submit_clue', { cardId: clue2.myHand[0]!, clue: 'Silent compass' }, ack),
     );
-    // Disconnect immediately before bots commit
     humanDisconnected = true;
     aiCallsWhileDisconnected = 0;
     h2.disconnect();
@@ -568,7 +527,6 @@ describe('Server Audit Regression Suite', () => {
     const opsWhileOffline = slowBotServer.roomManager.getOpsStats();
     expect(opsWhileOffline.rooms[0]?.phase).toBe('CARD_SUBMISSION');
 
-    // Reconnect -> bots MUST resume and finish the round!
     humanDisconnected = false;
     const h2Back = await open(url2);
     const r2Back = await emitWithAck<SessionJoinResult>((ack) =>
@@ -588,9 +546,6 @@ describe('Server Audit Regression Suite', () => {
     expect(resultsAfterResume.phase).toBe('ROUND_RESULTS');
   });
 
-  // =========================================================================
-  // M6: Self-rejoin without token treats same-room re-join as reattach
-  // =========================================================================
   it('M6: handles same-socket re-join to the same room without deleting the room', async () => {
     const server = trackServer(createServer({ config: { port: 0, botAiEnabled: false } }));
     const { url } = await server.start(0);
@@ -614,9 +569,6 @@ describe('Server Audit Regression Suite', () => {
     expect(readyRes.ok).toBe(true);
   });
 
-  // =========================================================================
-  // M7: AFK timer honors phaseDeadlineAt and isn't reset by partial submissions
-  // =========================================================================
   it('M7: AFK timer honors phaseDeadlineAt without clamping to turnAfkTimeoutMs and is not reset by partial submissions', async () => {
     const server = trackServer(
       createServer({
@@ -694,9 +646,6 @@ describe('Server Audit Regression Suite', () => {
     expect(timerAfterPartial).toBe(timerBeforePartial);
   });
 
-  // =========================================================================
-  // M9: sweepInactiveRooms emits ROOM_EXPIRED and leaves channel
-  // =========================================================================
   it('M9: sweepInactiveRooms emits ROOM_EXPIRED to connected sockets and removes them from the room', async () => {
     const server = trackServer(
       createServer({
@@ -728,9 +677,6 @@ describe('Server Audit Regression Suite', () => {
     }
   });
 
-  // =========================================================================
-  // M11: playAgain clears usedClues and botBrain room quota; no chatHistory
-  // =========================================================================
   it('M11: clears usedClues and botBrain room AI call count on playAgain, and omits chatHistory', async () => {
     let parseCount = 0;
     const mockClient: BotAnthropicClient = {
@@ -819,9 +765,6 @@ describe('Server Audit Regression Suite', () => {
     expect(server.botBrain.getRoomAiCallCount(roomId)).toBe(0);
   });
 
-  // =========================================================================
-  // S1, S10, S13: /ops/stats hardening, CORS without credentials, JSON error middleware
-  // =========================================================================
   it('S1/S10/S13: /ops/stats returns 404 when unset, omits CORS, redacts private codes; CORS * has no credentials; malformed JSON returns clean JSON', async () => {
     // 1. Server with OPS_ADMIN_TOKEN unset and CORS '*'
     const srvUnset = trackServer(
@@ -914,9 +857,6 @@ describe('Server Audit Regression Suite', () => {
     expect(pubEntry?.roomCode).toBe(rPub.data.roomCode);
   });
 
-  // =========================================================================
-  // S2 & S3/L4: Player-keyed rate limits, bounded buckets, profile broadcast, HTTP client IP
-  // =========================================================================
   it('S2/S3: keys in-room limits by playerId across reconnect, throttles list_public/leave, avoids non-host profile broadcast, uses proxy IP for HTTP, and bounds buckets', async () => {
     // Bounded SlidingWindowRateLimiter unit check
     const bounded = new SlidingWindowRateLimiter(3);
@@ -1042,9 +982,6 @@ describe('Server Audit Regression Suite', () => {
     expect(ip2Ok.status).toBe(200);
   });
 
-  // =========================================================================
-  // S6/D10: JWT shape gate, verifyAccessToken timeout, concurrent socket cap, room caps
-  // =========================================================================
   it('S6/D10: rejects non-JWT tokens pre-verify, times out hanging verifier, caps concurrent sockets and active rooms', async () => {
     let verifyCalls = 0;
     const server = trackServer(
@@ -1104,7 +1041,6 @@ describe('Server Audit Regression Suite', () => {
       connectClient(url, { extraHeaders: { 'cf-connecting-ip': ip } }),
     ).rejects.toThrow(/TOO_MANY_CONNECTIONS/);
 
-    // Releasing a socket frees the slot
     c3.disconnect();
     await sleep(40);
     const c4 = await open(url, { extraHeaders: { 'cf-connecting-ip': ip } });
@@ -1149,9 +1085,6 @@ describe('Server Audit Regression Suite', () => {
     ).rejects.toThrow(/RATE_LIMITED/);
   });
 
-  // =========================================================================
-  // S7 & S12: Raw max before sanitize, invisible/bidi stripping, 16KB buffer cap
-  // =========================================================================
   it('S7/S12: strips invisible & bidi chars, rejects raw oversized strings in Zod, and enforces 16KB socket buffer', async () => {
     // S12 unit checks
     expect(sanitizeText('\u200B\u200C\u200D\u200E\u200F\uFEFF\u034F')).toBe('');
@@ -1176,7 +1109,6 @@ describe('Server Audit Regression Suite', () => {
     );
     expect(created.ok).toBe(true);
 
-    // Oversized whitespace chat rejected by Zod
     const oversizedChat = await emitWithAck<void>((ack) =>
       s1.emit('chat:send', { text: ' '.repeat(1_500) + 'hi' }, ack),
     );
@@ -1190,9 +1122,6 @@ describe('Server Audit Regression Suite', () => {
     expect(s1.connected).toBe(false);
   });
 
-  // =========================================================================
-  // S9: View key read ONLY from handshake.auth.k + rate-limited failed attempts per IP
-  // =========================================================================
   it('S9: ignores query ?k=, accepts auth.k, and rate-limits failed view-key attempts per IP', async () => {
     const server = trackServer(
       createServer({
@@ -1301,9 +1230,6 @@ describe('Server Audit Regression Suite', () => {
     expect(bruteSub.storytellerCardId).toBeNull();
   });
 
-  // =========================================================================
-  // S11/D3 & D4: Token rotation, unconditional userId sync on reattach, same userId reattach
-  // =========================================================================
   it('S11/D3/D4: rotates reconnectToken, clears userId on signed-out reattach, and reattaches duplicate verified userId', async () => {
     const persisted: PersistCompletedGameInput[] = [];
     const server = trackServer(
@@ -1414,9 +1340,6 @@ describe('Server Audit Regression Suite', () => {
     expect(persisted[0]!.userIdsByPlayerId.has(created.data.playerId)).toBe(false);
   });
 
-  // =========================================================================
-  // B6 (room-manager part): skip AI when remaining <= 100ms, else pass min(configTimeout, remaining)
-  // =========================================================================
   it('B6: skips AI when remaining time before bot deadline <= 100ms, and passes bounded timeoutMs otherwise', async () => {
     let parseCalls = 0;
     const mockClient: BotAnthropicClient = {
@@ -1524,9 +1447,6 @@ describe('Server Audit Regression Suite', () => {
     }
   });
 
-  // =========================================================================
-  // L2, L3 & D11: Sentry reporting, graceful shutdown drain + SERVER_RESTARTING, NOT_ENOUGH_PLAYERS persistence
-  // =========================================================================
   it('L2/L3/D11: reports unexpected errors via captureServerException, persists NOT_ENOUGH_PLAYERS only when >= 1 round completed, and emits SERVER_RESTARTING + drains persistence on stop', async () => {
     const persisted: PersistCompletedGameInput[] = [];
     let releasePersist: (() => void) | null = null;

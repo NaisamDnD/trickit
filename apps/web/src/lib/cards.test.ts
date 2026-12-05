@@ -65,12 +65,10 @@ describe('cards manifest loader & L8 local fallback', () => {
     expect(card1?.optimizedUrl).toBe('/cards/optimized/card_001.webp?v=abcdef12');
     expect(card1?.thumbnailUrl).toBe('/cards/thumbnails/card_001.webp?v=abcdef12');
 
-    // Even absolute remote entries in a manifest resolve locally under fallback
     const card2 = map.get('card_002');
     expect(card2?.optimizedUrl).toBe('/cards/optimized/card_002.webp?v=12345678');
     expect(card2?.thumbnailUrl).toBe('/cards/thumbnails/card_002.webp?v=12345678');
 
-    // Uncached cards requested synchronously also resolve locally
     const uncached = getCardUrls('card_099');
     expect(uncached.optimizedUrl).toMatch(/^\/cards\/optimized\/card_099\.webp\?v=/);
     expect(uncached.thumbnailUrl).toMatch(/^\/cards\/thumbnails\/card_099\.webp\?v=/);

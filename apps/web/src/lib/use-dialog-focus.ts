@@ -20,11 +20,6 @@ export interface UseDialogFocusOptions {
   restoreFocus?: boolean;
 }
 
-/**
- * Shared modal/popover dialog focus manager:
- * moves focus into the dialog on open, traps Tab/Shift+Tab inside it,
- * closes on Escape, and restores focus to the trigger element on close.
- */
 export function useDialogFocus({
   open,
   onClose,

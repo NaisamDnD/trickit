@@ -121,7 +121,6 @@ export interface SocketHandshakeAuth {
   k?: string;
 }
 
-/** Per-connection `socket.data` set by the server. */
 export interface SocketData {
   userId?: string;
   hasViewKey?: boolean;

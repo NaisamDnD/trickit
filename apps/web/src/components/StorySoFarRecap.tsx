@@ -69,7 +69,6 @@ export function StorySoFarRecap({
               className="rounded-xl border border-[#C6A76C]/70 bg-[#FFFBF2]/92 p-4 shadow-xs"
             >
               <div className="flex items-start gap-4">
-                {/* Storyteller's Illustrated Card Thumbnail */}
                 <div className="w-[82px] sm:w-24 shrink-0">
                   <CardTile
                     cardId={entry.storytellerCardId}
@@ -80,9 +79,7 @@ export function StorySoFarRecap({
                   />
                 </div>
 
-                {/* Chapter Narrative Details */}
                 <div className="min-w-0 flex-1 space-y-2.5">
-                  {/* Top Meta Row: Chapter + Outcome + Storyteller */}
                   <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-fantasy rounded-full bg-[#202A46] border border-[#D4BA82]/65 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#FFE592]">
@@ -115,12 +112,10 @@ export function StorySoFarRecap({
                     </div>
                   </div>
 
-                  {/* Clue */}
                   <blockquote className="font-display italic text-base sm:text-lg font-semibold leading-snug text-[#172B27] break-words">
                     &ldquo;{entry.clue}&rdquo;
                   </blockquote>
 
-                  {/* Who found the storyteller's card */}
                   <div className="space-y-1">
                     <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#5F4D3E]">
                       <Eye className="h-3 w-3 text-[#713D46]" />
@@ -151,7 +146,6 @@ export function StorySoFarRecap({
                     )}
                   </div>
 
-                  {/* Points gained */}
                   <div className="space-y-1 pt-0.5">
                     <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#5F4D3E]">
                       Points gained

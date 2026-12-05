@@ -50,7 +50,6 @@ export function WakingRealmNotice({
         {!reducedMotion && <AmbientFireflies count={8} />}
 
         <div className="relative z-10 flex flex-col items-center max-w-md w-full">
-          {/* Vesper + Warm Lantern Glow */}
           <div className="relative mb-6 flex items-center justify-center">
             <div
               aria-hidden="true"

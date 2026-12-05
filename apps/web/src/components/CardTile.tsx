@@ -64,7 +64,6 @@ export function CardTile({
   const sources = getCardImageSources(cardId);
   const label = cardLabel ?? 'Illustrated storybook card';
 
-  // Reset per-card image state when cardId changes
   useEffect(() => {
     setFallbackStage('primary');
     setLightboxFallback('primary');
@@ -135,9 +134,7 @@ export function CardTile({
       animate={{ rotateY: faceDown ? 180 : 0 }}
       transition={{ duration: 0.58, ease: [0.22, 1, 0.36, 1] }}
     >
-      {/* Front Face — Original 250 Illustrated Cards Preserved Unobstructed */}
       <div className="absolute inset-0 backface-hidden overflow-hidden rounded-[18px] bg-[#0D1B18] shadow-[0_18px_36px_rgba(6,12,16,0.58)] group-hover:shadow-[0_26px_48px_rgba(6,12,16,0.72)] transition-shadow ring-1 ring-inset ring-[#F8F0DF]/18">
-        {/* Storybook Loading Placeholder */}
         {!imageLoaded && (
           <div
             aria-hidden="true"
@@ -173,7 +170,6 @@ export function CardTile({
           />
         )}
 
-        {/* Subtle outer gilded filigree overlay for Storyteller or featured showcase cards */}
         {(isStorytellerCard || featuredFrame) && (
           <img
             src="/assets/card-frames/ornate-frame-gold.svg"
@@ -184,7 +180,6 @@ export function CardTile({
           />
         )}
 
-        {/* Subtle top-left storybook badges */}
         <div className="pointer-events-none absolute top-2 left-2 flex flex-wrap gap-1.5">
           {isStorytellerCard && (
             <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#F2DC9F] via-[#D4BA82] to-[#B69A62] border border-[#FFF8E8]/80 px-2.5 py-0.5 text-[11px] font-bold text-[#172B27] shadow-[0_4px_14px_rgba(6,12,16,0.55)]">
@@ -204,7 +199,6 @@ export function CardTile({
           )}
         </div>
 
-        {/* Selected Wax-Seal Checkmark */}
         {selected && (
           <div
             aria-hidden="true"
@@ -342,7 +336,6 @@ export function CardTile({
           )}
         </m.div>
 
-        {/* Owner & Voter Medallions (shown in ROUND_RESULTS on the Tabletop) */}
         {(ownerPlayer || voters.length > 0) && (
           <div className="mt-2.5 flex flex-col gap-1.5 px-0.5">
             {ownerPlayer && (

@@ -41,10 +41,6 @@ export function formatRoundOutcomeLabel(outcome: ScoringOutcome): string {
   }
 }
 
-/**
- * Extracts normalized display data for a single RoundSummary using the current room player list.
- * Shared by BoardLegend's compact Chapter History and the end-of-game "Story so far" recap.
- */
 export function buildRoundRecapEntry(
   round: RoundSummary,
   players: readonly PlayerPublicState[],

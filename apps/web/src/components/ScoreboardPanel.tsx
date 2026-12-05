@@ -18,11 +18,8 @@ export interface ScoreboardPanelProps {
   winningScore: number;
   lastRoundSummary: RoundSummary | null;
   roundHistory: RoundSummary[];
-  /** Current game phase (enables winner celebration on GAME_RESULTS) */
   phase: GamePhase;
-  /** Winner player IDs when phase === 'GAME_RESULTS' */
   winnerIds?: string[];
-  /** Layout variant: compact vertical sidebar/drawer or prominent featured centerpiece */
   variant?: 'sidebar' | 'featured';
   /** Only one visible board instance should pass true so hop sounds never double */
   playSounds?: boolean;
@@ -65,7 +62,6 @@ export function ScoreboardPanel({
 
   return (
     <ParchmentSheet ornate={isFeatured} className={isFeatured ? 'p-4 sm:p-6' : 'p-3.5'}>
-      {/* Board Header */}
       <div className="flex items-center justify-between gap-2 pb-2">
         <div className="flex items-center gap-2 min-w-0">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#202A46] text-[#FFE592] border border-[#D4BA82]/65 shadow-xs">
@@ -96,7 +92,6 @@ export function ScoreboardPanel({
 
       {isFeatured ? (
         <div className="grid gap-5 md:grid-cols-12 items-start">
-          {/* Primary Centerpiece: Illustrated Fantasy Board */}
           <div className="md:col-span-7 w-full max-w-[440px] mx-auto">
             <LanternTrailBoard
               players={players}
@@ -116,7 +111,6 @@ export function ScoreboardPanel({
             />
           </div>
 
-          {/* Secondary Standings Legend & Chapter History beside the board */}
           <div className="md:col-span-5 min-w-0">
             <BoardLegend
               players={players}
@@ -135,7 +129,6 @@ export function ScoreboardPanel({
         </div>
       ) : (
         <div className="space-y-3">
-          {/* Primary Centerpiece: Illustrated Fantasy Board */}
           <div className="w-full max-w-[360px] mx-auto">
             <LanternTrailBoard
               players={players}
@@ -155,7 +148,6 @@ export function ScoreboardPanel({
             />
           </div>
 
-          {/* Secondary Compact Rankings Legend & Chapter History */}
           <BoardLegend
             players={players}
             myPlayerId={myPlayerId}

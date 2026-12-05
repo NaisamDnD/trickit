@@ -103,7 +103,6 @@ export default function AccountPage() {
     setAvatarId(identity.avatarId);
   }, [identity.displayName, identity.avatarId]);
 
-  // Surface URL-hash / query auth callback errors (e.g. otp_expired) and detect password recovery.
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -142,7 +141,6 @@ export default function AccountPage() {
     };
   }, []);
 
-  // Load lifetime stats from public.player_statistics and last 10 matches from public.game_players.
   useEffect(() => {
     if (!supabaseEnabled || !identity.supabaseUserId) {
       setStats(null);
@@ -478,12 +476,10 @@ export default function AccountPage() {
       chapterKey="account"
       className="relative min-h-[calc(100dvh-4rem)] overflow-x-hidden"
     >
-      {/* Candlelit Ancient Storybook Library Environment */}
       <RealmBackdrop environment="library" fixed />
       <AmbientFireflies count={8} className="fixed" />
 
       <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
-        {/* Midnight-Blue Archive Header Banner */}
         <MidnightPanel ornate className="p-6 sm:p-8">
           <ChapterDivider
             label="The Grand Archive · Chronicler's Ledger"
@@ -506,10 +502,8 @@ export default function AccountPage() {
           </div>
         </MidnightPanel>
 
-        {/* Open-Book Profile & Cloud Account Spread */}
         <ParchmentSheet ornate className="p-5 sm:p-8 lg:p-10">
           <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
-            {/* Left Folio: Profile Editor */}
             <form
               onSubmit={handleSaveProfile}
               className="lg:col-span-7 space-y-6 lg:pr-6 lg:border-r lg:border-[#B69A62]/45"
@@ -639,7 +633,6 @@ export default function AccountPage() {
               </div>
             </form>
 
-            {/* Right Folio: Optional Cloud Account */}
             <div className="lg:col-span-5 flex flex-col justify-between">
               <div>
                 <div className="flex items-center gap-2">
@@ -884,7 +877,6 @@ export default function AccountPage() {
           </div>
         </ParchmentSheet>
 
-        {/* Chronicled Statistics in Midnight-Blue Sanctuary Tiles */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
             { label: 'Games Played', value: String(gamesPlayed), accent: 'text-[#FFF8E8]' },
@@ -903,7 +895,6 @@ export default function AccountPage() {
           ))}
         </div>
 
-        {/* Match History Ledger */}
         <ParchmentSheet ornate className="p-6 sm:p-8">
           <div className="flex items-center justify-between gap-3 mb-5">
             <div className="flex items-center gap-2.5">

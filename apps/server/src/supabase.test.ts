@@ -171,7 +171,6 @@ describe('buildCompletedGamePayload', () => {
     expect(payload?.host_id).toBe(USER_A);
     expect(payload?.completed_at).toBe('2026-01-01T00:00:00.000Z');
 
-    // Only active human players (no bots, no spectators)
     expect(payload?.players).toHaveLength(2);
 
     // Placement reflects active player scores including bots (32, 25, 20 -> host=#1, guest=#3)

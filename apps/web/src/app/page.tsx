@@ -269,16 +269,11 @@ export default function HomePage() {
       )}
 
       <PageTurnShell chapterKey="home" className="overflow-x-hidden">
-        {/* ============================================================
-            REALM I — THE ENCHANTED KINGDOM PORTAL (Full Fantasy Hero)
-           ============================================================ */}
         <section className="relative min-h-viewport-main flex flex-col justify-between overflow-hidden border-b border-[#D4BA82]/40">
           <RealmBackdrop environment="kingdom" priority />
           <AmbientFireflies count={8} leaves />
 
-          {/* Main Hero Stage: World Title + Play Crest + Vesper Mascot */}
           <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 lg:pt-14 pb-4">
-            {/* Top Realm Crest Strip */}
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 mb-6 lg:mb-8">
               <div className="inline-flex items-center gap-2 rounded-full border border-[#D4BA82]/45 bg-[#131A2F]/75 backdrop-blur-md px-3.5 py-1.5 text-xs font-medium text-[#F8F0DF] shadow-md">
                 <Sparkles className="h-3.5 w-3.5 text-[#EBD191]" />
@@ -293,7 +288,6 @@ export default function HomePage() {
             </div>
 
             <div className="grid items-center gap-8 lg:grid-cols-12">
-              {/* Left Stage: Fantasy World Headline & Heroic Command Gateway */}
               <div className="relative isolate lg:col-span-7 text-center lg:text-left">
                 {/* Soft dark atmospheric scrim for WCAG AA text legibility over painted lanterns & foliage */}
                 <div
@@ -326,7 +320,6 @@ export default function HomePage() {
                   inside your imagination.
                 </p>
 
-                {/* Heroic AQW/Akinator-inspired Action Cluster */}
                 <div className="mt-7 flex flex-wrap items-center justify-center lg:justify-start gap-3.5">
                   <button
                     type="button"
@@ -373,17 +366,14 @@ export default function HomePage() {
                 )}
               </div>
 
-              {/* Right Stage: Original Mascot Vesper the Lantern-Keeper with Interactive Whispers */}
               <div className="lg:col-span-5 flex justify-center lg:justify-end">
                 <VesperGuide pose="hero" interactiveWhispers size="lg" />
               </div>
             </div>
           </div>
 
-          {/* Bottom Hero Showcase: Illuminated Cards Floating Above the Open Ancient Storybook */}
           <div className="relative z-10 mx-auto w-full max-w-5xl px-4 pt-4 sm:pt-6 pb-8 sm:pb-10">
             <div className="relative mx-auto flex flex-col items-center">
-              {/* Fanned Hand of 5 Real Illustrated Cards */}
               <div className="relative z-20 flex h-48 sm:h-60 md:h-68 w-full max-w-3xl items-end justify-center">
                 <div className="relative flex items-end justify-center">
                   {SHOWCASE_CARDS.map((card, idx) => {
@@ -463,7 +453,6 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Painted Open Illuminated Storybook Pedestal Beneath the Fanned Artefacts */}
               <div className="relative z-10 -mt-12 sm:-mt-16 w-[min(92vw,540px)] pointer-events-none select-none">
                 <div
                   aria-hidden="true"
@@ -484,9 +473,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ============================================================
-            REALM II — THE GRAND ARCHIVE (Start an Adventure / Join)
-           ============================================================ */}
         <section
           id="adventure-gateway"
           className="below-fold-section relative overflow-hidden border-b border-[#D4BA82]/35 px-4 sm:px-6 lg:px-8 py-14 sm:py-20"
@@ -505,10 +491,8 @@ export default function HomePage() {
               </p>
             </div>
 
-            {/* Ornate Open-Grimoire Adventure Spread */}
             <ParchmentSheet ornate className="p-5 sm:p-8 lg:p-10">
               <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
-                {/* LEFT FOLIO PAGE: Traveler Identity */}
                 <div className="lg:col-span-6 flex flex-col justify-between space-y-6 lg:pr-6 lg:border-r lg:border-[#B69A62]/45">
                   <div>
                     <div className="flex items-center justify-between gap-2">
@@ -520,7 +504,6 @@ export default function HomePage() {
                       </WaxSealBadge>
                     </div>
 
-                    {/* Bookplate Medallion Preview */}
                     <div className="mt-4 flex items-center gap-4 rounded-2xl border border-[#C6A76C]/70 bg-[#F8F0DF]/92 p-3.5 shadow-xs">
                       <AvatarBadge
                         avatarId={avatarId}
@@ -541,7 +524,6 @@ export default function HomePage() {
                       </div>
                     </div>
 
-                    {/* Nickname input */}
                     <div className="mt-5">
                       <label
                         htmlFor="home-nickname"
@@ -560,7 +542,6 @@ export default function HomePage() {
                       />
                     </div>
 
-                    {/* Illustrated Portrait Medallion Picker */}
                     <div className="mt-5">
                       <div className="flex items-center justify-between">
                         <span className="font-sans text-[13px] font-semibold text-[#5F4D3E]">
@@ -609,14 +590,12 @@ export default function HomePage() {
                   </p>
                 </div>
 
-                {/* RIGHT FOLIO PAGE: Create or Join a Realm */}
                 <div className="lg:col-span-6 flex flex-col justify-between">
                   <div>
                     <span className="font-fantasy text-xs font-bold uppercase tracking-[0.18em] text-[#713D46]">
                       II. Open or Enter a Table
                     </span>
 
-                    {/* Folio Tab Switcher */}
                     <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl border border-[#C6A76C]/70 bg-[#D8C5A5]/50 p-1">
                       <button
                         type="button"
@@ -846,9 +825,6 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ============================================================
-            REALM III — ILLUSTRATED CHAPTERS & THE 250-CARD TREASURY
-           ============================================================ */}
         <section className="below-fold-section surface-forest relative overflow-hidden px-4 sm:px-6 lg:px-8 py-16 sm:py-22">
 
           <div className="relative z-10 mx-auto max-w-6xl">
@@ -862,14 +838,12 @@ export default function HomePage() {
               </p>
             </div>
 
-            {/* Illustrated Fantasy Realm Chapter Cards */}
             <div className="mt-10 grid gap-6 md:grid-cols-3">
               {REALM_CHAPTERS.map((step) => (
                 <MidnightPanel
                   key={step.numeral}
                   className="group overflow-hidden flex flex-col transition-transform duration-300 hover:-translate-y-1"
                 >
-                  {/* Painted Environment Portal Window */}
                   <div className="relative h-44 overflow-hidden border-b border-[#D4BA82]/35">
                     <img
                       src={step.image}
@@ -905,12 +879,10 @@ export default function HomePage() {
               ))}
             </div>
 
-            {/* Ornate Divider */}
             <div className="my-14">
               <ChapterDivider tone="dark" />
             </div>
 
-            {/* The 250-Card Illuminated Treasury + Card Back Preview */}
             <div>
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
                 <div>
@@ -973,7 +945,6 @@ export default function HomePage() {
                 })}
               </div>
 
-              {/* Painted Card Back + Vesper Closing Invitation Banner */}
               <MidnightPanel
                 ornate
                 className="mt-12 p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6"

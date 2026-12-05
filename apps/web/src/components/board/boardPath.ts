@@ -1,13 +1,9 @@
 export interface BoardSpaceCoord {
-  /** Space number: 0 (START) through 30 (FINISH) */
   index: number;
-  /** Horizontal position as percentage of board width (0..100) */
   x: number;
-  /** Vertical position as percentage of board height (0..100) */
   y: number;
   /** Milestone spaces (5, 10, 15, 20, 25, 30) render slightly larger with gilded rims */
   isMilestone: boolean;
-  /** Optional thematic landmark name for accessible descriptions */
   landmark?: string;
 }
 
@@ -55,10 +51,6 @@ export const BOARD_ARTWORK_SRC = '/assets/board/lantern-trail-board.webp';
 export const BOARD_VIEWBOX_WIDTH = 900;
 export const BOARD_VIEWBOX_HEIGHT = 1200;
 
-/**
- * Generates a smooth SVG polyline/quadratic path string connecting spaces 0..30
- * in the 900x1200 board coordinate space.
- */
 export function buildTrailSvgPath(): string {
   const pts = BOARD_PATH_SPACES.map((sp) => ({
     x: (sp.x / 100) * BOARD_VIEWBOX_WIDTH,

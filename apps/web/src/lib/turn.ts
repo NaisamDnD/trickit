@@ -52,10 +52,6 @@ export function isMyTurnToAct(gameState: SanitizedGameState | null | undefined):
   }
 }
 
-/**
- * Human-readable prompt describing the local player's current turn action.
- * Used for optional browser notifications when permission is already granted.
- */
 export function getTurnNudgeBody(gameState: SanitizedGameState | null | undefined): string {
   if (!gameState) return 'It is your turn in LICK IT.';
 

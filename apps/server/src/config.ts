@@ -9,7 +9,6 @@ const __dirname = dirname(__filename);
 // Repo root is three levels above apps/server/src (or dist)
 const REPO_ROOT = resolve(__dirname, '..', '..', '..');
 
-// Load .env from repo root first, then apps/server/.env if present (without overriding existing process.env)
 dotenv.config({ path: resolve(REPO_ROOT, '.env') });
 dotenv.config({ path: resolve(__dirname, '..', '.env') });
 

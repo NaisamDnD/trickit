@@ -81,9 +81,6 @@ interface RateLimitBucket {
   windowMs: number;
 }
 
-/**
- * Sliding-window in-memory rate limiter with bounded bucket count for HTTP and Socket.IO.
- */
 export class SlidingWindowRateLimiter {
   private readonly buckets = new Map<string, RateLimitBucket>();
   private readonly maxBuckets: number;
@@ -102,7 +99,6 @@ export class SlidingWindowRateLimiter {
     const existing = this.buckets.get(key);
     const timestamps = existing?.timestamps ?? [];
 
-    // Drop timestamps outside the sliding window
     let firstValidIdx = 0;
     while (firstValidIdx < timestamps.length && timestamps[firstValidIdx]! <= cutoff) {
       firstValidIdx += 1;
@@ -141,9 +137,6 @@ export class SlidingWindowRateLimiter {
     };
   }
 
-  /**
-   * Read-only check for whether a bucket is currently at or over its limit without consuming a slot.
-   */
   isLimited(
     key: string,
     limit: number,

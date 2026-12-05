@@ -177,7 +177,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
     expect(r2.data.roomCode).toMatch(codePattern);
     expect(r1.data.roomCode).not.toBe(r2.data.roomCode);
 
-    // Public listing via REST
     const httpPublicRes = await fetch(`${baseUrl}/api/rooms/public`);
     expect(httpPublicRes.status).toBe(200);
     const httpBody = (await httpPublicRes.json()) as { rooms: PublicRoomSummary[] };
@@ -185,7 +184,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
     expect(httpBody.rooms[0]?.roomCode).toBe(r1.data.roomCode);
     expect(httpBody.rooms[0]?.roomName).toBe('Public Salon');
 
-    // Public listing via Socket.IO
     const socketPublicRes = await emitWithAck<PublicRoomSummary[]>((ack) =>
       c3.emit('room:list_public', ack),
     );
@@ -194,7 +192,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
     expect(socketPublicRes.data).toHaveLength(1);
     expect(socketPublicRes.data[0]?.roomCode).toBe(r1.data.roomCode);
 
-    // Private room can still be joined directly by code
     const joinPrivate = await emitWithAck<SessionJoinResult>((ack) =>
       c3.emit(
         'room:join',
@@ -274,7 +271,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
       [j3.data.playerId, p3],
     ]);
 
-    // Start game
     const clueStatePromises = [p1, p2, p3].map((s) =>
       waitForState(s, (st) => st.phase === 'CLUE_SUBMISSION'),
     );
@@ -290,11 +286,9 @@ describe('LICK IT Multiplayer Server Integration', () => {
     const allDealt = [...st1!.myHand, ...st2!.myHand, ...st3!.myHand];
     expect(new Set(allDealt).size).toBe(21);
 
-    // Ensure no player receives other players' private hands
     expect(st1!.players.every((p) => !('hand' in p))).toBe(true);
     expect(st1!.players.every((p) => p.handCount === 7)).toBe(true);
 
-    // Identify storyteller & non-storytellers
     const storytellerId = st1!.storytellerId!;
     const storytellerSocket = socketsByPlayerId.get(storytellerId)!;
     const storytellerState = latestState.get(storytellerSocket)!;
@@ -307,7 +301,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
     const ns1Socket = socketsByPlayerId.get(ns1Id)!;
     const ns2Socket = socketsByPlayerId.get(ns2Id)!;
 
-    // Non-storyteller cannot submit a clue
     const badClue = await emitWithAck<void>((ack) =>
       ns1Socket.emit(
         'game:submit_clue',
@@ -320,7 +313,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
       expect(badClue.code).toBe('NOT_STORYTELLER');
     }
 
-    // Storyteller submits clue
     const cardSubPromises = [p1, p2, p3].map((s) =>
       waitForState(s, (st) => st.phase === 'CARD_SUBMISSION'),
     );
@@ -334,7 +326,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
     expect(clueRes.ok).toBe(true);
     await Promise.all(cardSubPromises);
 
-    // Non-storyteller 1 submits 2 cards (3-player rule)
     const ns1Hand = latestState.get(ns1Socket)!.myHand;
     const ns1Cards = [ns1Hand[0]!, ns1Hand[1]!];
     const sub1Res = await emitWithAck<void>((ack) =>
@@ -342,7 +333,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
     );
     expect(sub1Res.ok).toBe(true);
 
-    // Duplicate submission rejected
     const dupSubRes = await emitWithAck<void>((ack) =>
       ns1Socket.emit('game:submit_cards', { cardIds: [ns1Hand[2]!, ns1Hand[3]!] }, ack),
     );
@@ -351,7 +341,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
       expect(dupSubRes.code).toBe('ALREADY_SUBMITTED');
     }
 
-    // Wait for CARD_REVEAL then auto-advance to VOTING
     const revealPromise = waitForState(ns1Socket, (st) => st.phase === 'CARD_REVEAL');
     const votingPromises = [p1, p2, p3].map((s) =>
       waitForState(s, (st) => st.phase === 'VOTING'),
@@ -382,7 +371,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
       expect(sub.voterIds).toBeUndefined();
     }
 
-    // Locate storyteller's card and ns1's own card in revealedSubmissions
     const storytellerSub = voteState1!.revealedSubmissions.find(
       (s) => s.cardId === storytellerCard,
     )!;
@@ -413,7 +401,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
     );
     expect(v1.ok).toBe(true);
 
-    // Duplicate vote rejected
     const dupVote = await emitWithAck<void>((ack) =>
       ns1Socket.emit('game:cast_vote', { submissionId: ns2OwnSub.submissionId }, ack),
     );
@@ -469,7 +456,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
     const savedHand = [...p2StateBeforeDisconnect.myHand];
     expect(savedHand).toHaveLength(7);
 
-    // Simulate page refresh / disconnect for Bob
     const p1SeesOffline = waitForState(
       p1,
       (st) => st.players.find((p) => p.id === j2.data.playerId)?.isConnected === false,
@@ -477,7 +463,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
     p2.disconnect();
     await p1SeesOffline;
 
-    // Reconnect with persistent reconnectToken
     const p2Reconnected = await trackSocket();
     const rejoined = await emitWithAck<SessionJoinResult>((ack) =>
       p2Reconnected.emit(
@@ -499,7 +484,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
     expect(rejoined.data.state.myHand).toEqual(savedHand);
     expect(rejoined.data.state.phase).toBe('CLUE_SUBMISSION');
 
-    // Duplicate connection superseding: connect another tab with the rotated reconnectToken
     const supersededErrorPromise = new Promise<{ message: string; code?: string }>(
       (resolve) => {
         p2Reconnected.once('room:error', (payload) => resolve(payload));
@@ -552,7 +536,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
     expect(created.data.state.settings.botDifficulty).toBe('hard');
     const { roomCode } = created.data;
 
-    // Host can update botDifficulty in lobby
     const diffUpdated = waitForState(p1, (st) => st.settings.botDifficulty === 'easy');
     const updateDiffRes = await emitWithAck<void>((ack) =>
       p1.emit('room:update_settings', { botDifficulty: 'easy' }, ack),
@@ -582,7 +565,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
     const p2BeforeDisconnect = await p2CluePromise;
     const savedHand = [...p2BeforeDisconnect.myHand];
 
-    // Bob disconnects mid-game
     const p1SeesBobOffline = waitForState(
       p1,
       (st) => st.players.find((p) => p.id === j2.data.playerId)?.isConnected === false,
@@ -786,7 +768,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
         [created.data.playerId, hostSocket],
       ]);
 
-      // Remaining players join simultaneously
       const joinResults = await Promise.all(
         sockets.slice(1).map((sock, idx) =>
           emitWithAck<SessionJoinResult>((ack) =>
@@ -810,7 +791,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
         socketsByPlayerId.set(res.data.playerId, sockets[i + 1]!);
       }
 
-      // Start game and wait for all N players to reach CLUE_SUBMISSION
       const clueStatePromises = sockets.map((s) =>
         waitForState(s, (st) => st.phase === 'CLUE_SUBMISSION'),
       );
@@ -820,7 +800,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
       expect(startRes.ok).toBe(true);
       const clueStates = await Promise.all(clueStatePromises);
 
-      // Verify card count = 6 per player and strict private hand isolation across all N players
       const allDealtCards: string[] = [];
       for (const st of clueStates) {
         expect(st.players).toHaveLength(playerCount);
@@ -832,7 +811,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
       expect(allDealtCards).toHaveLength(playerCount * 6);
       expect(new Set(allDealtCards).size).toBe(playerCount * 6);
 
-      // Storyteller submits clue
       const storytellerId = clueStates[0]!.storytellerId!;
       const storytellerSocket = socketsByPlayerId.get(storytellerId)!;
       const storytellerCard = latestState.get(storytellerSocket)!.myHand[0]!;
@@ -850,7 +828,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
       expect(clueRes.ok).toBe(true);
       await Promise.all(cardSubPromises);
 
-      // All non-storytellers simultaneously submit 1 card via Promise.all
       const nonStorytellerIds = [...socketsByPlayerId.keys()].filter(
         (id) => id !== storytellerId,
       );
@@ -876,7 +853,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
       const votingStates = await Promise.all(votingPromises);
       const sampleVotingState = votingStates[0]!;
 
-      // Verify revealed count = N and anonymous reveal during VOTING
       expect(sampleVotingState.revealedSubmissions).toHaveLength(playerCount);
       for (const sub of sampleVotingState.revealedSubmissions) {
         expect(sub.ownerId).toBeUndefined();
@@ -1039,14 +1015,12 @@ describe('LICK IT Server-Driven Bots Integration', () => {
       expect(bot.isHost).toBe(false);
     }
 
-    // Cannot exceed maxPlayers (3)
     const addOverflow = await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
     expect(addOverflow.ok).toBe(false);
     if (!addOverflow.ok) {
       expect(addOverflow.code).toBe('ROOM_FULL');
     }
 
-    // Start game
     const r1CluePromise = waitForState(
       host,
       (st) => st.roundNumber === 1 && st.phase === 'CLUE_SUBMISSION',
@@ -1055,7 +1029,6 @@ describe('LICK IT Server-Driven Bots Integration', () => {
     expect(startRes.ok).toBe(true);
     const r1Clue = await r1CluePromise;
 
-    // Bots cannot be added or removed mid-game
     const midGameAdd = await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
     expect(midGameAdd.ok).toBe(false);
     if (!midGameAdd.ok) {
@@ -1069,7 +1042,6 @@ describe('LICK IT Server-Driven Bots Integration', () => {
       expect(midGameRemove.code).toBe('INVALID_PHASE');
     }
 
-    // Helper to complete a full round (handles either human or bot storyteller)
     const playRoundToResults = async (
       roundNum: number,
       clueState: SanitizedGameState,
@@ -1081,7 +1053,6 @@ describe('LICK IT Server-Driven Bots Integration', () => {
       );
 
       if (clueState.isStoryteller) {
-        // Human submits clue; bots automatically submit 2 cards each and vote!
         const clueRes = await emitWithAck<void>((ack) =>
           host.emit(
             'game:submit_clue',
@@ -1091,7 +1062,6 @@ describe('LICK IT Server-Driven Bots Integration', () => {
         );
         expect(clueRes.ok).toBe(true);
       } else {
-        // Bot storyteller automatically submits clue -> wait for CARD_SUBMISSION
         const cardSubState = await waitForState(
           host,
           (st) => st.roundNumber === roundNum && st.phase === 'CARD_SUBMISSION',
@@ -1106,7 +1076,6 @@ describe('LICK IT Server-Driven Bots Integration', () => {
           5000,
         );
 
-        // Human submits 2 cards (3-player rule); other bot submits automatically
         const chosenCards = [cardSubState.myHand[0]!, cardSubState.myHand[1]!];
         const subRes = await emitWithAck<void>((ack) =>
           host.emit('game:submit_cards', { cardIds: chosenCards }, ack),
@@ -1116,7 +1085,6 @@ describe('LICK IT Server-Driven Bots Integration', () => {
         const votingState = await votingPromise;
         expect(votingState.revealedSubmissions).toHaveLength(5);
 
-        // Human votes for an eligible card (not own); other bot votes automatically
         const eligible = votingState.revealedSubmissions.find(
           (s) => !votingState.mySubmittedCardIds.includes(s.cardId),
         )!;
@@ -1129,14 +1097,12 @@ describe('LICK IT Server-Driven Bots Integration', () => {
       const roundResults = await resultsPromise;
       expect(roundResults.lastRoundSummary).not.toBeNull();
       expect(roundResults.revealedSubmissions).toHaveLength(5);
-      // Verify no bot self-voted
       for (const sub of roundResults.lastRoundSummary!.revealedSubmissions) {
         expect(sub.voterIds).not.toContain(sub.ownerId);
       }
       return roundResults;
     };
 
-    // Round 1 (human storyteller)
     const r1Results = await playRoundToResults(1, r1Clue);
     expect(r1Results.phase).toBe('ROUND_RESULTS');
 
@@ -1145,7 +1111,6 @@ describe('LICK IT Server-Driven Bots Integration', () => {
     expect(latestState!.phase).toBe('ROUND_RESULTS');
     expect(latestState!.roundNumber).toBe(1);
 
-    // Host advances to Round 2 (bot storyteller!)
     const r2CluePromise = waitForState(
       host,
       (st) => st.roundNumber === 2 && st.phase === 'CLUE_SUBMISSION',
@@ -1156,11 +1121,9 @@ describe('LICK IT Server-Driven Bots Integration', () => {
     expect(r2Clue.isStoryteller).toBe(false);
     expect(r2Clue.players.find((p) => p.id === r2Clue.storytellerId)?.isBot).toBe(true);
 
-    // Round 2 (bot storyteller submits clue, human + other bot submit & vote)
     const r2Results = await playRoundToResults(2, r2Clue);
     expect(r2Results.phase).toBe('ROUND_RESULTS');
 
-    // Host advances to GAME_RESULTS (maxRounds = 2)
     const gameResultsPromise = waitForState(host, (st) => st.phase === 'GAME_RESULTS');
     const finishRes = await emitWithAck<void>((ack) => host.emit('game:next_round', ack));
     expect(finishRes.ok).toBe(true);
@@ -1206,14 +1169,12 @@ describe('LICK IT Server-Driven Bots Integration', () => {
     const stateWithBot = await botAddedState;
     const botId = stateWithBot.players.find((p) => p.isBot)!.id;
 
-    // Second human joins
     const joined = await emitWithAck<SessionJoinResult>((ack) =>
       guest.emit('room:join', { roomCode, playerName: 'GuestBob', avatar: 'owl' }, ack),
     );
     expect(joined.ok).toBe(true);
     if (!joined.ok) return;
 
-    // Non-host cannot add or remove bots
     const guestAdd = await emitWithAck<void>((ack) => guest.emit('host:add_bot', ack));
     expect(guestAdd.ok).toBe(false);
     if (!guestAdd.ok) {
@@ -1238,7 +1199,6 @@ describe('LICK IT Server-Driven Bots Integration', () => {
     expect(afterTransfer.players.find((p) => p.id === botId)?.isHost).toBe(false);
     expect(afterTransfer.players.find((p) => p.id === joined.data.playerId)?.isHost).toBe(true);
 
-    // New human host can remove the bot and add a fresh bot
     const removedState = waitForState(guest, (st) => !st.players.some((p) => p.id === botId));
     const remRes = await emitWithAck<void>((ack) =>
       guest.emit('host:remove_bot', { playerId: botId }, ack),
@@ -1251,7 +1211,6 @@ describe('LICK IT Server-Driven Bots Integration', () => {
     expect(reAddRes.ok).toBe(true);
     await reAddedState;
 
-    // Now test room cleanup when the sole human leaves a room containing bots
     const soloHost = await trackSocket();
     const soloRoom = await emitWithAck<SessionJoinResult>((ack) =>
       soloHost.emit('room:create', { playerName: 'SoloHost', avatar: 'moon' }, ack),

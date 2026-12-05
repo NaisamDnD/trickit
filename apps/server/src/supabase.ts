@@ -131,9 +131,6 @@ function defaultSleep(ms: number): Promise<void> {
   });
 }
 
-/**
- * Distinguishes transient infrastructure/network/5xx errors from permanent 4xx/constraint errors.
- */
 export function isTransientSupabaseError(
   error: { message?: string; code?: string; status?: number } | null | undefined,
   httpStatus?: number,

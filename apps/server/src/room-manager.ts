@@ -488,7 +488,6 @@ export class RoomManager {
       this.handleRoomAction(socket, ack, () => {
         const parsed = parsePayload(submitCardsSchema, payload);
         return (room, playerId) => {
-          // Hold briefly in CARD_REVEAL before transitioning to VOTING
           room.state = submitCards(room.state, playerId, parsed.cardIds, {
             autoAdvanceReveal: false,
           });
@@ -601,7 +600,6 @@ export class RoomManager {
         return;
       }
 
-      // Leave any previously joined room cleanly
       this.leaveCurrentRoomIfAny(socket);
 
       const roomId = randomUUID();
@@ -765,7 +763,6 @@ export class RoomManager {
         }
       }
 
-      // Fresh join flow
       this.leaveCurrentRoomIfAny(socket);
 
       // Re-verify the target room still exists after leaving any previous room
@@ -842,7 +839,6 @@ export class RoomManager {
   ): void {
     const roomId = room.state.roomId;
 
-    // If this socket was in a different room or seat, leave it first
     const currentMembership = this.socketToMembership.get(socket.id);
     if (
       currentMembership &&
@@ -860,13 +856,11 @@ export class RoomManager {
       }
     }
 
-    // Cancel pending disconnect grace timer
     if (existingSession.disconnectTimer) {
       clearTimeout(existingSession.disconnectTimer);
       existingSession.disconnectTimer = undefined;
     }
 
-    // Supersede duplicate socket cleanly if another socket is still bound
     if (existingSession.socketId && existingSession.socketId !== socket.id) {
       const oldSocketId = existingSession.socketId;
       this.socketToMembership.delete(oldSocketId);
@@ -1383,7 +1377,6 @@ export class RoomManager {
 
     const session = room.playersById.get(playerId);
     if (!session || session.socketId !== null) {
-      // Player reconnected in time
       return;
     }
 

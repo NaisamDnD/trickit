@@ -140,7 +140,6 @@ export function syncBackgroundMusic(
     hasBrowserUserActivation();
   hasSyncedOnce = true;
 
-  // Always attach gesture unlock so the very first click/tap/keypress starts playback.
   attachUnlockListeners();
   if (canStartImmediately) {
     attemptPlay(gen);

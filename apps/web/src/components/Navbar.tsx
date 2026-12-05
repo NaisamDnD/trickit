@@ -108,7 +108,6 @@ export function Navbar() {
     <>
       <header className="sticky top-0 z-30 border-b border-[#D4BA82]/35 bg-[#0E1824]/88 backdrop-blur-md pt-safe px-safe-inset shadow-[0_8px_28px_rgba(4,10,16,0.55)]">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
-          {/* Fantasy Gilded Emblem & Wordmark */}
           <Link
             href="/"
             className="flex min-h-[44px] min-w-0 items-center gap-2 rounded-lg py-1.5 transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
@@ -123,7 +122,6 @@ export function Navbar() {
             />
           </Link>
 
-          {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center gap-1" aria-label="Primary navigation">
             {navLinks.map(({ href, label, icon: Icon }) => {
               const active = pathname === href;
@@ -158,7 +156,6 @@ export function Navbar() {
             </button>
           </nav>
 
-          {/* Right Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2">
             {gameState && !pathname.startsWith('/room/') && (
               <Link
@@ -170,7 +167,6 @@ export function Navbar() {
               </Link>
             )}
 
-            {/* Server Connection Status */}
             <div
               role="status"
               aria-live="polite"
@@ -201,7 +197,6 @@ export function Navbar() {
               <span className="sr-only">{connectionMeta.ariaLabel}</span>
             </div>
 
-            {/* Background Music Popover */}
             <div ref={musicMenuRef} className="relative">
               <button
                 type="button"
@@ -299,7 +294,6 @@ export function Navbar() {
               )}
             </div>
 
-            {/* Sound Effects Quick Mute */}
             <button
               type="button"
               onClick={toggleMute}
@@ -332,7 +326,6 @@ export function Navbar() {
 
         <div aria-hidden="true" className="gold-hairline opacity-55" />
 
-        {/* Mobile Drawer */}
         {mobileOpen && (
           <div className="md:hidden border-t border-[#B69A62]/30 bg-[#0E1824]/98 px-4 py-3.5 space-y-1.5">
             {navLinks.map(({ href, label, icon: Icon }) => {

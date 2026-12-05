@@ -88,11 +88,8 @@ const GUIDE_STEPS: readonly GuideStep[] = [
 ] as const;
 
 export interface FirstGameGuideProps {
-  /** Current room game phase; triggers automatically the first time gameplay begins. */
   phase: GamePhase | null | undefined;
-  /** Optional controlled open state (e.g. wired to a "?" button). */
   open?: boolean;
-  /** Optional callback when open state changes (for controlled usage). */
   onOpenChange?: (open: boolean) => void;
 }
 
@@ -122,7 +119,6 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
     setOpenState(false);
   }, [setOpenState]);
 
-  // Auto-open the first time phase leaves the lobby into active gameplay for this browser.
   useEffect(() => {
     if (!phase || !(isMidRoundPhase(phase) || phase === 'ROUND_RESULTS')) return;
     if (hasAutoTriggeredRef.current) return;
@@ -136,14 +132,12 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
     setOpenState(true);
   }, [phase, setOpenState]);
 
-  // Reset to step 1 whenever externally reopened via controlled `open` prop.
   useEffect(() => {
     if (open) {
       setStep(0);
     }
   }, [open]);
 
-  // Move focus into dialog on open, trap Tab focus, handle Escape, and restore focus on close.
   useDialogFocus({
     open: isOpen,
     onClose: handleDismiss,
@@ -191,7 +185,6 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
             onClick={(e) => e.stopPropagation()}
           >
             <ParchmentSheet ornate className="p-5 sm:p-6">
-              {/* Top Bar: Badge + Dismiss */}
               <div className="flex items-center justify-between gap-2">
                 <WaxSealBadge tone="midnight">
                   <Sparkles className="h-3 w-3 text-[#EBD191]" />
@@ -210,7 +203,6 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
 
               <ChapterDivider label={activeStep.eyebrow} tone="light" className="mt-4 mb-4" />
 
-              {/* Step Content */}
               <div className="text-center">
                 <div
                   className={`mx-auto mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border shadow-sm ${activeStep.iconBgClass}`}
@@ -239,7 +231,6 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
                 )}
               </div>
 
-              {/* Step Dots */}
               <nav
                 className="mt-5 flex items-center justify-center gap-1"
                 aria-label="Guide steps"
@@ -268,7 +259,6 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
                 })}
               </nav>
 
-              {/* Footer Actions */}
               <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#B69A62]/40 pt-4">
                 <button
                   type="button"

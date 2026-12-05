@@ -77,7 +77,6 @@ export function useTurnNudge(gameState: SanitizedGameState | null | undefined): 
     }, TURN_NUDGE_INTERVAL_MS);
   }, [stopNudge]);
 
-  // Stop flashing as soon as the user returns to the tab.
   useEffect(() => {
     if (typeof document === 'undefined') return;
 
@@ -139,7 +138,6 @@ export function useTurnNudge(gameState: SanitizedGameState | null | undefined): 
     }
   }, [isMyTurn, gameState, startTitleFlash, stopNudge]);
 
-  // Always clean up intervals, title, and notifications on unmount.
   useEffect(() => {
     return () => {
       prevIsMyTurnRef.current = false;

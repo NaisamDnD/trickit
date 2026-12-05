@@ -889,8 +889,6 @@ function extractConcreteKeywords(
   return { singular, plural };
 }
 
-// --- Clue template groups (234 total varied, grammatically matched templates) ---
-
 const ABSTRACT_THEME_TEMPLATES: readonly ((t: string) => string)[] = [
   (t) => `Where ${t} goes to sleep`,
   (t) => `The weight of ${t}`,
@@ -1249,9 +1247,6 @@ function hasAnyDescription(
   return cardIds.some((id) => getCardDescription(descriptions, id) !== undefined);
 }
 
-/**
- * Light English stemmer designed for matching short thematic/keyword phrases.
- */
 export function lightStem(rawWord: string): string {
   let word = rawWord.toLowerCase().trim();
   if (word.length <= 3) {
@@ -1442,9 +1437,6 @@ function computeConceptOverlap(
   return score;
 }
 
-/**
- * Scores how well a card's description matches a clue (deterministic base score without jitter).
- */
 export function scoreCardAgainstClue(description: CardDescription, clue: string): number {
   const clueTokens = [...new Set(tokenizeAndStem(clue))];
   if (clueTokens.length === 0) {
@@ -1468,7 +1460,6 @@ export function scoreCardAgainstClue(description: CardDescription, clue: string)
   score += computeConceptOverlap(clueTokens, keywordTokens) * 0.5;
   score += computeConceptOverlap(clueTokens, descTokens) * 0.25;
 
-  // Direct phrase match against a theme or mood gets a strong bonus
   for (const theme of description.themes) {
     const cleanTheme = sanitizeText(theme).toLowerCase();
     if (
@@ -1533,7 +1524,6 @@ function buildCandidateCluesForCard(
 
   const weightedBuckets: Array<{ items: string[]; weight: number }> = [];
 
-  // Bucket 1: Theme-driven clues using grammar-matched templates
   const themeClues: string[] = [];
   for (const { kind, phrase } of classifiedThemes) {
     const primaryTemplates =
@@ -1547,7 +1537,6 @@ function buildCandidateCluesForCard(
               ? GERUND_THEME_TEMPLATES
               : PHRASE_THEME_TEMPLATES;
 
-    // Combine matched templates with a shuffled slice of universal phrase templates
     const combined =
       kind === 'phrase'
         ? shuffleWithRng(PHRASE_THEME_TEMPLATES, rng)
@@ -1558,7 +1547,6 @@ function buildCandidateCluesForCard(
     }
   }
 
-  // Bucket 2: Mood-driven clues
   const moodClues: string[] = [];
   for (const mood of moods) {
     for (const build of shuffleWithRng(MOOD_TEMPLATES, rng)) {
@@ -1720,7 +1708,6 @@ function pickUnusedFallbackClue(usedSet: ReadonlySet<string>, rng: RngFn): strin
     return pickWithRng(freshBuiltins, rng);
   }
 
-  // Synthesize fresh evocative combinations if all built-in clues have been used
   const modifiers = shuffleWithRng(FALLBACK_CLUE_MODIFIERS, rng);
   const nouns = shuffleWithRng(FALLBACK_CLUE_NOUNS, rng);
   for (const mod of modifiers) {
@@ -1814,7 +1801,6 @@ export function chooseClueHeuristic(
     }
   }
 
-  // Fallback if every template across all cards in hand was already used
   const fallbackCardId =
     describedCards[0] ?? pickWithRng(hand, rng);
   return {

@@ -110,10 +110,6 @@ export function computeBotDelayMs(minMs: number, maxMs: number): number {
   return randomInt(low, high + 1);
 }
 
-/**
- * Computes randomized, staggered thinking delays (in ms) for `count` bots acting in the
- * same phase, clamping cleanly to `maxAllowedMs` when a phase deadline buffer applies.
- */
 export function computeStaggeredBotDelaysMs(
   count: number,
   minMs: number,

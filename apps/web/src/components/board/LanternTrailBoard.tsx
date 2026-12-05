@@ -111,7 +111,6 @@ export function LanternTrailBoard({
   const [activeTokenId, setActiveTokenId] = useState<string | null>(null);
   const [activeSpaceIndex, setActiveSpaceIndex] = useState<number | null>(null);
 
-  // Refs to prevent replay on first mount / reconnect / page reload
   const prevServerScoresRef = useRef<Map<string, number>>(
     new Map(players.map((p) => [p.id, p.score])),
   );
@@ -144,13 +143,11 @@ export function LanternTrailBoard({
     };
   }, []);
 
-  // Animate server score updates step-by-step along the trail
   useEffect(() => {
     const currentPlayers = latestPlayersRef.current;
     const serverScores = buildScoreMap(currentPlayers);
     const roundNum = lastRoundSummary?.roundNumber ?? null;
 
-    // Determine whether this update is a live score progression that should animate
     let fromScores: Record<string, number> | null = null;
 
     if (
@@ -184,7 +181,6 @@ export function LanternTrailBoard({
       return;
     }
 
-    // Build per-player hop sequences strictly from server scores
     const movers = currentPlayers
       .map((p) => {
         const start = fromScores![p.id] ?? p.score;
@@ -196,7 +192,6 @@ export function LanternTrailBoard({
       .filter((m) => m.delta > 0 && m.steps.length > 0)
       .sort((a, b) => a.player.seatIndex - b.player.seatIndex);
 
-    // Compute rank changes (previous ranks vs new server ranks)
     const prevRanked = computeRankedPlayers(
       currentPlayers.map((p) => ({ ...p, score: fromScores![p.id] ?? p.score })),
     );
@@ -217,7 +212,6 @@ export function LanternTrailBoard({
 
     clearScheduledTimers();
 
-    // If animation is suppressed on a secondary board instance, sync silently without sound
     if (disableAnimation) {
       setDisplayedScores(serverScores);
       setHoppingPlayerIds(new Set());
@@ -225,13 +219,11 @@ export function LanternTrailBoard({
       return;
     }
 
-    // Populate floating +N bubbles for all scoring players
     const bubbles: Record<string, number> = {};
     for (const m of movers) {
       bubbles[m.player.id] = m.delta;
     }
 
-    // Respect prefers-reduced-motion: jump directly, keep +N text, no hopping
     if (reducedMotion) {
       setDisplayedScores(serverScores);
       setHoppingPlayerIds(new Set());
@@ -242,7 +234,6 @@ export function LanternTrailBoard({
       return;
     }
 
-    // Start pawns at their pre-round server scores and pop +N bubbles
     isAnimatingRef.current = true;
     setDisplayedScores({ ...serverScores, ...fromScores });
     setDeltaBubbles(bubbles);
@@ -332,7 +323,6 @@ export function LanternTrailBoard({
 
   const finishMarker = useMemo(() => getFinishMarker(winningScore), [winningScore]);
 
-  // Compute each player's visual board position from displayedScores
   const playerBoardPositions = useMemo(() => {
     return players.map((player) => {
       const shownScore = displayedScores[player.id] ?? player.score;
@@ -350,7 +340,6 @@ export function LanternTrailBoard({
     [playerBoardPositions],
   );
 
-  // Group players by board space index for clean fanning and "×N" crowded hints
   const spaceOccupants = useMemo(() => {
     const map = new Map<number, typeof playerBoardPositions>();
     for (const item of playerBoardPositions) {
@@ -358,7 +347,6 @@ export function LanternTrailBoard({
       list.push(item);
       map.set(item.space, list);
     }
-    // Sort within each space so current player is placed last (highest z-order)
     for (const [, list] of map) {
       list.sort((a, b) => {
         if (a.player.id === myPlayerId) return 1;
@@ -375,7 +363,6 @@ export function LanternTrailBoard({
     [players, winnerIds],
   );
 
-  // Accessible standings summary for role="img"
   const accessibleSummary = useMemo(() => {
     const ranked = computeRankedPlayers(players);
     const standingsText = ranked
@@ -395,7 +382,6 @@ export function LanternTrailBoard({
         setActiveSpaceIndex(null);
       }}
     >
-      {/* Painted Landscape Backdrop + Accessible Standings Summary */}
       <div
         role="img"
         aria-label={accessibleSummary}
@@ -407,7 +393,6 @@ export function LanternTrailBoard({
           className="h-full w-full object-cover block"
           draggable={false}
         />
-        {/* Subtle storybook vignette so edge medallions and header ribbons stay crisp */}
         <div
           aria-hidden="true"
           className="absolute inset-0"
@@ -418,7 +403,6 @@ export function LanternTrailBoard({
         />
       </div>
 
-      {/* Subtle ambient board fireflies (disabled under reduced motion) */}
       {!reducedMotion && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
           {BOARD_FIREFLIES.map((ff, i) => (
@@ -442,7 +426,6 @@ export function LanternTrailBoard({
         </div>
       )}
 
-      {/* Celebratory Winner Banner in the Starry Sky during GAME_RESULTS */}
       {isGameResults && winnerPlayers.length > 0 && (
         <m.div
           initial={reducedMotion ? false : { opacity: 0, y: -10, scale: 0.92 }}
@@ -462,7 +445,6 @@ export function LanternTrailBoard({
         </m.div>
       )}
 
-      {/* SVG Trail Thread & Carved Stone Medallions (0–30) */}
       <svg
         viewBox={`0 0 ${BOARD_VIEWBOX_WIDTH} ${BOARD_VIEWBOX_HEIGHT}`}
         className="pointer-events-none absolute inset-0 h-full w-full"
@@ -501,7 +483,6 @@ export function LanternTrailBoard({
           </radialGradient>
         </defs>
 
-        {/* Soft illuminated trail guide connecting 0 -> 30 */}
         <path
           d={trailPathD}
           fill="none"
@@ -511,7 +492,6 @@ export function LanternTrailBoard({
           strokeLinecap="round"
         />
 
-        {/* Carved stone/wooden space discs for 0..30 (single shadow filter on parent group) */}
         <g filter={`url(#${discShadowId})`}>
           {BOARD_PATH_SPACES.map((space) => {
             const cx = (space.x / 100) * BOARD_VIEWBOX_WIDTH;
@@ -542,7 +522,6 @@ export function LanternTrailBoard({
 
             return (
               <g key={space.index}>
-              {/* Outer glow ring on Finish space */}
               {isFinish && (
                 <circle
                   cx={cx}
@@ -555,7 +534,6 @@ export function LanternTrailBoard({
                 />
               )}
 
-              {/* Carved disc body */}
               <circle
                 cx={cx}
                 cy={cy}
@@ -565,7 +543,6 @@ export function LanternTrailBoard({
                 strokeWidth={isStart || isFinish || space.isMilestone ? 3.2 : 2.3}
               />
 
-              {/* Inner engraved rim for Start, Milestones, and Finish */}
               {(isStart || isFinish || space.isMilestone) && (
                 <circle
                   cx={cx}
@@ -577,7 +554,6 @@ export function LanternTrailBoard({
                 />
               )}
 
-              {/* Crisp Cinzel numeral */}
               <text
                 x={cx}
                 y={cy + fontSize * 0.35}
@@ -590,7 +566,6 @@ export function LanternTrailBoard({
                 {space.index}
               </text>
 
-              {/* Tiny START label beneath Space 0 */}
               {isStart && (
                 <g transform={`translate(${cx}, ${cy + r + 13})`}>
                   <rect
@@ -623,7 +598,6 @@ export function LanternTrailBoard({
         </g>
       </svg>
 
-      {/* Interactive Space Layer: 31 semantic space nodes, Finish Flag Banner, and ×N crowded badges */}
       <div className="pointer-events-none absolute inset-0">
         {BOARD_PATH_SPACES.map((space) => {
           const occupants = spaceOccupants.get(space.index) ?? [];
@@ -649,7 +623,6 @@ export function LanternTrailBoard({
                 zIndex: isSpaceTooltipOpen ? 55 : isFinish ? 14 : 8,
               }}
             >
-              {/* Finish Pennant Flag Banner when this space is the room's Goal */}
               {isFinish && (
                 <div
                   aria-label={`Finish space ${finishMarker.winningScore}`}
@@ -672,7 +645,6 @@ export function LanternTrailBoard({
                 </div>
               )}
 
-              {/* Interactive space hover/tap target (when occupied) */}
               {occupants.length > 0 && (
                 <button
                   type="button"
@@ -696,7 +668,6 @@ export function LanternTrailBoard({
                 />
               )}
 
-              {/* Multi-player Space Tooltip */}
               {isSpaceTooltipOpen && (
                 <div
                   role="tooltip"
@@ -748,7 +719,6 @@ export function LanternTrailBoard({
         })}
       </div>
 
-      {/* Animated Illustrated Player Tokens Layer */}
       <div className="pointer-events-none absolute inset-0">
         {playerBoardPositions.map((item) => {
           const spaceCoord = BOARD_PATH_SPACES[item.space] ?? BOARD_PATH_SPACES[0]!;
@@ -759,7 +729,6 @@ export function LanternTrailBoard({
             cluster.length,
           );
 
-          // Clamp gently inside visible canvas bounds so edge clusters never clip
           const xPct = Math.min(93, Math.max(7, spaceCoord.x + dx));
           const yPct = Math.min(95, Math.max(9, spaceCoord.y + dy));
 
@@ -816,7 +785,6 @@ export function LanternTrailBoard({
         })}
       </div>
 
-      {/* High-visibility "×N" crowded space hint pills (sit cleanly above resting pawn bases) */}
       <div className="pointer-events-none absolute inset-0" style={{ zIndex: 48 }}>
         {BOARD_PATH_SPACES.map((space) => {
           const occupants = spaceOccupants.get(space.index) ?? [];

@@ -161,29 +161,22 @@ describe('LICK IT Game Engine', () => {
       const p2Card = state.players[1]!.hand[0]!;
       const p3Card = state.players[2]!.hand[0]!;
 
-      // Non-storyteller cannot submit clue
       expect(() => submitClue(state, 'p2', p2Card, 'Moonlight')).toThrow(/storyteller/i);
 
-      // Storyteller cannot submit card they don't own
       expect(() => submitClue(state, 'p1', p2Card, 'Moonlight')).toThrow(/not in your hand/i);
 
-      // Empty clue rejected
       expect(() => submitClue(state, 'p1', p1Card, '   ')).toThrow(/empty/i);
 
-      // Cannot submit cards in CLUE_SUBMISSION
       expect(() => submitCards(state, 'p2', [p2Card], { rng })).toThrow(/CARD_SUBMISSION/i);
 
-      // Valid clue submission
       state = submitClue(state, 'p1', p1Card, 'Velvet horizon');
       expect(state.phase).toBe('CARD_SUBMISSION');
       expect(state.clue).toBe('Velvet horizon');
 
-      // Storyteller cannot submit cards again
       expect(() => submitCards(state, 'p1', [state.players[0]!.hand[0]!], { rng })).toThrow(
         /storyteller/i,
       );
 
-      // Non-owner card rejected
       expect(() => submitCards(state, 'p2', [p3Card], { rng })).toThrow(/not in your hand/i);
 
       // Wrong card count rejected (2 cards in 4-player mode)
@@ -191,10 +184,8 @@ describe('LICK IT Game Engine', () => {
         submitCards(state, 'p2', [state.players[1]!.hand[0]!, state.players[1]!.hand[1]!], { rng }),
       ).toThrow(/exactly 1 card/i);
 
-      // Valid submission by p2
       state = submitCards(state, 'p2', [p2Card], { rng });
 
-      // Double submission by p2 rejected
       expect(() => submitCards(state, 'p2', [state.players[1]!.hand[0]!], { rng })).toThrow(
         /already submitted/i,
       );
@@ -239,7 +230,6 @@ describe('LICK IT Game Engine', () => {
         new Set([p1Card, p2Card, p3Card, p4Card]),
       );
 
-      // Voting before beginVoting fails
       expect(() => castVote(state, 'p2', 'sub_1')).toThrow(/VOTING/i);
 
       state = beginVoting(state);
@@ -446,16 +436,13 @@ describe('LICK IT Game Engine', () => {
       state = castVote(state, 'p3', p1Sub.submissionId);
       state = castVote(state, 'p4', p1Sub.submissionId);
 
-      // Finishes current round in ROUND_RESULTS first
       expect(state.phase).toBe('ROUND_RESULTS');
 
-      // Advancing transitions to GAME_RESULTS with both tied winners
       state = nextRound(state, 'p1', { rng });
       expect(state.phase).toBe('GAME_RESULTS');
       expect(state.gameEndReason).toBe('WINNING_SCORE');
       expect(state.winnerIds).toEqual(['p2', 'p3']);
 
-      // Play again resets cleanly back to LOBBY
       state = playAgain(state, 'p1');
       expect(state.phase).toBe('LOBBY');
       expect(state.roundNumber).toBe(0);
@@ -466,14 +453,12 @@ describe('LICK IT Game Engine', () => {
       const rng = createSeededRng(66);
       let state = startGame(setupLobby(4, 100, { maxRounds: 2, winningScore: 50 }), 'p1', { rng });
 
-      // Round 1
       state = handleTimeoutAction(state, { rng });
       state = handleTimeoutAction(state, { rng });
       state = handleTimeoutAction(state, { rng });
       state = nextRound(state, 'p1', { rng });
       expect(state.roundNumber).toBe(2);
 
-      // Round 2
       state = handleTimeoutAction(state, { rng });
       state = handleTimeoutAction(state, { rng });
       state = handleTimeoutAction(state, { rng });
@@ -512,13 +497,11 @@ describe('LICK IT Game Engine', () => {
       const p3Card = state.players[2]!.hand[0]!;
       const p4Card = state.players[3]!.hand[0]!;
 
-      // During CLUE_SUBMISSION: p2 cannot see p1's hand
       const p2ViewClue = getPlayerView(state, 'p2');
       expect(p2ViewClue.myHand).toEqual(state.players[1]!.hand);
       expect(p2ViewClue.myHand).not.toContain(p1Card);
       expect(p2ViewClue.revealedSubmissions).toEqual([]);
 
-      // Storyteller submits clue
       state = submitClue(state, 'p1', p1Card, 'Secret garden');
 
       // Fail-closed: storytellerCardId is null unless explicitly requested via options.
@@ -530,13 +513,11 @@ describe('LICK IT Game Engine', () => {
       );
       expect(p2ViewSubmit.revealedSubmissions).toEqual([]);
 
-      // All non-storytellers submit
       state = submitCards(state, 'p2', [p2Card], { rng });
       state = submitCards(state, 'p3', [p3Card], { rng });
       state = submitCards(state, 'p4', [p4Card], { rng });
       expect(state.phase).toBe('VOTING');
 
-      // Cast one vote (p2 votes for p1)
       const p1Sub = state.revealedSubmissions.find((s) => s.isStoryteller)!;
       state = castVote(state, 'p2', p1Sub.submissionId);
 
@@ -555,7 +536,6 @@ describe('LICK IT Game Engine', () => {
       expect(p3ViewVoting.players.find((p) => p.id === 'p2')?.hasVoted).toBe(true);
       expect(p3ViewVoting.myVotedSubmissionId).toBeNull();
 
-      // Finish voting
       state = castVote(state, 'p3', p1Sub.submissionId);
       state = castVote(state, 'p4', p1Sub.submissionId);
       expect(state.phase).toBe('ROUND_RESULTS');
@@ -578,13 +558,11 @@ describe('LICK IT Game Engine', () => {
       const rng = createSeededRng(101);
       let state = startGame(setupLobby(3, 60), 'p1', { rng });
 
-      // Timeout during CLUE_SUBMISSION
       state = handleTimeoutAction(state, { rng });
       expect(state.phase).toBe('CARD_SUBMISSION');
       expect(state.clue).toBeTruthy();
       expect(state.storytellerCardId).toBeTruthy();
 
-      // p2 submits manually, p3 is AFK
       state = submitCards(state, 'p2', [state.players[1]!.hand[0]!, state.players[1]!.hand[1]!], {
         rng,
       });
@@ -592,12 +570,10 @@ describe('LICK IT Game Engine', () => {
       expect(state.phase).toBe('VOTING');
       expect(state.revealedSubmissions).toHaveLength(5);
 
-      // Timeout during VOTING (both p2 and p3 AFK)
       state = handleTimeoutAction(state, { rng });
       expect(state.phase).toBe('ROUND_RESULTS');
       expect(state.lastRoundSummary).not.toBeNull();
 
-      // Verify no player self-voted
       for (const sub of state.lastRoundSummary!.revealedSubmissions) {
         expect(sub.voterIds).not.toContain(sub.ownerId);
       }
@@ -654,27 +630,22 @@ describe('LICK IT Game Engine', () => {
       state = addBot(state, 'h1', { id: 'b2', name: 'Wisp', avatar: 'moon' });
       expect(state.phase).toBe('LOBBY');
 
-      // Room is now at maxPlayers (3)
       expect(() => addBot(state, 'h1', { id: 'b3', name: 'Thimble', avatar: 'cat' })).toThrow(
         /full/i,
       );
 
-      // View exposes isBot on bots only
       const view = getPlayerView(state, 'h1');
       expect(view.players.find((p) => p.id === 'h1')?.isBot).toBeUndefined();
       expect(view.players.find((p) => p.id === 'b1')?.isBot).toBe(true);
       expect(view.players.find((p) => p.id === 'b2')?.isBot).toBe(true);
 
-      // Bots always stay connected
       state = setPlayerConnected(state, 'b1', false);
       expect(state.players.find((p) => p.id === 'b1')?.isConnected).toBe(true);
 
-      // Removing a bot drops back to WAITING_FOR_PLAYERS
       state = removeBot(state, 'h1', 'b2');
       expect(state.phase).toBe('WAITING_FOR_PLAYERS');
       expect(state.players.map((p) => p.id)).toEqual(['h1', 'b1']);
 
-      // Cannot remove a human using removeBot
       expect(() => removeBot(state, 'h1', 'h1')).toThrow(/not a bot|only bot/i);
     });
 
@@ -718,7 +689,6 @@ describe('LICK IT Game Engine', () => {
       expect(botsOnly.players[0]?.isBot).toBe(true);
       expect(botsOnly.players[0]?.isHost).toBe(false);
 
-      // After playAgain, bots remain ready
       const rng = createSeededRng(29);
       let played = startGame(state, 'h1', { rng });
       played = handleTimeoutAction(played, { rng });
@@ -742,7 +712,6 @@ describe('A seated player leaving mid-round', () => {
     let state = startGame(setupLobby(playerCount), 'p1', { rng });
     const teller = state.players.find((p) => p.id === state.storytellerId)!;
     state = submitClue(state, teller.id, teller.hand[0]!, 'Quiet tide', { rng });
-    // One non-storyteller has already submitted
     const other = state.players.find((p) => p.id !== state.storytellerId)!;
     const required = playerCount === 3 ? 2 : 1;
     return submitCards(state, other.id, other.hand.slice(0, required), { rng });

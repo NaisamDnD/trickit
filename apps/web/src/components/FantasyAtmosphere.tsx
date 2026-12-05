@@ -69,10 +69,6 @@ export interface RealmBackdropProps {
   className?: string;
 }
 
-/**
- * Full-bleed painted fantasy world environment backdrop with atmospheric veil
- * to keep cards, typography, and controls crisp without hiding the illustration.
- */
 export function RealmBackdrop({
   environment,
   priority = false,
@@ -109,7 +105,6 @@ export function RealmBackdrop({
         />
       </picture>
 
-      {/* Atmospheric contrast veil */}
       <div
         className={`absolute inset-0 ${overlayClassName}`}
         style={{ background: cfg.overlay }}
@@ -150,10 +145,6 @@ export interface AmbientFirefliesProps {
   className?: string;
 }
 
-/**
- * Lightweight, pointer-events-none floating fireflies & optional drifting golden woodland leaves.
- * Automatically disabled under prefers-reduced-motion.
- */
 const MAX_FIREFLIES = 8;
 
 export function AmbientFireflies({
@@ -237,10 +228,6 @@ export interface VesperGuideProps {
   className?: string;
 }
 
-/**
- * Original LICK IT mascot — Vesper, the Lantern-Keeper — with warm live lantern aura
- * and an Akinator-inspired interactive floating parchment dialogue scroll.
- */
 export function VesperGuide({
   pose = 'hero',
   message,
@@ -267,7 +254,6 @@ export function VesperGuide({
 
   return (
     <div className={`relative inline-flex flex-col items-center ${className}`}>
-      {/* Akinator-inspired floating whimsical dialogue scroll */}
       {(message || interactiveWhispers) && (
         <button
           type="button"
@@ -297,7 +283,6 @@ export function VesperGuide({
           <p className="font-display italic text-[14px] sm:text-[15px] leading-snug text-[#2E221A]">
             &ldquo;{activeMessage}&rdquo;
           </p>
-          {/* Dialogue pointer tail */}
           <span
             aria-hidden="true"
             className="absolute -bottom-2 left-1/2 h-4 w-4 -translate-x-1/2 rotate-45 border-r border-b border-[#B69A62]/80 bg-[#F0E5CF]"
@@ -305,7 +290,6 @@ export function VesperGuide({
         </button>
       )}
 
-      {/* Character figure with warm animated brass Story-Lantern aura */}
       <div
         className={`relative ${sizeClass} ${
           !prefersReducedMotion ? 'animate-mascot-float' : ''

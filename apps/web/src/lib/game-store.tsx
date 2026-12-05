@@ -134,7 +134,6 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Initialize single Socket.IO connection
   useEffect(() => {
     let active = true;
     const socket: TypedSocket = io(SOCKET_URL, {
@@ -164,12 +163,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       if (!active) return;
       setConnectionStatus('connected');
 
-      // Refresh public room list on connect
       void emitWithAck<PublicRoomSummary[]>(socket, 'room:list_public').then((res) => {
         if (active && res.ok) setPublicRooms(res.data);
       });
 
-      // Attempt automatic rejoin if we were in a room before disconnect
       const currentRoomCode = activeRoomCodeRef.current;
       if (currentRoomCode) {
         const reconnectToken = getRoomReconnectToken(currentRoomCode);
@@ -334,7 +331,6 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         avatarId: saved.avatarId,
       }));
 
-      // If currently in a room, sync profile over socket too
       const socket = socketRef.current;
       if (socket && socket.connected && activeRoomCodeRef.current) {
         void emitWithAck<void>(socket, 'player:update_profile', {

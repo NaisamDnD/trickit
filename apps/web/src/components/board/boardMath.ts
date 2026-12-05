@@ -3,7 +3,6 @@ import type { PlayerPublicState } from '@lick-it/shared';
 export const BOARD_TRACK_SPACES = 30;
 
 export interface BoardTokenPosition {
-  /** Space index on the 0..30 track */
   space: number;
   /** Completed 30-point laps (0 = first lap, 1 = +30, 2 = +60, ...) */
   lap: number;
@@ -16,7 +15,6 @@ export interface FinishMarkerSpec {
   space: number;
   /** Required lap index (0 for <= 30, 1 for 31..60, etc.) */
   targetLap: number;
-  /** Winning score label */
   winningScore: number;
 }
 
@@ -58,9 +56,6 @@ export function getBoardPosition(score: number, winningScore: number): BoardToke
   };
 }
 
-/**
- * Computes which board space displays the finish banner/flag for a given winningScore.
- */
 export function getFinishMarker(winningScore: number): FinishMarkerSpec {
   const safeWin = Math.max(1, Math.floor(winningScore));
   if (safeWin <= BOARD_TRACK_SPACES) {
@@ -118,7 +113,6 @@ export function buildHopScoreSequence(fromScore: number, toScore: number): numbe
     return steps;
   }
 
-  // Fallback for huge jumps (>14): sample smoothly up to 12 hops ending on exact toScore
   const count = 12;
   const steps: number[] = [];
   for (let i = 1; i <= count; i++) {
@@ -128,10 +122,6 @@ export function buildHopScoreSequence(fromScore: number, toScore: number): numbe
   return steps;
 }
 
-/**
- * Computes neat percentage offsets (dx, dy in board % coordinates) so multiple tokens
- * sharing the same space fan out cleanly without hiding each other.
- */
 export function getClusterOffset(
   indexInCluster: number,
   clusterSize: number,
@@ -173,7 +163,6 @@ export function getClusterOffset(
     };
   }
 
-  // 7..12 players: compact two-ring oval fan so all tokens remain visible and clickable
   const innerCount = Math.min(4, clusterSize - 4);
   if (indexInCluster < innerCount) {
     const angle = (indexInCluster / innerCount) * Math.PI * 2 - Math.PI / 4;

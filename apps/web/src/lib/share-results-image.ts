@@ -150,7 +150,6 @@ function wrapText(
     }
 
     if (!current) {
-      // Single very long word
       if (lines.length === maxLines - 1) {
         lines.push(truncateText(ctx, word, maxWidth));
         return lines;
@@ -245,7 +244,6 @@ function drawGoldHairline(
 function drawCrownEmblem(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
   ctx.save();
 
-  // Soft gold aura
   const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 48);
   glow.addColorStop(0, 'rgba(235, 209, 145, 0.42)');
   glow.addColorStop(1, 'rgba(235, 209, 145, 0)');
@@ -254,7 +252,6 @@ function drawCrownEmblem(ctx: CanvasRenderingContext2D, cx: number, cy: number):
   ctx.arc(cx, cy, 48, 0, Math.PI * 2);
   ctx.fill();
 
-  // Circular gold medallion
   const coinGrad = ctx.createLinearGradient(cx - 28, cy - 28, cx + 28, cy + 28);
   coinGrad.addColorStop(0, '#F7E3AC');
   coinGrad.addColorStop(0.5, '#D4BA82');
@@ -268,7 +265,6 @@ function drawCrownEmblem(ctx: CanvasRenderingContext2D, cx: number, cy: number):
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Crown silhouette inside medallion
   ctx.fillStyle = '#172B27';
   ctx.beginPath();
   ctx.moveTo(cx - 14, cy + 10);
@@ -281,7 +277,6 @@ function drawCrownEmblem(ctx: CanvasRenderingContext2D, cx: number, cy: number):
   ctx.closePath();
   ctx.fill();
 
-  // Crown base bar
   roundedRectPath(ctx, cx - 14, cy + 11, 28, 3.5, 1.5);
   ctx.fill();
 
@@ -339,7 +334,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
   const W = SHARE_CARD_WIDTH;
   const H = SHARE_CARD_HEIGHT;
 
-  // 1. Deep Enchanted Forest Background
   const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.16, 40, W * 0.5, H * 0.45, H * 0.85);
   bgGrad.addColorStop(0, '#233F37');
   bgGrad.addColorStop(0.45, '#152A25');
@@ -347,7 +341,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle ambient warm lantern halo near top and cool midnight glow near bottom
   const topGlow = ctx.createRadialGradient(W * 0.5, 190, 10, W * 0.5, 190, 440);
   topGlow.addColorStop(0, 'rgba(235, 209, 145, 0.14)');
   topGlow.addColorStop(1, 'rgba(235, 209, 145, 0)');
@@ -360,7 +353,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
   ctx.fillStyle = bottomGlow;
   ctx.fillRect(0, H - 680, W, 680);
 
-  // Subtle starlight motes in the background margins
   const motes: Array<[number, number, number, number]> = [
     [118, 128, 3.2, 0.55],
     [962, 128, 3.2, 0.55],
@@ -382,7 +374,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
     ctx.restore();
   }
 
-  // 2. Double-Gilded Storybook Frame
   const frameGrad = ctx.createLinearGradient(36, 36, W - 36, H - 36);
   frameGrad.addColorStop(0, 'rgba(235, 209, 145, 0.82)');
   frameGrad.addColorStop(0.5, 'rgba(182, 154, 98, 0.55)');
@@ -400,18 +391,15 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
   ctx.stroke();
   ctx.restore();
 
-  // Corner filigree stars
   drawFourPointStar(ctx, 74, 74, 8, 2.5, 'rgba(235, 209, 145, 0.78)');
   drawFourPointStar(ctx, W - 74, 74, 8, 2.5, 'rgba(235, 209, 145, 0.78)');
   drawFourPointStar(ctx, 74, H - 74, 8, 2.5, 'rgba(235, 209, 145, 0.78)');
   drawFourPointStar(ctx, W - 74, H - 74, 8, 2.5, 'rgba(235, 209, 145, 0.78)');
 
-  // 3. Top Header: Kicker + LICK IT Title + Room Name
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Kicker with flanking hairlines
   drawGoldHairline(ctx, 180, 392, 92, 0.75);
   drawGoldHairline(ctx, 688, 900, 92, 0.75);
   drawDiamond(ctx, 404, 92, 4, '#EBD191');
@@ -421,7 +409,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
   ctx.fillStyle = '#D4BA82';
   ctx.fillText('THE FINAL CHAPTER', W / 2, 93);
 
-  // Main LICK IT Title
   ctx.font = `700 66px ${fonts.fantasy}`;
   const titleGrad = ctx.createLinearGradient(0, 118, 0, 182);
   titleGrad.addColorStop(0, '#FFF6DA');
@@ -436,7 +423,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
 
-  // Room Name
   ctx.font = `italic 500 26px ${fonts.display}`;
   ctx.fillStyle = 'rgba(240, 229, 207, 0.92)';
   const safeRoomName = truncateText(ctx, model.roomName, 760);
@@ -448,7 +434,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
   const panelX = 82;
   const panelW = W - panelX * 2; // 916
 
-  // 4. Winner Banner (Starlit Midnight Plaque)
   const winnerY = hasBestClue ? 224 : 252;
   const winnerH = 198;
 
@@ -466,7 +451,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
 
-  // Inner top radial gold highlight inside banner
   ctx.save();
   roundedRectPath(ctx, panelX, winnerY, panelW, winnerH, 24);
   ctx.clip();
@@ -488,7 +472,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
   ctx.stroke();
   ctx.restore();
 
-  // Crown medallion sitting near top of winner banner
   drawCrownEmblem(ctx, W / 2, winnerY + 40);
 
   const isTie = model.winners.length > 1;
@@ -517,7 +500,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
   const fittedWinners = truncateText(ctx, winnerNamesText, panelW - 88);
   ctx.fillText(fittedWinners, W / 2, winnerY + 126);
 
-  // Burgundy Wax-Seal Score Pill
   const scorePillText = `${winnerScore} pts`;
   ctx.font = `700 18px ${fonts.sans}`;
   const pillW = Math.max(116, ctx.measureText(scorePillText).width + 40);
@@ -539,7 +521,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
   ctx.fillText(scorePillText, W / 2, pillY + pillH / 2 + 0.5);
   ctx.restore();
 
-  // 5. Final Standings (Antique Parchment Sheet, Top 6)
   const standingsY = winnerY + winnerH + 24;
   const rowCount = Math.max(1, model.standings.length);
   const rowHeight = 49;
@@ -577,7 +558,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
   ctx.stroke();
   ctx.restore();
 
-  // Standings Header
   ctx.save();
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
@@ -597,7 +577,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
 
   drawGoldHairline(ctx, panelX + 32, panelX + panelW - 32, standingsY + 58, 0.9);
 
-  // Standings Rows
   const maxScore = Math.max(1, ...model.standings.map((s) => s.score));
   const listAreaH = standingsH - standingsHeaderH - standingsPadBottom;
   const contentRowsH = rowCount * actualRowHeight + (rowCount - 1) * rowGap;
@@ -626,7 +605,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
 
     const rowMidY = ry + actualRowHeight / 2;
 
-    // Rank Medallion
     const badgeCx = rx + 28;
     ctx.beginPath();
     ctx.arc(badgeCx, rowMidY, 16, 0, Math.PI * 2);
@@ -650,14 +628,12 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
     ctx.fillStyle = entry.isWinner ? '#FFE8A6' : '#F0E5CF';
     ctx.fillText(String(entry.rank), badgeCx, rowMidY + 0.5);
 
-    // Player Name
     ctx.textAlign = 'left';
     ctx.font = `${entry.isWinner ? 700 : 600} 22px ${fonts.sans}`;
     ctx.fillStyle = '#172B27';
     const safeName = truncateText(ctx, entry.name, 420);
     ctx.fillText(safeName, rx + 58, rowMidY + 0.5);
 
-    // Subtle Gold Progress Track (right side before score)
     const barW = 200;
     const barH = 8;
     const barX = rx + rw - 118 - barW - 22;
@@ -679,7 +655,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
     ctx.fillStyle = barGrad;
     ctx.fill();
 
-    // Score
     ctx.textAlign = 'right';
     ctx.font = `700 22px ${fonts.sans}`;
     ctx.fillStyle = entry.isWinner ? '#713D46' : '#2E221A';
@@ -688,7 +663,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
     ctx.restore();
   });
 
-  // 6. Best Clue Showcase (Midnight Sanctuary Panel + Storyteller Card Thumbnail)
   if (model.bestClue) {
     const bestY = standingsY + standingsH + 24;
     const footerTopY = H - 102;
@@ -722,7 +696,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
     let textLeftX = panelX + 42;
     let textMaxW = panelW - 84;
 
-    // Draw storyteller card thumbnail if it loaded cleanly
     if (cardImage) {
       const cardPadY = 26;
       const cardH = bestH - cardPadY * 2;
@@ -762,7 +735,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
       textMaxW = panelX + panelW - textLeftX - 34;
     }
 
-    // Best Clue Metadata Pill + Chapter Tag
     ctx.save();
     const badgeY = bestY + 34;
     const badgeH = 30;
@@ -789,7 +761,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
       : `CHAPTER ${model.bestClue.roundNumber}`;
     ctx.fillText(subTag, textLeftX + badgeW + 16, badgeY + badgeH / 2 + 0.5);
 
-    // Clue Quote Text (auto-sized for readability)
     const quotedClue = `“${model.bestClue.clue}”`;
     let quoteFontSize = quotedClue.length > 68 ? 28 : quotedClue.length > 42 ? 32 : 36;
     ctx.font = `italic 600 ${quoteFontSize}px ${fonts.display}`;
@@ -812,7 +783,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
       ctx.fillText(line, textLeftX, quoteStartY + i * lineHeight);
     });
 
-    // Hairline + Storyteller Attribution
     const attrY = bestY + bestH - 36;
     drawGoldHairline(ctx, textLeftX, textLeftX + Math.min(220, textMaxW), attrY - 22, 0.65);
 
@@ -829,7 +799,6 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
     ctx.restore();
   }
 
-  // 7. Footer: lick-it.vercel.app
   const footerY = H - 76;
   drawGoldHairline(ctx, 130, 370, footerY, 0.72);
   drawGoldHairline(ctx, W - 370, W - 130, footerY, 0.72);

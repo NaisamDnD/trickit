@@ -29,10 +29,6 @@ export interface CardImageSources {
   hasDistinctLocalFallback: boolean;
 }
 
-/**
- * Builds responsive thumbnail/optimized sources and their local `/cards/...`
- * fallback equivalents for a card face.
- */
 export function getCardImageSources(cardId: string): CardImageSources {
   const urls = getCardUrls(cardId);
   const localThumbnailUrl = getLocalCardFallbackUrl(cardId, 'thumbnail');

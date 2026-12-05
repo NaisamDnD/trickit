@@ -39,7 +39,6 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
         onClick={(e) => e.stopPropagation()}
       >
         <ParchmentSheet ornate className="overflow-hidden">
-          {/* Illustrated Ancient Library Banner inside Codex Modal */}
           <div className="relative h-36 sm:h-40 overflow-hidden border-b border-[#B69A62]/65">
             <img
               src="/assets/environments/env-ancient-library.webp"
