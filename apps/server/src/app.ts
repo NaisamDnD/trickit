@@ -23,7 +23,12 @@ import {
   createHttpRateLimitMiddleware,
 } from './rate-limiter.js';
 import { RoomManager, type TypedIO } from './room-manager.js';
-import { createGamePersistence, type GamePersistence } from './supabase.js';
+import {
+  createAccessTokenVerifier,
+  createGamePersistence,
+  type AccessTokenVerifier,
+  type GamePersistence,
+} from './supabase.js';
 
 export interface CreateServerOptions {
   config?: Partial<ServerConfig>;
@@ -32,6 +37,7 @@ export interface CreateServerOptions {
   botBrain?: BotBrain;
   anthropicClient?: BotAnthropicClient;
   persistence?: GamePersistence;
+  verifyAccessToken?: AccessTokenVerifier;
   botDelayMs?: { min: number; max: number };
 }
 
@@ -138,6 +144,23 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
     persistence,
     rateLimiter,
     botBrain,
+  });
+
+  const verifyAccessToken = options.verifyAccessToken ?? createAccessTokenVerifier(config);
+  // A signed-in player proves who they are with their Supabase access token; a bad token just plays as a guest.
+  io.use((socket, next) => {
+    const accessToken = (socket.handshake.auth as Record<string, unknown> | undefined)?.accessToken;
+    if (typeof accessToken !== 'string' || accessToken.length === 0) {
+      next();
+      return;
+    }
+    verifyAccessToken(accessToken).then(
+      (userId) => {
+        socket.data.userId = userId;
+        next();
+      },
+      () => next(),
+    );
   });
 
   io.on('connection', (socket) => {

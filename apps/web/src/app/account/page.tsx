@@ -60,9 +60,9 @@ export default function AccountPage() {
     if (!supabase) return;
 
     void supabase
-      .from('match_participants')
+      .from('game_players')
       .select('id, final_score, placement, created_at')
-      .eq('user_id', identity.supabaseUserId)
+      .eq('player_id', identity.supabaseUserId)
       .order('created_at', { ascending: false })
       .limit(10)
       .then(({ data }) => {

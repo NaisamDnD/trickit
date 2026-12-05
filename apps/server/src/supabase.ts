@@ -5,7 +5,6 @@ import type { ServerConfig } from './config.js';
 export interface PersistCompletedGameInput {
   state: GameState;
   userIdsByPlayerId: ReadonlyMap<string, string>;
-  guestTokensByPlayerId: ReadonlyMap<string, string>;
 }
 
 export interface GamePersistence {
@@ -42,6 +41,31 @@ function isConfiguredServiceKey(key: string | undefined): key is string {
   return key !== 'your-supabase-service-role-key' && key.length >= 16;
 }
 
+export type AccessTokenVerifier = (accessToken: string) => Promise<string | undefined>;
+
+/**
+ * Resolves a Supabase access token to the signed-in user's id. Without Supabase configured, nobody is
+ * signed in, so every token resolves to undefined.
+ */
+export function createAccessTokenVerifier(
+  config: Pick<ServerConfig, 'supabaseUrl' | 'supabaseServiceRoleKey'>,
+): AccessTokenVerifier {
+  if (
+    !isConfiguredSupabaseUrl(config.supabaseUrl) ||
+    !isConfiguredServiceKey(config.supabaseServiceRoleKey)
+  ) {
+    return async () => undefined;
+  }
+  const client = createClient(config.supabaseUrl, config.supabaseServiceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  return async (accessToken) => {
+    const { data, error } = await client.auth.getUser(accessToken);
+    const userId = data.user?.id;
+    return !error && isValidUuid(userId) ? userId : undefined;
+  };
+}
+
 /**
  * Optional server-side Supabase persistence adapter.
  * Gracefully no-ops when SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is unset.
@@ -73,7 +97,7 @@ export function createGamePersistence(
         return;
       }
 
-      const { state, userIdsByPlayerId, guestTokensByPlayerId } = input;
+      const { state, userIdsByPlayerId } = input;
 
       try {
         // Bots are never persisted as real user/guest players or stats
@@ -119,7 +143,6 @@ export function createGamePersistence(
             game_id: gameId,
             player_id:
               registeredUserId && isValidUuid(registeredUserId) ? registeredUserId : null,
-            guest_token: registeredUserId ? null : (guestTokensByPlayerId.get(player.id) ?? null),
             display_name: player.name,
             avatar_id: player.avatar,
             final_score: player.score,

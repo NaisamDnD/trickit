@@ -728,3 +728,52 @@ describe('LICK IT Game Engine', () => {
     });
   });
 });
+
+describe('A seated player leaving mid-round', () => {
+  const rng = createSeededRng(7);
+
+  function inCardSubmission(playerCount: number): GameState {
+    let state = startGame(setupLobby(playerCount), 'p1', { rng });
+    const teller = state.players.find((p) => p.id === state.storytellerId)!;
+    state = submitClue(state, teller.id, teller.hand[0]!, 'Quiet tide', { rng });
+    // One non-storyteller has already submitted
+    const other = state.players.find((p) => p.id !== state.storytellerId)!;
+    const required = playerCount === 3 ? 2 : 1;
+    return submitCards(state, other.id, other.hand.slice(0, required), { rng });
+  }
+
+  it('replays the round with the same storyteller and returns submitted cards when a guesser leaves', () => {
+    const state = inCardSubmission(5);
+    const teller = state.storytellerId!;
+    const leaver = state.players.find((p) => p.id !== teller && !state.submissions[p.id])!;
+
+    const next = removePlayer(state, leaver.id);
+
+    expect(next.phase).toBe('CLUE_SUBMISSION');
+    expect(next.storytellerId).toBe(teller);
+    expect(next.roundNumber).toBe(state.roundNumber);
+    expect(next.submissions).toEqual({});
+    expect(next.players.every((p) => p.hand.length === 6)).toBe(true);
+  });
+
+  it('passes the story to the next seat when the storyteller leaves', () => {
+    const state = inCardSubmission(4);
+    const seats = state.players.map((p) => p.id);
+    const tellerSeat = seats.indexOf(state.storytellerId!);
+
+    const next = removePlayer(state, state.storytellerId!);
+
+    expect(next.phase).toBe('CLUE_SUBMISSION');
+    expect(next.storytellerId).toBe(seats[(tellerSeat + 1) % seats.length]);
+  });
+
+  it('ends the game when fewer than 3 players remain', () => {
+    const state = inCardSubmission(3);
+    const leaver = state.players.find((p) => p.id !== state.storytellerId)!;
+
+    const next = removePlayer(state, leaver.id);
+
+    expect(next.phase).toBe('GAME_RESULTS');
+    expect(next.gameEndReason).toBe('NOT_ENOUGH_PLAYERS');
+  });
+});

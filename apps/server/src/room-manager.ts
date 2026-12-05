@@ -248,17 +248,24 @@ export class RoomManager {
   }
 
   private getClientIp(socket: TypedSocket): string {
-    const forwarded = socket.handshake.headers['x-forwarded-for'];
-    if (typeof forwarded === 'string' && forwarded.trim().length > 0) {
-      return forwarded.split(',')[0]!.trim();
+    const headers = socket.handshake.headers;
+    // Render sits behind Cloudflare, which overwrites cf-connecting-ip; X-Forwarded-For's first entry is
+    // whatever the client sent, so only the last hop (appended by the proxy) is trustworthy.
+    const cfIp = headers['cf-connecting-ip'];
+    if (typeof cfIp === 'string' && cfIp.trim()) {
+      return cfIp.trim();
+    }
+    const forwarded = headers['x-forwarded-for'];
+    if (typeof forwarded === 'string' && forwarded.trim()) {
+      return forwarded.split(',').at(-1)!.trim();
     }
     return socket.handshake.address || socket.id;
   }
 
   private extractAuthenticatedUserId(socket: TypedSocket): string | undefined {
-    const auth = socket.handshake.auth as Record<string, unknown> | undefined;
-    const candidate = auth?.userId;
-    return isValidUuid(candidate) ? candidate : undefined;
+    // Set by the connection middleware only after the Supabase access token was verified.
+    const userId: unknown = socket.data.userId;
+    return isValidUuid(userId) ? userId : undefined;
   }
 
   private checkRateLimit(
@@ -612,37 +619,6 @@ export class RoomManager {
         }
       }
 
-      // Rejoin a started game without a valid token (e.g. new device / cleared storage)
-      // if exactly one disconnected, non-bot seat matches the requested name.
-      const isMidGame =
-        room.state.phase !== 'WAITING_FOR_PLAYERS' &&
-        room.state.phase !== 'LOBBY' &&
-        room.state.phase !== 'GAME_RESULTS';
-
-      if (isMidGame) {
-        const normalizedName = parsed.playerName.trim().toLowerCase();
-        const matchingSeats = room.state.players.filter(
-          (p) =>
-            !p.isBot &&
-            !p.isConnected &&
-            p.name.trim().toLowerCase() === normalizedName,
-        );
-
-        if (matchingSeats.length === 1) {
-          const matchedPlayer = matchingSeats[0]!;
-          const existingSession = room.playersById.get(matchedPlayer.id);
-          if (existingSession) {
-            room.tokenToPlayerId.delete(existingSession.reconnectToken);
-            const rotatedToken = generateReconnectToken();
-            existingSession.reconnectToken = rotatedToken;
-            room.tokenToPlayerId.set(rotatedToken, matchedPlayer.id);
-
-            this.reattachPlayerSession(socket, room, matchedPlayer.id, existingSession, ack);
-            return;
-          }
-        }
-      }
-
       // Fresh join flow
       this.leaveCurrentRoomIfAny(socket);
 
@@ -847,6 +823,7 @@ export class RoomManager {
         this.deleteRoom(room);
       } else {
         this.touchRoom(room);
+        this.schedulePhaseTimers(room);
         this.broadcastRoomState(room);
       }
       if (room.state.settings.visibility === 'public') {
@@ -1051,6 +1028,7 @@ export class RoomManager {
       this.deleteRoom(room);
     } else {
       this.touchRoom(room);
+      this.schedulePhaseTimers(room);
       this.broadcastRoomState(room);
     }
 
@@ -1744,7 +1722,6 @@ export class RoomManager {
 
     const botIds = new Set(room.state.players.filter((p) => p.isBot).map((p) => p.id));
     const userIdsByPlayerId = new Map<string, string>();
-    const guestTokensByPlayerId = new Map<string, string>();
 
     for (const session of room.playersById.values()) {
       if (botIds.has(session.playerId)) {
@@ -1752,8 +1729,6 @@ export class RoomManager {
       }
       if (session.userId) {
         userIdsByPlayerId.set(session.playerId, session.userId);
-      } else {
-        guestTokensByPlayerId.set(session.playerId, session.reconnectToken);
       }
     }
 
@@ -1761,7 +1736,6 @@ export class RoomManager {
     void this.persistence.persistCompletedGame({
       state: room.state,
       userIdsByPlayerId,
-      guestTokensByPlayerId,
     });
   }
 

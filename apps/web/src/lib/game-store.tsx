@@ -23,6 +23,7 @@ import type {
 } from '@lick-it/shared';
 import { loadCardManifest, preloadCards } from './cards';
 import { getServerUrl, SLOW_CONNECT_THRESHOLD_MS } from './server-wake';
+import { getSupabaseClient } from './supabase';
 import {
   clearRoomReconnectToken,
   getRoomReconnectToken,
@@ -212,8 +213,17 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       reconnectionAttempts: Infinity,
       reconnectionDelay: 800,
       reconnectionDelayMax: 5000,
-      auth: {
-        playerToken: localId.playerToken,
+      // Read on every (re)connect so the server always verifies the current, unexpired sign-in.
+      auth: (cb) => {
+        const supabase = getSupabaseClient();
+        if (!supabase) {
+          cb({ playerToken: localId.playerToken });
+          return;
+        }
+        void supabase.auth.getSession().then(
+          ({ data }) => cb({ playerToken: localId.playerToken, accessToken: data.session?.access_token }),
+          () => cb({ playerToken: localId.playerToken }),
+        );
       },
     });
 
@@ -344,7 +354,19 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       pushToast(payload.message, 'error');
     });
 
+    // Reconnect when the signed-in user changes so the server picks up the new identity. Supabase
+    // re-emits SIGNED_IN on tab focus, so compare user ids rather than reacting to events.
+    let authUserId: string | null | undefined;
+    const authListener = getSupabaseClient()?.auth.onAuthStateChange((_event, session) => {
+      const nextUserId = session?.user.id ?? null;
+      if (authUserId !== undefined && nextUserId !== authUserId) {
+        socket.disconnect().connect();
+      }
+      authUserId = nextUserId;
+    });
+
     return () => {
+      authListener?.data.subscription.unsubscribe();
       socket.disconnect();
       socketRef.current = null;
     };

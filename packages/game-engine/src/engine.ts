@@ -99,10 +99,11 @@ export const VALID_PHASE_TRANSITIONS: Record<GamePhase, readonly GamePhase[]> = 
   LOBBY: ['WAITING_FOR_PLAYERS', 'ROUND_START'],
   ROUND_START: ['STORYTELLER_SELECTION', 'GAME_RESULTS'],
   STORYTELLER_SELECTION: ['CLUE_SUBMISSION'],
-  CLUE_SUBMISSION: ['CARD_SUBMISSION'],
-  CARD_SUBMISSION: ['CARD_REVEAL'],
-  CARD_REVEAL: ['VOTING'],
-  VOTING: ['SCORE_CALCULATION'],
+  // ROUND_START / GAME_RESULTS from the mid-round phases: a player left and the round restarts or ends.
+  CLUE_SUBMISSION: ['CARD_SUBMISSION', 'ROUND_START', 'GAME_RESULTS'],
+  CARD_SUBMISSION: ['CARD_REVEAL', 'ROUND_START', 'GAME_RESULTS'],
+  CARD_REVEAL: ['VOTING', 'ROUND_START', 'GAME_RESULTS'],
+  VOTING: ['SCORE_CALCULATION', 'ROUND_START', 'GAME_RESULTS'],
   SCORE_CALCULATION: ['ROUND_RESULTS'],
   ROUND_RESULTS: ['ROUND_START', 'GAME_RESULTS'],
   GAME_RESULTS: ['LOBBY', 'WAITING_FOR_PLAYERS', 'ROUND_START'],
@@ -338,6 +339,7 @@ export function removePlayer(state: GameState, playerId: string): GameState {
     throw new GameError('PLAYER_NOT_FOUND', 'Player not found in room.');
   }
 
+  const storytellerIdBefore = next.storytellerId;
   const [removed] = next.players.splice(idx, 1);
 
   // Reassign seat indices cleanly
@@ -362,7 +364,71 @@ export function removePlayer(state: GameState, playerId: string): GameState {
     transitionTo(next, 'WAITING_FOR_PLAYERS');
   }
 
+  if (removed && !removed.isSpectator) {
+    settleRoundAfterDeparture(next, removed, storytellerIdBefore);
+  }
+
   return next;
+}
+
+const MID_ROUND_PHASES: ReadonlySet<GamePhase> = new Set([
+  'CLUE_SUBMISSION',
+  'CARD_SUBMISSION',
+  'CARD_REVEAL',
+  'VOTING',
+]);
+
+/**
+ * A seated player left during a game. Submissions and the required card count depend on who is
+ * seated, so a round in progress cannot finish: hand submitted cards back and replay the round
+ * (same storyteller, or the next seat if the storyteller left), or end the game below the minimum.
+ */
+function settleRoundAfterDeparture(
+  state: GameState,
+  removed: InternalPlayer,
+  storytellerIdBefore: string | null,
+): void {
+  const midRound = MID_ROUND_PHASES.has(state.phase);
+  if (!midRound && state.phase !== 'ROUND_RESULTS') {
+    return;
+  }
+
+  state.discardPile.push(...removed.hand, ...(state.submissions[removed.id] ?? []));
+
+  const activePlayers = getActivePlayers(state);
+  if (activePlayers.length < MIN_PLAYERS) {
+    if (midRound) {
+      returnSubmittedCards(state, removed.id);
+    }
+    finalizeGame(state, 'NOT_ENOUGH_PLAYERS');
+    return;
+  }
+
+  if (!midRound) {
+    return;
+  }
+
+  returnSubmittedCards(state, removed.id);
+
+  const tellerSeat = activePlayers.findIndex((p) => p.id === storytellerIdBefore);
+  // The storyteller left: the player now in their slot tells next. Otherwise the same storyteller retells.
+  const replaySeat = tellerSeat >= 0 ? tellerSeat : state.storytellerIndex % activePlayers.length;
+  state.storytellerIndex = (replaySeat - 1 + activePlayers.length) % activePlayers.length;
+  state.roundNumber -= 1;
+  beginNextRoundInternal(state, Date.now());
+}
+
+function returnSubmittedCards(state: GameState, removedId: string): void {
+  for (const [ownerId, cardIds] of Object.entries(state.submissions)) {
+    if (ownerId === removedId) continue;
+    const owner = state.players.find((p) => p.id === ownerId);
+    if (owner) {
+      owner.hand.push(...cardIds);
+    } else {
+      state.discardPile.push(...cardIds);
+    }
+  }
+  state.submissions = {};
 }
 
 export function setPlayerConnected(

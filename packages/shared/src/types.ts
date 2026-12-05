@@ -137,7 +137,7 @@ export interface RoundSummary {
   scoreBreakdowns: RoundScoreBreakdown[];
 }
 
-export type GameEndReason = 'WINNING_SCORE' | 'MAX_ROUNDS' | 'DECK_EXHAUSTED' | 'MANUAL' | null;
+export type GameEndReason = 'WINNING_SCORE' | 'MAX_ROUNDS' | 'DECK_EXHAUSTED' | 'MANUAL' | 'NOT_ENOUGH_PLAYERS' | null;
 
 export interface SanitizedGameState {
   roomId: string;
