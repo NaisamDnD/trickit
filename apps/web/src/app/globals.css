@@ -20,16 +20,6 @@
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
 
-  /* Backward-compatible semantic aliases */
-  --color-canvas: var(--parchment);
-  --color-surface: var(--parchment-light);
-  --color-plum: var(--ink-muted);
-  --color-card-back: var(--midnight-blue);
-  --color-coral: var(--burgundy);
-  --color-teal: var(--woodland);
-  --color-lavender: var(--gold);
-  --color-sand: var(--aged-paper);
-
   /* Expressive Fantasy Typography */
   --font-fantasy: var(--font-fantasy), "Cinzel", Georgia, serif;
   --font-display: var(--font-display), "Fraunces", Georgia, "Times New Roman", serif;
@@ -60,18 +50,6 @@
   --ink-muted: #5F4D3E;
   --firefly: #F5CE78;
   --enchanted-teal: #4EA898;
-
-  /* Legacy CSS variable aliases */
-  --bg-canvas: var(--parchment);
-  --bg-surface: var(--parchment-light);
-  --ink-primary: var(--ink);
-  --ink-secondary: var(--ink-muted);
-  --card-back-bg: var(--midnight-blue);
-  --accent-coral: var(--burgundy);
-  --accent-gold: var(--gold);
-  --accent-teal: var(--woodland);
-  --accent-lavender: var(--gold);
-  --border-sand: var(--aged-paper);
 
   /* Radii */
   --radius-sm: 10px;

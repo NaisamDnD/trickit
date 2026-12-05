@@ -5,12 +5,8 @@ import {
   type RoundSummary,
   type ScoringOutcome,
 } from '@lick-it/shared';
-import {
-  buildShareResultsModel,
-  pickBestClue,
-  SHARE_CARD_FILENAME,
-  shareOrDownloadGameResults,
-} from './share-results';
+import { buildShareResultsModel, pickBestClue } from './share-results-model';
+import { SHARE_CARD_FILENAME, shareOrDownloadGameResults } from './share-results';
 
 function makePlayer(overrides: Partial<PlayerPublicState> & { id: string }): PlayerPublicState {
   return {

@@ -1,27 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { useReducedMotion } from 'framer-motion';
-
-function useEffectiveReducedMotion(): boolean {
-  const osReduced = useReducedMotion();
-  const [prefReduced, setPrefReduced] = useState(false);
-
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const readAttr = () =>
-      setPrefReduced(document.documentElement.dataset.reducedMotion === 'true');
-    readAttr();
-    const observer = new MutationObserver(readAttr);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['data-reduced-motion'],
-    });
-    return () => observer.disconnect();
-  }, []);
-
-  return Boolean(osReduced || prefReduced);
-}
+import React from 'react';
+import { useReducedMotion } from '@/lib/app-providers';
 
 export interface BotThinkingBadgeProps {
   /** 'light' fits parchment sheets; 'dark' fits midnight panels & velvet tabletops */
@@ -39,7 +19,7 @@ export function BotThinkingBadge({
   reducedMotion: reducedMotionProp,
   className = '',
 }: BotThinkingBadgeProps) {
-  const detectedReducedMotion = useEffectiveReducedMotion();
+  const detectedReducedMotion = useReducedMotion();
   const reducedMotion = reducedMotionProp ?? detectedReducedMotion;
 
   const isLight = tone === 'light';

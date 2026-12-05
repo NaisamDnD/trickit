@@ -1,14 +1,7 @@
-'use client';
-
-import { safeLocalStorageGet, safeLocalStorageSet } from './storage';
-
-const STORAGE_KEY_MUSIC_ENABLED = 'lickit:music:enabled';
-const STORAGE_KEY_MUSIC_VOLUME = 'lickit:music:volume';
+import { clampVolume, DEFAULT_PREFERENCES } from './preferences';
 
 export const SOUNDTRACK_SRC = '/audio/the-map-unfolds.mp3';
 export const SOUNDTRACK_TITLE = 'The Map Unfolds';
-export const DEFAULT_MUSIC_ENABLED = true;
-export const DEFAULT_MUSIC_VOLUME = 0.18;
 
 export interface MusicSettings {
   enabled: boolean;
@@ -24,32 +17,11 @@ const UNLOCK_EVENTS: Array<keyof DocumentEventMap> = [
 
 let audioEl: HTMLAudioElement | null = null;
 let unlockAttached = false;
-let desiredEnabled = DEFAULT_MUSIC_ENABLED;
-let desiredVolume = DEFAULT_MUSIC_VOLUME;
+let desiredEnabled = DEFAULT_PREFERENCES.musicEnabled;
+let desiredVolume = DEFAULT_PREFERENCES.musicVolume;
 let syncGeneration = 0;
 let hasSyncedOnce = false;
 let userInteracted = false;
-
-export function getMusicSettings(): MusicSettings {
-  const rawEnabled = safeLocalStorageGet(STORAGE_KEY_MUSIC_ENABLED);
-  const enabled = rawEnabled === null ? DEFAULT_MUSIC_ENABLED : rawEnabled === 'true';
-
-  const rawVol = safeLocalStorageGet(STORAGE_KEY_MUSIC_VOLUME);
-  const parsed = rawVol !== null ? Number.parseFloat(rawVol) : DEFAULT_MUSIC_VOLUME;
-  const volume = Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : DEFAULT_MUSIC_VOLUME;
-
-  return { enabled, volume };
-}
-
-export function setMusicSettings(settings: Partial<MusicSettings>): void {
-  if (settings.enabled !== undefined) {
-    safeLocalStorageSet(STORAGE_KEY_MUSIC_ENABLED, String(settings.enabled));
-  }
-  if (settings.volume !== undefined) {
-    const clamped = Math.min(1, Math.max(0, settings.volume));
-    safeLocalStorageSet(STORAGE_KEY_MUSIC_VOLUME, String(clamped));
-  }
-}
 
 function ensureAudio(): HTMLAudioElement | null {
   if (typeof window === 'undefined') return null;
@@ -143,7 +115,7 @@ export function syncBackgroundMusic(
   syncGeneration += 1;
   const gen = syncGeneration;
   desiredEnabled = settings.enabled;
-  desiredVolume = Math.min(1, Math.max(0, settings.volume));
+  desiredVolume = clampVolume(settings.volume);
 
   if (typeof window === 'undefined') return;
 
@@ -187,8 +159,8 @@ export function stopBackgroundMusic(): void {
 export function __resetMusicStateForTests(): void {
   detachUnlockListeners();
   audioEl = null;
-  desiredEnabled = DEFAULT_MUSIC_ENABLED;
-  desiredVolume = DEFAULT_MUSIC_VOLUME;
+  desiredEnabled = DEFAULT_PREFERENCES.musicEnabled;
+  desiredVolume = DEFAULT_PREFERENCES.musicVolume;
   syncGeneration = 0;
   hasSyncedOnce = false;
   userInteracted = false;

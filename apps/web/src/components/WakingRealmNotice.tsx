@@ -1,9 +1,9 @@
 'use client';
 
 import React from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { Flame } from 'lucide-react';
-import { useGame } from '@/lib/game-store';
+import { useReducedMotion } from '@/lib/app-providers';
 import { AmbientFireflies, RealmBackdrop } from './FantasyAtmosphere';
 import { ChapterDivider, MidnightPanel } from './StorybookOrnaments';
 
@@ -22,9 +22,7 @@ export function WakingRealmNotice({
   onCancel,
   className = '',
 }: WakingRealmNoticeProps) {
-  const osReducedMotion = useReducedMotion();
-  const { preferences } = useGame();
-  const reducedMotion = Boolean(osReducedMotion) || preferences.reducedMotion;
+  const reducedMotion = useReducedMotion();
 
   const dots = (
     <span aria-hidden="true" className="inline-flex items-center gap-1 ml-1 align-middle">
@@ -60,7 +58,7 @@ export function WakingRealmNotice({
                 reducedMotion ? 'opacity-70' : 'animate-lantern-glow'
               }`}
             />
-            <motion.img
+            <m.img
               src="/assets/characters/vesper-thinking.webp"
               alt="Vesper lighting the realm lanterns"
               className="relative z-10 w-28 sm:w-36 h-auto drop-shadow-[0_14px_26px_rgba(4,10,16,0.75)] select-none"

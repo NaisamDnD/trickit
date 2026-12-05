@@ -1,5 +1,3 @@
-'use client';
-
 import { CARD_DECK_VERSION, getCardUrls } from './cards';
 
 const LOCAL_CARD_BASE_PATH = '/cards';

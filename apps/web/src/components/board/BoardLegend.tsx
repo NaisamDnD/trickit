@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { ArrowUp, BookOpen, ChevronDown, ChevronUp, Crown, Sparkles, WifiOff } from 'lucide-react';
 import type { GamePhase, PlayerPublicState, RoundSummary } from '@lick-it/shared';
 import { isBotThinking } from '@/lib/bot-thinking';
@@ -163,7 +163,7 @@ export function BoardLegend({
                   </span>
                 )}
                 {delta !== undefined && delta > 0 && (
-                  <motion.span
+                  <m.span
                     key={`${lastRoundSummary?.roundNumber}-${player.id}-${delta}`}
                     initial={{ scale: 0.7, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
@@ -171,7 +171,7 @@ export function BoardLegend({
                     className="font-code rounded-full bg-[#202A46] border border-[#D4BA82]/65 px-1.5 py-0.5 text-[10px] font-bold text-[#FFE592]"
                   >
                     +{delta}
-                  </motion.span>
+                  </m.span>
                 )}
                 <span className="font-code text-xs sm:text-sm font-extrabold text-[#2E221A] min-w-[2.2ch] text-right">
                   {player.score}

@@ -12,6 +12,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { DEFAULT_AVATAR_ID } from '@lick-it/shared';
+import { usePreferences } from '@/lib/app-providers';
 import { useGame } from '@/lib/game-store';
 import { SOUNDTRACK_TITLE } from '@/lib/music';
 import { playSound, type SoundEffect } from '@/lib/sound';
@@ -33,7 +34,8 @@ const PREVIEW_SOUNDS: { effect: SoundEffect; label: string }[] = [
 ];
 
 export default function SettingsPage() {
-  const { preferences, updatePreferences, identity } = useGame();
+  const { preferences, updatePreferences } = usePreferences();
+  const { identity } = useGame();
 
   return (
     <PageTurnShell

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { STORAGE_KEYS } from '../src/lib/storage';
 
 function attachErrorCollector(page: Page): { errors: string[] } {
   const errors: string[] = [];
@@ -38,8 +39,8 @@ async function assertNoHorizontalOverflow(page: Page, routeLabel: string): Promi
 }
 
 // The first-game guide is a modal; tests act as returning players so it doesn't block clicks.
-function skipFirstGameGuide() {
-  window.localStorage.setItem('lickit:guide:v1', '1');
+function skipFirstGameGuide(key: string) {
+  window.localStorage.setItem(key, '1');
 }
 
 test.describe('LICK IT End-to-End Browser Suite', () => {
@@ -87,7 +88,9 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
     const ctx1 = await browser.newContext();
     const ctx2 = await browser.newContext();
     const ctx3 = await browser.newContext();
-    for (const ctx of [ctx1, ctx2, ctx3]) await ctx.addInitScript(skipFirstGameGuide);
+    for (const ctx of [ctx1, ctx2, ctx3]) {
+      await ctx.addInitScript(skipFirstGameGuide, STORAGE_KEYS.firstGameGuide);
+    }
 
     const p1 = await ctx1.newPage();
     const p2 = await ctx2.newPage();
@@ -254,7 +257,7 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
       viewport: { width: 390, height: 844 },
       hasTouch: true,
     });
-    await context.addInitScript(skipFirstGameGuide);
+    await context.addInitScript(skipFirstGameGuide, STORAGE_KEYS.firstGameGuide);
     const page = await context.newPage();
     const { errors } = attachErrorCollector(page);
 

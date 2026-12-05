@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { LazyMotion, domAnimation, m } from 'framer-motion';
+import { m } from 'framer-motion';
 import {
   ArrowRight,
   BookOpen,
@@ -41,7 +41,6 @@ import {
   AmbientFireflies,
   RealmBackdrop,
   VesperGuide,
-  useAppReducedMotion,
 } from '@/components/FantasyAtmosphere';
 import { HowToPlayModal } from '@/components/HowToPlayModal';
 import { WakingRealmNotice } from '@/components/WakingRealmNotice';
@@ -52,7 +51,8 @@ import {
   getCardThumbnailUrl,
 } from '@/lib/cards';
 import { getLocalCardFallbackUrl } from '@/lib/card-fallback';
-import { wakeServer } from '@/lib/server-wake';
+import { useReducedMotion } from '@/lib/app-providers';
+import { useServerReachability, wakeServer } from '@/lib/server-reachability';
 
 const SHOWCASE_CARDS = [
   { id: 'card_001', rotate: -18, y: 26, z: 1, floatDelay: 0 },
@@ -108,7 +108,8 @@ const SCRIM_FEATHER =
 
 export default function HomePage() {
   const router = useRouter();
-  const prefersReducedMotion = useAppReducedMotion();
+  const prefersReducedMotion = useReducedMotion();
+  const { isSlowConnecting } = useServerReachability();
   const {
     identity,
     identityLoaded,
@@ -116,7 +117,6 @@ export default function HomePage() {
     createRoom,
     joinRoom,
     connectionStatus,
-    isSlowConnecting,
     waitForConnection,
   } = useGame();
 
@@ -268,7 +268,6 @@ export default function HomePage() {
         </div>
       )}
 
-      <LazyMotion features={domAnimation}>
       <PageTurnShell chapterKey="home" className="overflow-x-hidden">
         {/* ============================================================
             REALM I — THE ENCHANTED KINGDOM PORTAL (Full Fantasy Hero)
@@ -1026,7 +1025,6 @@ export default function HomePage() {
           </div>
         </section>
       </PageTurnShell>
-      </LazyMotion>
 
       <HowToPlayModal open={howToOpen} onClose={() => setHowToOpen(false)} />
     </>

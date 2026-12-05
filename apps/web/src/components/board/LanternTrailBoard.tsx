@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { m } from 'framer-motion';
+import { useReducedMotion } from '@/lib/app-providers';
 import { Crown, Flag, Sparkles } from 'lucide-react';
 import type { GamePhase, PlayerPublicState, RoundSummary } from '@lick-it/shared';
 import { playSound } from '@/lib/sound';
@@ -60,26 +61,6 @@ const BOARD_FIREFLIES = [
   { left: '46%', top: '12%', size: 3.5, dur: '7.9s', delay: '1.9s', color: '#FFF8E8' },
 ] as const;
 
-function useEffectiveReducedMotion(): boolean {
-  const osReduced = useReducedMotion();
-  const [prefReduced, setPrefReduced] = useState(false);
-
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const readAttr = () =>
-      setPrefReduced(document.documentElement.dataset.reducedMotion === 'true');
-    readAttr();
-    const observer = new MutationObserver(readAttr);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['data-reduced-motion'],
-    });
-    return () => observer.disconnect();
-  }, []);
-
-  return Boolean(osReduced || prefReduced);
-}
-
 function buildScoreMap(players: PlayerPublicState[]): Record<string, number> {
   const map: Record<string, number> = {};
   for (const p of players) {
@@ -104,7 +85,7 @@ export function LanternTrailBoard({
   onHighlightPlayer,
   onRankChanges,
 }: LanternTrailBoardProps) {
-  const reducedMotion = useEffectiveReducedMotion();
+  const reducedMotion = useReducedMotion();
   const svgUid = React.useId().replace(/:/g, '');
   const discShadowId = `${svgUid}-disc-shadow`;
   const stoneRegularId = `${svgUid}-stone-regular`;
@@ -463,7 +444,7 @@ export function LanternTrailBoard({
 
       {/* Celebratory Winner Banner in the Starry Sky during GAME_RESULTS */}
       {isGameResults && winnerPlayers.length > 0 && (
-        <motion.div
+        <m.div
           initial={reducedMotion ? false : { opacity: 0, y: -10, scale: 0.92 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
@@ -478,7 +459,7 @@ export function LanternTrailBoard({
             </span>
             <Sparkles className="h-3 w-3 shrink-0 text-[#FFE592]" />
           </div>
-        </motion.div>
+        </m.div>
       )}
 
       {/* SVG Trail Thread & Carved Stone Medallions (0–30) */}

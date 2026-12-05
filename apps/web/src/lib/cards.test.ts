@@ -1,13 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  __resetCardManifestForTests,
-  getCardBaseUrl,
-  getCardThumbnailUrl,
-  getCardUrls,
-  isUsingLocalCardFallback,
-  loadCardManifest,
-} from './cards';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CARD_COUNT } from './deck';
 
 const SAMPLE_MANIFEST = {
@@ -35,24 +27,22 @@ const SAMPLE_MANIFEST = {
 };
 
 describe('cards manifest loader & L8 local fallback', () => {
-  const originalBase = process.env.NEXT_PUBLIC_CARD_BASE_URL;
-
-  beforeEach(() => {
-    __resetCardManifestForTests();
-  });
+  // Fresh module per test: the base URL is read at import and the manifest cache is module state.
+  async function importCards(cardBaseUrl = '') {
+    vi.resetModules();
+    vi.stubEnv('NEXT_PUBLIC_CARD_BASE_URL', cardBaseUrl);
+    return import('./cards');
+  }
 
   afterEach(() => {
-    __resetCardManifestForTests();
     vi.unstubAllGlobals();
-    if (originalBase === undefined) {
-      delete process.env.NEXT_PUBLIC_CARD_BASE_URL;
-    } else {
-      process.env.NEXT_PUBLIC_CARD_BASE_URL = originalBase;
-    }
+    vi.unstubAllEnvs();
   });
 
   it('uses local /cards URLs for all cards when the remote manifest fails (L8)', async () => {
-    process.env.NEXT_PUBLIC_CARD_BASE_URL = 'https://cdn.example.com/cards';
+    const { getCardThumbnailUrl, getCardUrls, loadCardManifest } = await importCards(
+      'https://cdn.example.com/cards',
+    );
 
     const fetchMock = vi.fn(async (url: string) => {
       if (url.startsWith('https://cdn.example.com/')) {
@@ -71,9 +61,6 @@ describe('cards manifest loader & L8 local fallback', () => {
 
     const map = await loadCardManifest();
 
-    expect(isUsingLocalCardFallback()).toBe(true);
-    expect(getCardBaseUrl()).toBe('/cards');
-
     const card1 = map.get('card_001');
     expect(card1?.optimizedUrl).toBe('/cards/optimized/card_001.webp?v=abcdef12');
     expect(card1?.thumbnailUrl).toBe('/cards/thumbnails/card_001.webp?v=abcdef12');
@@ -91,7 +78,9 @@ describe('cards manifest loader & L8 local fallback', () => {
   });
 
   it('pins to local URLs even when remote manifest throws a network error', async () => {
-    process.env.NEXT_PUBLIC_CARD_BASE_URL = 'https://offline-cdn.example.com/cards';
+    const { getCardUrls, loadCardManifest } = await importCards(
+      'https://offline-cdn.example.com/cards',
+    );
 
     const fetchMock = vi.fn(async (url: string) => {
       if (url.startsWith('https://offline-cdn.example.com/')) {
@@ -102,12 +91,11 @@ describe('cards manifest loader & L8 local fallback', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(loadCardManifest()).rejects.toThrow(/Failed to load card manifest/);
-    expect(isUsingLocalCardFallback()).toBe(true);
     expect(getCardUrls('card_007').thumbnailUrl).toMatch(/^\/cards\/thumbnails\/card_007\.webp\?v=/);
   });
 
   it('memoizes loadCardManifest so repeated/concurrent calls fetch once (F10)', async () => {
-    delete process.env.NEXT_PUBLIC_CARD_BASE_URL;
+    const { loadCardManifest } = await importCards();
 
     const fetchMock = vi.fn(async () => ({
       ok: true,

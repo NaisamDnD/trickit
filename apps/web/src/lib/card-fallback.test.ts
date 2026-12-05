@@ -1,18 +1,19 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { getCardImageSources, getLocalCardFallbackUrl } from './card-fallback';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+// Fresh modules per test: the card base URL is read when lib/env is imported.
+async function importCardFallback(cardBaseUrl = '') {
+  vi.resetModules();
+  vi.stubEnv('NEXT_PUBLIC_CARD_BASE_URL', cardBaseUrl);
+  return import('./card-fallback');
+}
 
 describe('card-fallback helpers', () => {
-  const originalBase = process.env.NEXT_PUBLIC_CARD_BASE_URL;
-
   afterEach(() => {
-    if (originalBase === undefined) {
-      delete process.env.NEXT_PUBLIC_CARD_BASE_URL;
-    } else {
-      process.env.NEXT_PUBLIC_CARD_BASE_URL = originalBase;
-    }
+    vi.unstubAllEnvs();
   });
 
-  it('builds sanitized deterministic local fallback URLs', () => {
+  it('builds sanitized deterministic local fallback URLs', async () => {
+    const { getLocalCardFallbackUrl } = await importCardFallback();
     expect(getLocalCardFallbackUrl('card_042', 'thumbnail')).toMatch(
       /^\/cards\/thumbnails\/card_042\.webp\?v=/,
     );
@@ -21,8 +22,8 @@ describe('card-fallback helpers', () => {
     );
   });
 
-  it('produces 320w/800w srcSet and distinct local fallback when remote CDN base is set', () => {
-    process.env.NEXT_PUBLIC_CARD_BASE_URL = 'https://cdn.example.com/cards/';
+  it('produces 320w/800w srcSet and distinct local fallback when remote CDN base is set', async () => {
+    const { getCardImageSources } = await importCardFallback('https://cdn.example.com/cards/');
     const sources = getCardImageSources('card_007');
 
     expect(sources.thumbnailUrl).toMatch(
@@ -40,8 +41,8 @@ describe('card-fallback helpers', () => {
     );
   });
 
-  it('marks hasDistinctLocalFallback false when already serving from local /cards', () => {
-    delete process.env.NEXT_PUBLIC_CARD_BASE_URL;
+  it('marks hasDistinctLocalFallback false when already serving from local /cards', async () => {
+    const { getCardImageSources } = await importCardFallback();
     const sources = getCardImageSources('card_007');
     expect(sources.hasDistinctLocalFallback).toBe(false);
   });

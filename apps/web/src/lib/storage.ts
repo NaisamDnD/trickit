@@ -1,4 +1,16 @@
-'use client';
+/** Every localStorage key the app uses; the privacy page describes what each one holds. */
+export const STORAGE_KEYS = {
+  identityName: 'lickit:identity:name',
+  identityAvatar: 'lickit:identity:avatar',
+  roomReconnectTokens: 'lickit:room:reconnectTokens',
+  soundMuted: 'lickit:sound:muted',
+  soundVolume: 'lickit:sound:volume',
+  musicEnabled: 'lickit:music:enabled',
+  musicVolume: 'lickit:music:volume',
+  reducedMotion: 'lickit:pref:reducedMotion',
+  highContrast: 'lickit:pref:highContrast',
+  firstGameGuide: 'lickit:guide:v1',
+} as const;
 
 /**
  * Safe wrappers around `window.localStorage` so private browsing, disabled storage,

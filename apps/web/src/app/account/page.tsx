@@ -15,6 +15,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { AVATAR_PRESETS, DEFAULT_AVATAR_ID, DISPLAY_NAME_MAX_LENGTH } from '@lick-it/shared';
+import { useToast } from '@/lib/app-providers';
 import { useGame } from '@/lib/game-store';
 import {
   clearLocalIdentityOnSignOut,
@@ -70,7 +71,8 @@ function extractRoomCode(games: RawGamePlayerRow['games']): string | null {
 }
 
 export default function AccountPage() {
-  const { identity, updateIdentity, refreshIdentityFromAuth, pushToast } = useGame();
+  const { identity, updateIdentity, refreshIdentityFromAuth } = useGame();
+  const pushToast = useToast();
   const supabaseEnabled = isSupabaseConfigured();
 
   const [displayName, setDisplayName] = useState(identity.displayName);

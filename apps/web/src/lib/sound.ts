@@ -1,5 +1,3 @@
-'use client';
-
 export type SoundEffect =
   | 'cardSelect'
   | 'cardSubmit'
@@ -12,10 +10,7 @@ export type SoundEffect =
   | 'tokenHop'
   | 'yourTurn';
 
-import { safeLocalStorageGet, safeLocalStorageSet } from './storage';
-
-const STORAGE_KEY_MUTE = 'lickit:sound:muted';
-const STORAGE_KEY_VOLUME = 'lickit:sound:volume';
+import { loadPreferences } from './preferences';
 
 let audioCtx: AudioContext | null = null;
 
@@ -32,28 +27,6 @@ function getAudioContext(): AudioContext | null {
     void audioCtx.resume().catch(() => {});
   }
   return audioCtx;
-}
-
-export function getSoundSettings(): { muted: boolean; volume: number } {
-  if (typeof window === 'undefined') {
-    return { muted: false, volume: 0.65 };
-  }
-  const muted = safeLocalStorageGet(STORAGE_KEY_MUTE) === 'true';
-  const rawVol = safeLocalStorageGet(STORAGE_KEY_VOLUME);
-  const parsed = rawVol !== null ? Number.parseFloat(rawVol) : 0.65;
-  const volume = Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : 0.65;
-  return { muted, volume };
-}
-
-export function setSoundSettings(settings: { muted?: boolean; volume?: number }): void {
-  if (typeof window === 'undefined') return;
-  if (settings.muted !== undefined) {
-    safeLocalStorageSet(STORAGE_KEY_MUTE, String(settings.muted));
-  }
-  if (settings.volume !== undefined) {
-    const clamped = Math.min(1, Math.max(0, settings.volume));
-    safeLocalStorageSet(STORAGE_KEY_VOLUME, String(clamped));
-  }
 }
 
 function playTone(
@@ -90,7 +63,7 @@ function playTone(
  * Zero external or copyrighted audio files.
  */
 export function playSound(effect: SoundEffect, forceUnmuted = false): void {
-  const { muted, volume } = getSoundSettings();
+  const { muted, volume } = loadPreferences();
   if ((muted && !forceUnmuted) || volume <= 0.001) return;
 
   const ctx = getAudioContext();

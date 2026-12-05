@@ -4,7 +4,8 @@ import { Cinzel, Fraunces, Manrope } from 'next/font/google';
 import { MAX_PLAYERS, MIN_PLAYERS } from '@lick-it/shared';
 import { CARD_COUNT } from '@/lib/deck';
 import './globals.css';
-import { GameProvider } from '@/lib/game-store';
+import { SITE_URL } from '@/lib/env';
+import { Providers } from './providers';
 import { Navbar } from '@/components/Navbar';
 import { Analytics } from '@vercel/analytics/next';
 
@@ -30,13 +31,8 @@ const manrope = Manrope({
   display: 'swap',
 });
 
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-  process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-  'https://lick-it.vercel.app';
-
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: 'LICK IT — Realm of Whispered Tales',
     template: '%s | LICK IT',
@@ -96,7 +92,7 @@ export default function RootLayout({
       className={`${cinzel.variable} ${fraunces.variable} ${manrope.variable}`}
     >
       <body className="antialiased min-h-viewport flex flex-col bg-[#0D1B18] text-[#F0E5CF]">
-        <GameProvider>
+        <Providers>
           <Navbar />
           <main className="flex-1 flex flex-col">{children}</main>
           <footer className="relative z-10 border-t border-[#D4BA82]/20 bg-[#0A1513]/92 px-safe-inset">
@@ -126,7 +122,7 @@ export default function RootLayout({
               </nav>
             </div>
           </footer>
-        </GameProvider>
+        </Providers>
         {/* The analytics script is only served on Vercel deployments. */}
         {process.env.VERCEL && <Analytics />}
       </body>

@@ -1,6 +1,5 @@
-'use client';
-
 import type { CardAsset } from '@lick-it/shared';
+import { CARD_BASE_URL } from './env';
 
 interface CardManifest {
   version: number;
@@ -27,18 +26,9 @@ let cachedMap: Map<string, CardUrlEntry> | null = null;
 let forceLocalFallback = false;
 const preloadedUrls = new Set<string>();
 
-/**
- * Returns the configured card asset base URL.
- * When NEXT_PUBLIC_CARD_BASE_URL is set (e.g.
- * https://<project>.supabase.co/storage/v1/object/public/cards), trailing
- * slashes are stripped and card URLs resolve against that base.
- * When unset—or after a remote manifest failure (L8)—defaults to `/cards`.
- */
-export function getCardBaseUrl(): string {
-  if (forceLocalFallback) return LOCAL_CARD_BASE_PATH;
-  const configured = process.env.NEXT_PUBLIC_CARD_BASE_URL?.trim();
-  if (!configured) return LOCAL_CARD_BASE_PATH;
-  return configured.replace(/\/+$/, '');
+/** Remote card base when configured; `/cards` when unset or after a remote manifest failure. */
+function getCardBaseUrl(): string {
+  return forceLocalFallback || !CARD_BASE_URL ? LOCAL_CARD_BASE_PATH : CARD_BASE_URL;
 }
 
 /**
@@ -46,7 +36,7 @@ export function getCardBaseUrl(): string {
  * `thumbnails/card_001.webp`) against the configured card base URL.
  * Absolute http(s) URLs are returned unchanged unless forced to local fallback.
  */
-export function resolveCardAssetUrl(assetPath: string, useLocal = false): string {
+function resolveCardAssetUrl(assetPath: string, useLocal = false): string {
   const localOnly = useLocal || forceLocalFallback;
   if (/^https?:\/\//i.test(assetPath)) {
     if (!localOnly) return assetPath;
@@ -135,13 +125,6 @@ export async function loadCardManifest(): Promise<Map<string, CardUrlEntry>> {
 }
 
 /**
- * Returns whether remote card fetches have fallen back to local `/cards` URLs.
- */
-export function isUsingLocalCardFallback(): boolean {
-  return forceLocalFallback;
-}
-
-/**
  * Synchronous URL resolver with deterministic fallback matching the canonical card pipeline.
  */
 export function getCardUrls(cardId: string): CardUrlEntry {
@@ -162,14 +145,6 @@ export function getCardUrls(cardId: string): CardUrlEntry {
  */
 export function getCardThumbnailUrl(cardId: string): string {
   return getCardUrls(cardId).thumbnailUrl;
-}
-
-/** Test-only reset for module-level manifest cache and fallback flag. */
-export function __resetCardManifestForTests(): void {
-  manifestPromise = null;
-  cachedMap = null;
-  forceLocalFallback = false;
-  preloadedUrls.clear();
 }
 
 /**

@@ -1,5 +1,3 @@
-'use client';
-
 import {
   AVATAR_PRESETS,
   DEFAULT_AVATAR_ID,
@@ -11,6 +9,7 @@ import {
   safeLocalStorageGet,
   safeLocalStorageRemove,
   safeLocalStorageSet,
+  STORAGE_KEYS,
 } from './storage';
 
 export interface PlayerIdentity {
@@ -34,9 +33,6 @@ export interface IdentitySupabaseAuthClient {
   };
 }
 
-const STORAGE_KEY_NAME = 'lickit:identity:name';
-const STORAGE_KEY_AVATAR = 'lickit:identity:avatar';
-const STORAGE_KEY_ROOM_TOKENS = 'lickit:room:reconnectTokens';
 
 /**
  * Strips control/invisible/bidi characters, collapses whitespace, trims, and clamps to the display-name cap
@@ -65,8 +61,8 @@ export function loadLocalIdentity(): PlayerIdentity {
     };
   }
 
-  const displayName = safeLocalStorageGet(STORAGE_KEY_NAME) ?? '';
-  const storedAvatar = safeLocalStorageGet(STORAGE_KEY_AVATAR);
+  const displayName = safeLocalStorageGet(STORAGE_KEYS.identityName) ?? '';
+  const storedAvatar = safeLocalStorageGet(STORAGE_KEYS.identityAvatar);
   const validAvatar = AVATAR_PRESETS.some((p) => p.id === storedAvatar)
     ? (storedAvatar as string)
     : DEFAULT_AVATAR_ID;
@@ -85,10 +81,10 @@ export function saveLocalIdentity(updates: {
 }): PlayerIdentity {
   if (typeof window !== 'undefined') {
     if (updates.displayName !== undefined) {
-      safeLocalStorageSet(STORAGE_KEY_NAME, updates.displayName.trim());
+      safeLocalStorageSet(STORAGE_KEYS.identityName, updates.displayName.trim());
     }
     if (updates.avatarId !== undefined) {
-      safeLocalStorageSet(STORAGE_KEY_AVATAR, updates.avatarId);
+      safeLocalStorageSet(STORAGE_KEYS.identityAvatar, updates.avatarId);
     }
   }
   return loadLocalIdentity();
@@ -154,10 +150,10 @@ export async function syncIdentityWithSupabase(
 export function saveRoomReconnectToken(roomCode: string, reconnectToken: string): void {
   if (typeof window === 'undefined') return;
   try {
-    const raw = safeLocalStorageGet(STORAGE_KEY_ROOM_TOKENS);
+    const raw = safeLocalStorageGet(STORAGE_KEYS.roomReconnectTokens);
     const map: Record<string, string> = raw ? (JSON.parse(raw) as Record<string, string>) : {};
     map[roomCode.toUpperCase()] = reconnectToken;
-    safeLocalStorageSet(STORAGE_KEY_ROOM_TOKENS, JSON.stringify(map));
+    safeLocalStorageSet(STORAGE_KEYS.roomReconnectTokens, JSON.stringify(map));
   } catch {
     // ignore storage errors
   }
@@ -166,7 +162,7 @@ export function saveRoomReconnectToken(roomCode: string, reconnectToken: string)
 export function getRoomReconnectToken(roomCode: string): string | undefined {
   if (typeof window === 'undefined') return undefined;
   try {
-    const raw = safeLocalStorageGet(STORAGE_KEY_ROOM_TOKENS);
+    const raw = safeLocalStorageGet(STORAGE_KEYS.roomReconnectTokens);
     if (!raw) return undefined;
     const map = JSON.parse(raw) as Record<string, string>;
     return map[roomCode.toUpperCase()];
@@ -178,18 +174,14 @@ export function getRoomReconnectToken(roomCode: string): string | undefined {
 export function clearRoomReconnectToken(roomCode: string): void {
   if (typeof window === 'undefined') return;
   try {
-    const raw = safeLocalStorageGet(STORAGE_KEY_ROOM_TOKENS);
+    const raw = safeLocalStorageGet(STORAGE_KEYS.roomReconnectTokens);
     if (!raw) return;
     const map = JSON.parse(raw) as Record<string, string>;
     delete map[roomCode.toUpperCase()];
-    safeLocalStorageSet(STORAGE_KEY_ROOM_TOKENS, JSON.stringify(map));
+    safeLocalStorageSet(STORAGE_KEYS.roomReconnectTokens, JSON.stringify(map));
   } catch {
     // ignore
   }
-}
-
-export function clearAllRoomReconnectTokens(): void {
-  safeLocalStorageRemove(STORAGE_KEY_ROOM_TOKENS);
 }
 
 /**
@@ -197,9 +189,9 @@ export function clearAllRoomReconnectTokens(): void {
  * or user on this browser never inherits the signed-out account's seats or profile.
  */
 export function clearLocalIdentityOnSignOut(): PlayerIdentity {
-  clearAllRoomReconnectTokens();
-  safeLocalStorageRemove(STORAGE_KEY_NAME);
-  safeLocalStorageRemove(STORAGE_KEY_AVATAR);
+  safeLocalStorageRemove(STORAGE_KEYS.roomReconnectTokens);
+  safeLocalStorageRemove(STORAGE_KEYS.identityName);
+  safeLocalStorageRemove(STORAGE_KEYS.identityAvatar);
   return loadLocalIdentity();
 }
 

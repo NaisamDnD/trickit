@@ -15,6 +15,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { usePreferences } from '@/lib/app-providers';
 import { useGame, type ConnectionStatus } from '@/lib/game-store';
 import { SOUNDTRACK_TITLE } from '@/lib/music';
 import { useDialogFocus } from '@/lib/use-dialog-focus';
@@ -59,7 +60,8 @@ const CONNECTION_STATUS_META: Record<
 
 export function Navbar() {
   const pathname = usePathname();
-  const { preferences, updatePreferences, gameState, connectionStatus } = useGame();
+  const { preferences, updatePreferences } = usePreferences();
+  const { gameState, connectionStatus } = useGame();
   const connectionMeta = CONNECTION_STATUS_META[connectionStatus];
   const [mobileOpen, setMobileOpen] = useState(false);
   const [howToOpen, setHowToOpen] = useState(false);

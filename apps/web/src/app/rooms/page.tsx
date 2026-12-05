@@ -20,6 +20,7 @@ import {
   type PublicRoomSummary,
 } from '@lick-it/shared';
 import { useGame } from '@/lib/game-store';
+import { useServerReachability } from '@/lib/server-reachability';
 import { useDialogFocus } from '@/lib/use-dialog-focus';
 import { EmptyState } from '@/components/EmptyState';
 import { AvatarBadge } from '@/components/AvatarBadge';
@@ -51,8 +52,8 @@ export default function PublicRoomsPage() {
     identity,
     updateIdentity,
     connectionStatus,
-    isSlowConnecting,
   } = useGame();
+  const { isSlowConnecting } = useServerReachability();
 
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);

@@ -1,11 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  DEFAULT_MUSIC_ENABLED,
-  DEFAULT_MUSIC_VOLUME,
   SOUNDTRACK_SRC,
   __resetMusicStateForTests,
-  getMusicSettings,
-  setMusicSettings,
   stopBackgroundMusic,
   syncBackgroundMusic,
 } from './music';
@@ -141,25 +137,5 @@ describe('music controller (F1 & F14)', () => {
     fakeDocument.dispatch('click');
 
     expect(createdAudio).toHaveLength(0);
-  });
-
-  it('falls back to defaults without throwing when localStorage throws (F14)', () => {
-    vi.stubGlobal('window', {
-      localStorage: {
-        getItem: () => {
-          throw new Error('SecurityError');
-        },
-        setItem: () => {
-          throw new Error('QuotaExceededError');
-        },
-      },
-    });
-
-    expect(() => getMusicSettings()).not.toThrow();
-    expect(getMusicSettings()).toEqual({
-      enabled: DEFAULT_MUSIC_ENABLED,
-      volume: DEFAULT_MUSIC_VOLUME,
-    });
-    expect(() => setMusicSettings({ enabled: false, volume: 0.5 })).not.toThrow();
   });
 });

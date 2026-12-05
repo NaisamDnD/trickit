@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m, AnimatePresence } from 'framer-motion';
 import { Crown, Sparkles } from 'lucide-react';
 import type { PlayerPublicState } from '@lick-it/shared';
 import { getAvatarPreset } from '../AvatarBadge';
@@ -537,7 +537,7 @@ export function BoardToken({
 
   // Outer inset-0 wrapper lets Framer Motion animate GPU transform (x%/y% of board) instead of left/top.
   return (
-    <motion.div
+    <m.div
       className="pointer-events-none absolute inset-0"
       initial={false}
       animate={{
@@ -565,7 +565,7 @@ export function BoardToken({
           aria-hidden="true"
           className="pointer-events-none absolute -inset-3 flex items-center justify-center"
         >
-          <motion.span
+          <m.span
             className="absolute inset-0 rounded-full"
             style={{
               background:
@@ -581,7 +581,7 @@ export function BoardToken({
             { x: 19, y: 4, delay: 0.75 },
             { x: 0, y: -26, delay: 0.4 },
           ].map((sp, i) => (
-            <motion.span
+            <m.span
               key={i}
               className="absolute h-2 w-2 rounded-full bg-[#FFE9A3] shadow-[0_0_8px_#F5CE78]"
               initial={{ x: 0, y: 0, scale: 0.4, opacity: 0 }}
@@ -606,7 +606,7 @@ export function BoardToken({
       {/* Floating +N score delta bubble */}
       <AnimatePresence>
         {deltaBubble !== null && deltaBubble > 0 && (
-          <motion.div
+          <m.div
             key={`delta-${player.id}-${deltaBubble}`}
             initial={reducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 6, scale: 0.65 }}
             animate={{ opacity: 1, y: -4, scale: 1 }}
@@ -615,7 +615,7 @@ export function BoardToken({
             className="pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 z-40 whitespace-nowrap rounded-full border border-[#FFE39C]/90 bg-[#18233E] px-1.5 py-0.5 font-code text-[10px] sm:text-[11px] font-extrabold leading-none text-[#FFE699] shadow-[0_4px_12px_rgba(6,12,24,0.85)]"
           >
             +{deltaBubble}
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
@@ -639,7 +639,7 @@ export function BoardToken({
       )}
 
       {/* Parabolic hop arc wrapper */}
-      <motion.div
+      <m.div
         key={`hop-arc-${hopStepId}`}
         initial={false}
         animate={
@@ -710,7 +710,7 @@ export function BoardToken({
             </span>
           )}
         </button>
-      </motion.div>
+      </m.div>
 
       {/* Interactive Tooltip (Hover / Focus / Tap) */}
       {isActiveTooltip && (
@@ -752,6 +752,6 @@ export function BoardToken({
         </div>
       )}
       </div>
-    </motion.div>
+    </m.div>
   );
 }

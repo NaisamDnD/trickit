@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { Check, Crown, Search, Sparkles, X } from 'lucide-react';
 import type { PlayerPublicState } from '@lick-it/shared';
 import { getCardImageSources } from '@/lib/card-fallback';
@@ -130,7 +130,7 @@ export function CardTile({
   const canClick = interactive && !disabled && Boolean(onSelect);
 
   const cardFaces = (
-    <motion.div
+    <m.div
       className="relative h-full w-full preserve-3d rounded-[18px]"
       animate={{ rotateY: faceDown ? 180 : 0 }}
       transition={{ duration: 0.58, ease: [0.22, 1, 0.36, 1] }}
@@ -234,7 +234,7 @@ export function CardTile({
           />
         </div>
       )}
-    </motion.div>
+    </m.div>
   );
 
   const lightboxNode =
@@ -267,7 +267,7 @@ export function CardTile({
               <X className="h-5 w-5" />
             </button>
 
-            <motion.div
+            <m.div
               initial={{ opacity: 0, scale: 0.92 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
@@ -290,7 +290,7 @@ export function CardTile({
                   className="h-full w-full object-contain bg-[#0D1B18]"
                 />
               )}
-            </motion.div>
+            </m.div>
           </div>,
           document.body,
         )
@@ -303,7 +303,7 @@ export function CardTile({
         data-testid="card-tile"
         data-card-id={cardId}
       >
-        <motion.div
+        <m.div
           animate={{ y: selected && !faceDown ? -6 : 0 }}
           whileHover={canClick ? { y: -10, scale: 1.03 } : undefined}
           whileTap={canClick ? { scale: 0.98 } : undefined}
@@ -340,7 +340,7 @@ export function CardTile({
               <Search className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
             </button>
           )}
-        </motion.div>
+        </m.div>
 
         {/* Owner & Voter Medallions (shown in ROUND_RESULTS on the Tabletop) */}
         {(ownerPlayer || voters.length > 0) && (

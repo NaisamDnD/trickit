@@ -1,8 +1,6 @@
 import type { NextConfig } from 'next';
 import { withSentryConfig } from '@sentry/nextjs/config';
-
-const DEFAULT_PROD_SERVER_URL = 'https://lick-it-server.onrender.com';
-const DEFAULT_LOCAL_SERVER_URL = 'http://localhost:4000';
+import { CARD_BASE_URL, SOCKET_URL } from './src/lib/env';
 
 function parseHttpAndWsOrigins(rawUrl: string | undefined): string[] {
   const trimmed = rawUrl?.trim();
@@ -30,13 +28,10 @@ function parseHttpOrigin(rawUrl: string | undefined): string | null {
 
 function buildContentSecurityPolicy(): string {
   const isDev = process.env.NODE_ENV !== 'production';
-  const isVercel = Boolean(process.env.VERCEL);
 
   const connectOrigins = new Set<string>([
     "'self'",
-    ...parseHttpAndWsOrigins(DEFAULT_PROD_SERVER_URL),
-    ...parseHttpAndWsOrigins(process.env.NEXT_PUBLIC_SERVER_URL),
-    ...parseHttpAndWsOrigins(process.env.NEXT_PUBLIC_SOCKET_URL),
+    ...parseHttpAndWsOrigins(SOCKET_URL),
     ...parseHttpAndWsOrigins(process.env.NEXT_PUBLIC_SUPABASE_URL),
     'https://*.supabase.co',
     'wss://*.supabase.co',
@@ -47,17 +42,11 @@ function buildContentSecurityPolicy(): string {
     'https://va.vercel-scripts.com',
   ]);
 
-  if (!isVercel && !process.env.NEXT_PUBLIC_SERVER_URL && !process.env.NEXT_PUBLIC_SOCKET_URL) {
-    for (const origin of parseHttpAndWsOrigins(DEFAULT_LOCAL_SERVER_URL)) {
-      connectOrigins.add(origin);
-    }
-  }
-
   const sentryDsnOrigin = parseHttpOrigin(process.env.NEXT_PUBLIC_SENTRY_DSN);
   if (sentryDsnOrigin) connectOrigins.add(sentryDsnOrigin);
 
   const imgOrigins = new Set<string>(["'self'", 'data:', 'blob:', 'https://*.supabase.co']);
-  const cardBaseOrigin = parseHttpOrigin(process.env.NEXT_PUBLIC_CARD_BASE_URL);
+  const cardBaseOrigin = parseHttpOrigin(CARD_BASE_URL);
   if (cardBaseOrigin) {
     imgOrigins.add(cardBaseOrigin);
     connectOrigins.add(cardBaseOrigin);

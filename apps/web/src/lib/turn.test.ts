@@ -4,7 +4,7 @@ import {
   type PlayerPublicState,
   type SanitizedGameState,
 } from '@lick-it/shared';
-import { getTurnNudgeBody, isMyTurnToAct } from './turn-nudge';
+import { getTurnNudgeBody, isMyTurnToAct } from './turn';
 
 function makePlayer(overrides: Partial<PlayerPublicState> & { id: string }): PlayerPublicState {
   return {

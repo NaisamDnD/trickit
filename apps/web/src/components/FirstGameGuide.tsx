@@ -2,48 +2,16 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { ArrowRight, Check, Layers, Sparkles, Vote, X } from 'lucide-react';
 import { isMidRoundPhase, type GamePhase } from '@lick-it/shared';
+import { useReducedMotion } from '@/lib/app-providers';
 import {
-  safeLocalStorageGet,
-  safeLocalStorageRemove,
-  safeLocalStorageSet,
-} from '@/lib/storage';
+  hasCompletedFirstGameGuide,
+  markFirstGameGuideCompleted,
+} from '@/lib/preferences';
 import { useDialogFocus } from '@/lib/use-dialog-focus';
 import { ChapterDivider, ParchmentSheet, WaxSealBadge } from './StorybookOrnaments';
-
-export const FIRST_GAME_GUIDE_STORAGE_KEY = 'lickit:guide:v1';
-
-// In-memory fallback so dismissing still sticks for the session even if localStorage throws.
-let completedInMemory = false;
-
-// Tiny pub/sub so any "?" button can call `openFirstGameGuide()` without extra state wiring.
-const reopenListeners = new Set<() => void>();
-
-export function hasCompletedFirstGameGuide(): boolean {
-  if (completedInMemory) return true;
-  return safeLocalStorageGet(FIRST_GAME_GUIDE_STORAGE_KEY) === '1';
-}
-
-export function markFirstGameGuideCompleted(): void {
-  completedInMemory = true;
-  safeLocalStorageSet(FIRST_GAME_GUIDE_STORAGE_KEY, '1');
-}
-
-export function resetFirstGameGuide(): void {
-  completedInMemory = false;
-  safeLocalStorageRemove(FIRST_GAME_GUIDE_STORAGE_KEY);
-}
-
-/**
- * Imperatively reopen the mounted `FirstGameGuide` overlay (e.g., from a "?" help button).
- */
-export function openFirstGameGuide(): void {
-  for (const listener of reopenListeners) {
-    listener();
-  }
-}
 
 interface GuideStep {
   roman: string;
@@ -129,8 +97,7 @@ export interface FirstGameGuideProps {
 }
 
 export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProps) {
-  const osReducedMotion = useReducedMotion();
-  const [appReducedMotion, setAppReducedMotion] = useState(false);
+  const reducedMotion = useReducedMotion();
   const [internalOpen, setInternalOpen] = useState(false);
   const [step, setStep] = useState(0);
 
@@ -139,7 +106,6 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
 
   const isControlled = open !== undefined;
   const isOpen = isControlled ? open : internalOpen;
-  const reducedMotion = Boolean(osReducedMotion) || appReducedMotion;
 
   const setOpenState = useCallback(
     (nextOpen: boolean) => {
@@ -154,24 +120,6 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
   const handleDismiss = useCallback(() => {
     markFirstGameGuideCompleted();
     setOpenState(false);
-  }, [setOpenState]);
-
-  // Sync with the app's custom data-reduced-motion preference when opening.
-  useEffect(() => {
-    if (!isOpen || typeof document === 'undefined') return;
-    setAppReducedMotion(document.documentElement.dataset.reducedMotion === 'true');
-  }, [isOpen]);
-
-  // Subscribe to imperative `openFirstGameGuide()` calls.
-  useEffect(() => {
-    const handleReopen = () => {
-      setStep(0);
-      setOpenState(true);
-    };
-    reopenListeners.add(handleReopen);
-    return () => {
-      reopenListeners.delete(handleReopen);
-    };
   }, [setOpenState]);
 
   // Auto-open the first time phase leaves the lobby into active gameplay for this browser.
@@ -219,7 +167,7 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
   return createPortal(
     <AnimatePresence>
       {isOpen && (
-        <motion.div
+        <m.div
           key="first-game-guide-backdrop"
           initial={reducedMotion ? { opacity: 1 } : { opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -228,7 +176,7 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
           className="fixed inset-0 z-[60] flex items-center justify-center bg-[#080F18]/78 backdrop-blur-xs p-3 sm:p-4"
           onClick={handleDismiss}
         >
-          <motion.div
+          <m.div
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
@@ -349,8 +297,8 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
                 </button>
               </div>
             </ParchmentSheet>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>,
     document.body,

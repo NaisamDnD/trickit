@@ -1,32 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { MAX_PLAYERS, MIN_PLAYERS } from '@lick-it/shared';
 import { CARD_COUNT } from '@/lib/deck';
-import { useReducedMotion } from 'framer-motion';
-
-/**
- * Combines the OS prefers-reduced-motion media query with the in-app
- * `document.documentElement.dataset.reducedMotion` toggle.
- */
-export function useAppReducedMotion(): boolean {
-  const osReduced = useReducedMotion();
-  const [appReduced, setAppReduced] = useState(false);
-
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const root = document.documentElement;
-    const sync = () => setAppReduced(root.dataset.reducedMotion === 'true');
-    sync();
-
-    if (typeof MutationObserver === 'undefined') return;
-    const observer = new MutationObserver(sync);
-    observer.observe(root, { attributes: true, attributeFilter: ['data-reduced-motion'] });
-    return () => observer.disconnect();
-  }, []);
-
-  return Boolean(osReduced) || appReduced;
-}
+import { useReducedMotion } from '@/lib/app-providers';
 
 export type RealmEnvironment = 'kingdom' | 'library' | 'clearing' | 'tabletop' | 'sanctuary';
 
@@ -184,7 +161,7 @@ export function AmbientFireflies({
   leaves = false,
   className = '',
 }: AmbientFirefliesProps) {
-  const prefersReducedMotion = useAppReducedMotion();
+  const prefersReducedMotion = useReducedMotion();
   if (prefersReducedMotion) return null;
 
   const active = FIREFLY_POOL.slice(0, Math.min(count, MAX_FIREFLIES, FIREFLY_POOL.length));
@@ -271,7 +248,7 @@ export function VesperGuide({
   size = 'lg',
   className = '',
 }: VesperGuideProps) {
-  const prefersReducedMotion = useAppReducedMotion();
+  const prefersReducedMotion = useReducedMotion();
   const [whisperIdx, setWhisperIdx] = useState(0);
 
   const imgSrc =

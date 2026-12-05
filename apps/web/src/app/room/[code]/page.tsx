@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import {
   ArrowRight,
   BookOpen,
@@ -47,7 +47,9 @@ import {
   type PlayerPublicState,
   type RoomVisibility,
 } from '@lick-it/shared';
+import { useToast } from '@/lib/app-providers';
 import { useGame } from '@/lib/game-store';
+import { useServerReachability } from '@/lib/server-reachability';
 import { useDialogFocus } from '@/lib/use-dialog-focus';
 import {
   resolveRoomGoneFromError,
@@ -128,10 +130,11 @@ export default function RoomPage() {
   const params = useParams<{ code: string }>();
   const router = useRouter();
   const routeCode = String(params?.code ?? '').trim().toUpperCase();
+  const pushToast = useToast();
+  const { isSlowConnecting } = useServerReachability();
 
   const {
     connectionStatus,
-    isSlowConnecting,
     gameState,
     chatMessages,
     identity,
@@ -139,7 +142,6 @@ export default function RoomPage() {
     roomTerminalState,
     clearRoomTerminalState,
     takeOverRoom,
-    pushToast,
     updateIdentity,
     joinRoom,
     leaveRoom,
@@ -2010,7 +2012,7 @@ export default function RoomPage() {
                           const p = playerMap.get(b.playerId);
                           if (!p) return null;
                           return (
-                            <motion.div
+                            <m.div
                               key={b.playerId}
                               initial={{ opacity: 0, y: 8 }}
                               animate={{ opacity: 1, y: 0 }}
@@ -2049,7 +2051,7 @@ export default function RoomPage() {
                                   {b.newScore}
                                 </span>
                               </div>
-                            </motion.div>
+                            </m.div>
                           );
                         })}
                       </div>
@@ -2063,7 +2065,7 @@ export default function RoomPage() {
                  ============================================================== */}
               {phase === 'GAME_RESULTS' && (
                 <div className="space-y-6">
-                  <motion.div
+                  <m.div
                     initial={{ opacity: 0, y: 16 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
@@ -2185,7 +2187,7 @@ export default function RoomPage() {
                         )}
                       </div>
                     </ParchmentSheet>
-                  </motion.div>
+                  </m.div>
 
                   {/* End-of-Game Scrollable Round Recap ("Story so far") */}
                   <StorySoFarRecap

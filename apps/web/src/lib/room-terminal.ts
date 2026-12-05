@@ -1,5 +1,3 @@
-'use client';
-
 export type RoomTerminalKind =
   | 'kicked'
   | 'room_not_found'
