@@ -108,7 +108,9 @@ export async function syncIdentityWithSupabase(
         ? user.user_metadata.display_name
         : typeof user.user_metadata?.username === 'string'
           ? user.user_metadata.username
-          : '';
+          : typeof user.user_metadata?.full_name === 'string'
+            ? user.user_metadata.full_name
+            : '';
     const metaName = sanitizeProfileUsername(rawMetaName);
 
     const metaAvatar =
