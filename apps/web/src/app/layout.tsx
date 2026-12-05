@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
-import { Cinzel, Fraunces, Manrope } from 'next/font/google';
+import localFont from 'next/font/local';
 import { MAX_PLAYERS, MIN_PLAYERS } from '@lick-it/shared';
 import { CARD_COUNT } from '@/lib/deck';
 import './globals.css';
@@ -9,24 +9,27 @@ import { Providers } from './providers';
 import { Navbar } from '@/components/Navbar';
 import { Analytics } from '@vercel/analytics/next';
 
-const cinzel = Cinzel({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
+// Self-hosted Google Fonts (OFL, latin subset, variable weight): next/font/google downloads at build time and
+// intermittently fails in CI.
+const cinzel = localFont({
+  src: './fonts/cinzel-latin.woff2',
+  weight: '500 700',
   variable: '--font-fantasy',
   display: 'swap',
 });
 
-const fraunces = Fraunces({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  style: ['normal', 'italic'],
+const fraunces = localFont({
+  src: [
+    { path: './fonts/fraunces-latin.woff2', weight: '400 700', style: 'normal' },
+    { path: './fonts/fraunces-italic-latin.woff2', weight: '400 700', style: 'italic' },
+  ],
   variable: '--font-display',
   display: 'swap',
 });
 
-const manrope = Manrope({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+const manrope = localFont({
+  src: './fonts/manrope-latin.woff2',
+  weight: '400 700',
   variable: '--font-sans',
   display: 'swap',
 });
