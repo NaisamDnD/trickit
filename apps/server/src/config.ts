@@ -33,6 +33,7 @@ export interface ServerConfig {
   cardManifestPath: string;
   cardDescriptionsPath: string;
   reconnectGraceMs: number;
+  viewKey?: string;
   inactiveRoomTtlMs: number;
   turnAfkTimeoutMs: number;
   cardRevealDelayMs: number;
@@ -190,6 +191,7 @@ export function loadConfig(overrides: Partial<ServerConfig> = {}): ServerConfig 
     cardManifestPath: resolvedManifestPath,
     cardDescriptionsPath: resolvedDescriptionsPath,
     reconnectGraceMs: parseIntEnv(process.env.RECONNECT_GRACE_MS, 90_000, 50),
+    viewKey: parseOptionalString(process.env.VIEW_KEY),
     inactiveRoomTtlMs: parseIntEnv(process.env.INACTIVE_ROOM_TTL_MS, 1_800_000, 1_000),
     turnAfkTimeoutMs: parseIntEnv(process.env.TURN_AFK_TIMEOUT_MS, 120_000, 50),
     cardRevealDelayMs: parseIntEnv(process.env.CARD_REVEAL_DELAY_MS, 2_500, 0),

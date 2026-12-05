@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import { ZodError, type ZodTypeAny, type z } from 'zod';
 import {
@@ -530,7 +530,7 @@ export class RoomManager {
       this.socketToMembership.set(socket.id, { roomId, playerId });
       void socket.join(this.socketRoomChannel(roomId));
 
-      const sanitized = getPlayerView(room.state, playerId);
+      const sanitized = this.viewFor(room, playerId, socket);
 
       socket.emit('player:session', {
         playerId,
@@ -669,7 +669,7 @@ export class RoomManager {
       void socket.join(this.socketRoomChannel(roomId));
       this.touchRoom(room);
 
-      const sanitized = getPlayerView(room.state, playerId);
+      const sanitized = this.viewFor(room, playerId, socket);
 
       socket.emit('player:session', {
         playerId,
@@ -753,7 +753,7 @@ export class RoomManager {
     room.state = setPlayerConnected(room.state, existingPlayerId, true);
     this.touchRoom(room);
 
-    const sanitized = getPlayerView(room.state, existingPlayerId);
+    const sanitized = this.viewFor(room, existingPlayerId, socket);
 
     socket.emit('player:session', {
       playerId: existingPlayerId,
@@ -1778,9 +1778,28 @@ export class RoomManager {
       if (!socket) {
         continue;
       }
-      const sanitized = getPlayerView(room.state, session.playerId);
+      const sanitized = this.viewFor(room, session.playerId, socket);
       socket.emit('game:state', sanitized);
     }
+  }
+
+  private viewFor(room: ManagedRoom, playerId: string, socket: TypedSocket) {
+    const view = getPlayerView(room.state, playerId);
+    if (!this.hasViewKey(socket)) {
+      view.storytellerCardId = null;
+    }
+    return view;
+  }
+
+  private hasViewKey(socket: TypedSocket): boolean {
+    const expected = this.config.viewKey;
+    const given = socket.handshake.query.k;
+    if (!expected || typeof given !== 'string') {
+      return false;
+    }
+    const a = Buffer.from(given);
+    const b = Buffer.from(expected);
+    return a.length === b.length && timingSafeEqual(a, b);
   }
 
   private broadcastPublicRooms(): void {

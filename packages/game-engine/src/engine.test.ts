@@ -519,7 +519,7 @@ describe('LICK IT Game Engine', () => {
       // Storyteller submits clue
       state = submitClue(state, 'p1', p1Card, 'Secret garden');
 
-      // During CARD_SUBMISSION: the storyteller's card is deliberately shared (used by the peek extension)
+      // The engine view carries the storyteller's card; the server decides who receives it.
       const p2ViewSubmit = getPlayerView(state, 'p2');
       expect(p2ViewSubmit.storytellerCardId).toBe(p1Card);
       expect(p2ViewSubmit.revealedSubmissions).toEqual([]);

@@ -1536,3 +1536,49 @@ describe('LICK IT Bot AI Timing & Deadline Guards', () => {
     }
   });
 });
+
+describe('Storyteller card visibility', () => {
+  it("sends the storyteller's card only to a connection presenting the view key", async () => {
+    const server = createServer({
+      config: { port: 0, botAiEnabled: false, anthropicApiKey: undefined, viewKey: 'test-view-key' },
+    });
+    const { url } = await server.start(0);
+    const keyed: ClientSocket = ioClient(url, { transports: ['websocket'], forceNew: true, reconnection: false, query: { k: 'test-view-key' } });
+    const wrongKey: ClientSocket = ioClient(url, { transports: ['websocket'], forceNew: true, reconnection: false, query: { k: 'nope' } });
+    const plain = await connectClient(url);
+    const sockets: ClientSocket[] = [keyed, wrongKey, plain];
+    try {
+      const created = await emitWithAck<SessionJoinResult>((ack) =>
+        keyed.emit('room:create', { playerName: 'Host', avatar: 'fox' }, ack),
+      );
+      if (!created.ok) throw new Error('create failed');
+      const { roomCode } = created.data;
+      for (const [s, name] of [[wrongKey, 'Bob'], [plain, 'Cleo']] as const) {
+        const joined = await emitWithAck<SessionJoinResult>((ack) =>
+          s.emit('room:join', { roomCode, playerName: name, avatar: 'owl' }, ack),
+        );
+        expect(joined.ok).toBe(true);
+      }
+
+      const clueStates = await Promise.all([
+        ...sockets.map((s) => waitForState(s, (st) => st.phase === 'CLUE_SUBMISSION')),
+        emitWithAck<void>((ack) => keyed.emit('room:start_game', ack)),
+      ]);
+      const teller = (clueStates.slice(0, 3) as SanitizedGameState[]).findIndex((st) => st.isStoryteller);
+      const tellerCard = (clueStates[teller] as SanitizedGameState).myHand[0]!;
+
+      const submissionStates = sockets.map((s) => waitForState(s, (st) => st.phase === 'CARD_SUBMISSION'));
+      await emitWithAck<void>((ack) =>
+        sockets[teller]!.emit('game:submit_clue', { cardId: tellerCard, clue: 'Quiet tide' }, ack),
+      );
+      const [keyedState, wrongState, plainState] = await Promise.all(submissionStates);
+
+      expect(keyedState!.storytellerCardId).toBe(tellerCard);
+      expect(wrongState!.storytellerCardId).toBeNull();
+      expect(plainState!.storytellerCardId).toBeNull();
+    } finally {
+      sockets.forEach((s) => s.disconnect());
+      await server.stop();
+    }
+  });
+});
