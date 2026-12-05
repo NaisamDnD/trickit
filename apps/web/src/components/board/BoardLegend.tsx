@@ -57,7 +57,7 @@ export function BoardLegend({
         <h4 className="font-fantasy text-[11px] font-bold uppercase tracking-[0.16em] text-[#5F4D3E]">
           Trail Standings
         </h4>
-        <span className="text-[11px] font-medium text-[#5F4D3E]/85">
+        <span className="text-[11px] font-medium text-[#5F4D3E]">
           {players.length} {players.length === 1 ? 'traveler' : 'travelers'}
         </span>
       </div>
@@ -188,7 +188,8 @@ export function BoardLegend({
           <button
             type="button"
             onClick={() => setShowHistory((s) => !s)}
-            className="flex w-full items-center justify-between text-[11px] font-bold uppercase tracking-[0.14em] text-[#5F4D3E] hover:text-[#2E221A] transition cursor-pointer"
+            aria-expanded={showHistory}
+            className="flex min-h-[44px] sm:min-h-[36px] w-full items-center justify-between py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#5F4D3E] hover:text-[#2E221A] transition cursor-pointer"
           >
             <span className="inline-flex items-center gap-1.5">
               <BookOpen className="h-3.5 w-3.5 text-[#B69A62]" />

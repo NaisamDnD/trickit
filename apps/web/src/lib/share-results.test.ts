@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlayerPublicState, RoundSummary, ScoringOutcome } from '@lick-it/shared';
-import { buildShareResultsModel, pickBestClue } from './share-results';
+import {
+  buildShareResultsModel,
+  pickBestClue,
+  SHARE_CARD_FILENAME,
+  shareOrDownloadGameResults,
+} from './share-results';
 
 function makePlayer(overrides: Partial<PlayerPublicState> & { id: string }): PlayerPublicState {
   return {
@@ -138,5 +143,53 @@ describe('buildShareResultsModel', () => {
     expect(model.winners.map((w) => w.name)).toEqual(['Alice']);
     expect(model.bestClue?.storytellerName).toBe('Storyteller');
     expect(model.bestClue?.isSweetSpot).toBe(false);
+  });
+});
+
+describe('shareOrDownloadGameResults', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const sampleInput = {
+    roomName: 'Moonlit Salon',
+    players: [makePlayer({ id: 'p1', name: 'Alice', score: 30, seatIndex: 0 })],
+    winnerIds: ['p1'],
+    roundHistory: [],
+  };
+
+  it('returns cancelled without downloading when navigator.share throws AbortError', async () => {
+    const abortErr = Object.assign(new Error('User dismissed'), { name: 'AbortError' });
+    vi.stubGlobal('navigator', {
+      canShare: () => true,
+      share: vi.fn().mockRejectedValue(abortErr),
+    });
+    const download = vi.fn();
+
+    const outcome = await shareOrDownloadGameResults(sampleInput, {
+      renderImage: async () => new Blob(['png'], { type: 'image/png' }),
+      download,
+    });
+
+    expect(outcome).toBe('cancelled');
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it('falls back to downloading PNG when navigator.share rejects with a non-AbortError', async () => {
+    const shareErr = Object.assign(new Error('Share target blocked'), { name: 'NotAllowedError' });
+    vi.stubGlobal('navigator', {
+      canShare: () => true,
+      share: vi.fn().mockRejectedValue(shareErr),
+    });
+    const download = vi.fn();
+    const fakeBlob = new Blob(['png'], { type: 'image/png' });
+
+    const outcome = await shareOrDownloadGameResults(sampleInput, {
+      renderImage: async () => fakeBlob,
+      download,
+    });
+
+    expect(outcome).toBe('downloaded');
+    expect(download).toHaveBeenCalledWith(fakeBlob, SHARE_CARD_FILENAME);
   });
 });

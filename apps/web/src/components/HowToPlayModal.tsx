@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Sparkles, Layers, Vote, Trophy, Users } from 'lucide-react';
+import { useDialogFocus } from '@/lib/use-dialog-focus';
 import { ChapterDivider, ParchmentSheet } from './StorybookOrnaments';
 
 interface HowToPlayModalProps {
@@ -10,27 +12,28 @@ interface HowToPlayModalProps {
 }
 
 export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
-  if (!open) return null;
+  useDialogFocus({
+    open,
+    onClose,
+    containerRef: dialogRef,
+  });
 
-  return (
+  if (!open || typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#080F18]/85 backdrop-blur-sm p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="how-to-play-title"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#080F18]/85 backdrop-blur-sm p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl shadow-[0_28px_70px_rgba(0,0,0,0.85)]"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="how-to-play-title"
+        tabIndex={-1}
+        className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl shadow-[0_28px_70px_rgba(0,0,0,0.85)] focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <ParchmentSheet ornate className="overflow-hidden">
@@ -51,7 +54,7 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
               type="button"
               onClick={onClose}
               aria-label="Close How to Play"
-              className="absolute top-3.5 right-3.5 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-[#D4BA82]/60 bg-[#131A2F]/85 text-[#F8F0DF] hover:border-[#EBD191] hover:bg-[#202A46] transition-colors cursor-pointer"
+              className="absolute top-3.5 right-3.5 z-20 flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-[#D4BA82]/60 bg-[#131A2F]/85 text-[#F8F0DF] hover:border-[#EBD191] hover:bg-[#202A46] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -185,7 +188,7 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
               <button
                 type="button"
                 onClick={onClose}
-                className="wax-seal-btn rounded-full px-6 py-2.5 text-sm font-bold cursor-pointer"
+                className="wax-seal-btn min-h-[44px] rounded-full px-6 py-2.5 text-sm font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202A46]"
               >
                 Got it, let&apos;s play!
               </button>
@@ -193,6 +196,7 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
           </div>
         </ParchmentSheet>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

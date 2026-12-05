@@ -4,6 +4,9 @@
   "private": true,
   "description": "LICK IT — Online multiplayer storytelling & card-guessing game",
   "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "pnpm --parallel --filter @lick-it/server --filter @lick-it/web dev",
     "dev:server": "pnpm --filter @lick-it/server dev",
@@ -15,6 +18,7 @@
     "test:e2e": "pnpm --filter @lick-it/web test:e2e",
     "import-cards": "node scripts/import-cards.mjs",
     "upload-cards": "node scripts/upload-cards-to-supabase.mjs",
+    "backup:db": "node scripts/backup-supabase.mjs",
     "typecheck": "pnpm -r typecheck"
   },
   "devDependencies": {

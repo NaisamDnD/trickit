@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Feather, Send } from 'lucide-react';
 import type { ChatMessage } from '@lick-it/shared';
 import { AvatarBadge } from './AvatarBadge';
@@ -13,6 +13,7 @@ interface RoomChatPanelProps {
 }
 
 export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelProps) {
+  const inputId = useId();
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -29,8 +30,11 @@ export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelPro
     if (!trimmed || sending) return;
     setSending(true);
     setText('');
-    await onSend(trimmed);
-    setSending(false);
+    try {
+      await onSend(trimmed);
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -49,7 +53,7 @@ export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelPro
 
         <div ref={listRef} className="flex-1 overflow-y-auto py-3 space-y-2.5 pr-1">
           {messages.length === 0 ? (
-            <p className="text-center font-display text-sm text-[#5F4D3E]/85 py-8 px-2">
+            <p className="text-center font-display text-sm text-[#5F4D3E] py-8 px-2">
               Share a quiet word with the table. Clues are whispered separately during the tale.
             </p>
           ) : (
@@ -96,21 +100,25 @@ export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelPro
         <div className="gold-hairline mb-2.5" />
 
         <form onSubmit={handleSubmit} className="flex items-center gap-2">
+          <label htmlFor={inputId} className="sr-only">
+            Chat message
+          </label>
           <input
+            id={inputId}
             type="text"
             maxLength={240}
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="Whisper to the table..."
-            className="flex-1 min-w-0 rounded-full border border-[#C6A76C]/70 bg-[#FFFBF2] px-3.5 py-2 text-xs font-medium text-[#2E221A] placeholder:text-[#5F4D3E]/55 focus:border-[#713D46] focus:outline-none"
+            className="flex-1 min-w-0 rounded-full border border-[#C6A76C]/70 bg-[#FFFBF2] px-3.5 py-2 text-base sm:text-sm font-medium text-[#2E221A] placeholder:text-[#5F4D3E] focus:border-[#713D46] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#713D46]"
           />
           <button
             type="submit"
             disabled={!text.trim() || sending}
             aria-label="Send chat message"
-            className="wax-seal-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full disabled:opacity-45 cursor-pointer"
+            className="wax-seal-btn flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full disabled:opacity-75 disabled:saturate-50 cursor-pointer"
           >
-            <Send className="h-3.5 w-3.5" />
+            <Send className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
           </button>
         </form>
       </div>

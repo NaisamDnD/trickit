@@ -93,22 +93,123 @@
 
 /* High contrast accessibility mode */
 html[data-high-contrast="true"] {
-  --forest: #0C1A17;
-  --woodland: #172E26;
-  --forest-deep: #060E0D;
-  --midnight-blue: #141D35;
-  --midnight-deep: #0A1021;
-  --parchment: #FBF6EA;
-  --parchment-light: #FFFDF7;
-  --ivory: #FFFDF7;
-  --aged-paper: #A9936F;
-  --gold: #A78544;
-  --gold-light: #E8CC88;
-  --gold-bright: #F7DF9E;
-  --burgundy: #622B35;
-  --burgundy-deep: #431820;
-  --ink: #160F0A;
-  --ink-muted: #3A2C21;
+  --forest: #091412;
+  --woodland: #12261F;
+  --forest-deep: #040B0A;
+  --midnight-blue: #0D1529;
+  --midnight-deep: #070C1A;
+  --parchment: #FDF8EC;
+  --parchment-light: #FFFFFF;
+  --ivory: #FFFFFF;
+  --aged-paper: #8F764D;
+  --gold: #8A692C;
+  --gold-light: #F2D78E;
+  --gold-bright: #FCE7A8;
+  --burgundy: #521E28;
+  --burgundy-deep: #360E16;
+  --ink: #0E0906;
+  --ink-muted: #2B1F16;
+}
+
+/* Override hard-coded Tailwind palette utilities under high contrast (F11) */
+html[data-high-contrast="true"] .text-\[\#5F4D3E\] {
+  color: var(--ink-muted);
+}
+
+html[data-high-contrast="true"] .text-\[\#2E221A\] {
+  color: var(--ink);
+}
+
+html[data-high-contrast="true"] .text-\[\#172B27\] {
+  color: var(--forest);
+}
+
+html[data-high-contrast="true"] .text-\[\#713D46\] {
+  color: var(--burgundy);
+}
+
+html[data-high-contrast="true"] .text-\[\#50242D\] {
+  color: var(--burgundy-deep);
+}
+
+html[data-high-contrast="true"] .text-\[\#7A5B2C\] {
+  color: #4A3310;
+}
+
+html[data-high-contrast="true"] .text-\[\#D8C5A5\],
+html[data-high-contrast="true"] .text-\[\#D8C5A5\]\/92,
+html[data-high-contrast="true"] .text-\[\#E6D6BC\] {
+  color: #FAF3E6;
+}
+
+html[data-high-contrast="true"] .text-\[\#EBD191\],
+html[data-high-contrast="true"] .text-\[\#EBD191\]\/90 {
+  color: var(--gold-bright);
+}
+
+html[data-high-contrast="true"] .text-\[\#F8F0DF\],
+html[data-high-contrast="true"] .text-\[\#FFF8E8\] {
+  color: #FFFFFF;
+}
+
+html[data-high-contrast="true"] .bg-\[\#FFFBF2\],
+html[data-high-contrast="true"] .bg-\[\#FFFBF2\]\/90 {
+  background-color: var(--parchment-light);
+}
+
+html[data-high-contrast="true"] .bg-\[\#F0E5CF\],
+html[data-high-contrast="true"] .bg-\[\#F8F0DF\]\/92 {
+  background-color: var(--parchment);
+}
+
+html[data-high-contrast="true"] .bg-\[\#202A46\],
+html[data-high-contrast="true"] .bg-\[\#202A46\]\/90 {
+  background-color: var(--midnight-blue);
+}
+
+html[data-high-contrast="true"] .bg-\[\#172B27\] {
+  background-color: var(--forest);
+}
+
+html[data-high-contrast="true"] .bg-\[\#0D1B18\] {
+  background-color: var(--forest-deep);
+}
+
+html[data-high-contrast="true"] .bg-\[\#131A2F\]\/85,
+html[data-high-contrast="true"] .bg-\[\#131A2F\]\/75 {
+  background-color: rgba(7, 12, 26, 0.96);
+}
+
+html[data-high-contrast="true"] .surface-parchment {
+  background-color: var(--parchment);
+  background-image: none;
+  color: var(--ink);
+  border-color: #6E5222;
+}
+
+html[data-high-contrast="true"] .surface-midnight {
+  background-color: rgba(7, 12, 26, 0.96);
+  color: #FFFFFF;
+  border-color: var(--gold-bright);
+}
+
+html[data-high-contrast="true"] .surface-parchment .border-\[\#B69A62\],
+html[data-high-contrast="true"] .surface-parchment .border-\[\#B69A62\]\/70,
+html[data-high-contrast="true"] .surface-parchment .border-\[\#B69A62\]\/75,
+html[data-high-contrast="true"] .surface-parchment .border-\[\#B69A62\]\/80,
+html[data-high-contrast="true"] .surface-parchment .border-\[\#C6A76C\]\/60,
+html[data-high-contrast="true"] .surface-parchment .border-\[\#C6A76C\]\/70 {
+  border-color: #6E5222;
+}
+
+html[data-high-contrast="true"] .placeholder\:text-\[\#5F4D3E\]::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+
+html[data-high-contrast="true"] :focus-visible {
+  outline: 3px solid #FFF2B2;
+  outline-offset: 2px;
 }
 
 /* Base layout */
@@ -123,9 +224,27 @@ body {
   background-color: var(--forest-deep);
   color: var(--parchment);
   font-family: var(--font-sans);
+  min-height: 100vh;
   min-height: 100dvh;
   overflow-x: hidden;
   position: relative;
+}
+
+/* Viewport height utilities with 100vh fallback before dvh (F14) */
+.min-h-viewport {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.min-h-viewport-main {
+  min-height: calc(100vh - 4rem);
+  min-height: calc(100dvh - 4rem);
+}
+
+/* Defer rendering cost of below-the-fold home sections until scrolled near (F13) */
+.below-fold-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
 }
 
 /* ============================================================
@@ -376,15 +495,6 @@ body {
   }
 }
 
-@keyframes slowBackdropBreathe {
-  0%, 100% {
-    transform: scale(1.01) translate3d(0, 0, 0);
-  }
-  50% {
-    transform: scale(1.055) translate3d(0, -6px, 0);
-  }
-}
-
 @keyframes lanternGlowPulse {
   0%, 100% {
     opacity: 0.55;
@@ -439,10 +549,6 @@ body {
 
 .animate-firefly {
   animation: fireflyDrift var(--ff-dur, 9s) ease-in-out var(--ff-delay, 0s) infinite;
-}
-
-.animate-backdrop-breathe {
-  animation: slowBackdropBreathe 24s ease-in-out infinite;
 }
 
 .animate-lantern-glow {

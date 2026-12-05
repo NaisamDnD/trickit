@@ -1,37 +1,80 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
+
+/**
+ * Combines the OS prefers-reduced-motion media query with the in-app
+ * `document.documentElement.dataset.reducedMotion` toggle.
+ */
+export function useAppReducedMotion(): boolean {
+  const osReduced = useReducedMotion();
+  const [appReduced, setAppReduced] = useState(false);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    const sync = () => setAppReduced(root.dataset.reducedMotion === 'true');
+    sync();
+
+    if (typeof MutationObserver === 'undefined') return;
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { attributes: true, attributeFilter: ['data-reduced-motion'] });
+    return () => observer.disconnect();
+  }, []);
+
+  return Boolean(osReduced) || appReduced;
+}
 
 export type RealmEnvironment = 'kingdom' | 'library' | 'clearing' | 'tabletop' | 'sanctuary';
 
 const ENVIRONMENT_IMAGES: Record<
   RealmEnvironment,
-  { desktop: string; mobile?: string; overlay: string }
+  {
+    desktop: string;
+    mobile?: string;
+    mobileWidth?: number;
+    mobileHeight?: number;
+    width: number;
+    height: number;
+    overlay: string;
+  }
 > = {
   kingdom: {
     desktop: '/assets/backgrounds/hero-enchanted-kingdom.webp',
     mobile: '/assets/backgrounds/hero-enchanted-kingdom-mobile.webp',
+    mobileWidth: 900,
+    mobileHeight: 1100,
+    width: 1920,
+    height: 1080,
     overlay:
       'linear-gradient(180deg, rgba(11, 20, 32, 0.52) 0%, rgba(15, 29, 34, 0.30) 38%, rgba(13, 27, 24, 0.72) 78%, rgba(13, 27, 24, 0.98) 100%)',
   },
   library: {
     desktop: '/assets/environments/env-ancient-library.webp',
+    width: 1600,
+    height: 900,
     overlay:
       'linear-gradient(180deg, rgba(13, 21, 30, 0.72) 0%, rgba(18, 30, 34, 0.62) 48%, rgba(13, 27, 24, 0.94) 100%)',
   },
   clearing: {
     desktop: '/assets/environments/env-moonlit-clearing.webp',
+    width: 1600,
+    height: 900,
     overlay:
       'linear-gradient(180deg, rgba(14, 21, 38, 0.56) 0%, rgba(15, 28, 36, 0.48) 50%, rgba(13, 27, 24, 0.92) 100%)',
   },
   tabletop: {
     desktop: '/assets/environments/env-velvet-tabletop.webp',
+    width: 1600,
+    height: 900,
     overlay:
       'radial-gradient(ellipse at 50% 42%, rgba(15, 31, 28, 0.16) 0%, rgba(10, 20, 24, 0.56) 82%, rgba(8, 16, 18, 0.78) 100%)',
   },
   sanctuary: {
     desktop: '/assets/environments/env-floating-sanctuary.webp',
+    width: 1600,
+    height: 900,
     overlay:
       'linear-gradient(180deg, rgba(16, 24, 46, 0.58) 0%, rgba(18, 31, 44, 0.52) 52%, rgba(13, 27, 24, 0.94) 100%)',
   },
@@ -39,7 +82,9 @@ const ENVIRONMENT_IMAGES: Record<
 
 export interface RealmBackdropProps {
   environment: RealmEnvironment;
+  /** @deprecated Full-viewport backdrop breathing animation removed for GPU/LCP performance. */
   breathe?: boolean;
+  priority?: boolean;
   fixed?: boolean;
   overlayClassName?: string;
   className?: string;
@@ -51,14 +96,12 @@ export interface RealmBackdropProps {
  */
 export function RealmBackdrop({
   environment,
-  breathe = false,
+  priority = false,
   fixed = false,
   overlayClassName = '',
   className = '',
 }: RealmBackdropProps) {
-  const prefersReducedMotion = useReducedMotion();
   const cfg = ENVIRONMENT_IMAGES[environment];
-  const shouldBreathe = breathe && !prefersReducedMotion;
 
   return (
     <div
@@ -66,13 +109,23 @@ export function RealmBackdrop({
       className={`pointer-events-none ${fixed ? 'fixed' : 'absolute'} inset-0 overflow-hidden select-none ${className}`}
     >
       <picture>
-        {cfg.mobile && <source media="(max-width: 640px)" srcSet={cfg.mobile} />}
+        {cfg.mobile && (
+          <source
+            media="(max-width: 640px)"
+            srcSet={cfg.mobile}
+            width={cfg.mobileWidth}
+            height={cfg.mobileHeight}
+          />
+        )}
         <img
           src={cfg.desktop}
           alt=""
-          className={`h-full w-full object-cover object-center ${
-            shouldBreathe ? 'animate-backdrop-breathe' : ''
-          }`}
+          width={cfg.width}
+          height={cfg.height}
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : undefined}
+          decoding={priority ? 'sync' : 'async'}
+          className="h-full w-full object-cover object-center"
           draggable={false}
         />
       </picture>
@@ -122,15 +175,17 @@ export interface AmbientFirefliesProps {
  * Lightweight, pointer-events-none floating fireflies & optional drifting golden woodland leaves.
  * Automatically disabled under prefers-reduced-motion.
  */
+const MAX_FIREFLIES = 8;
+
 export function AmbientFireflies({
-  count = 10,
+  count = MAX_FIREFLIES,
   leaves = false,
   className = '',
 }: AmbientFirefliesProps) {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = useAppReducedMotion();
   if (prefersReducedMotion) return null;
 
-  const active = FIREFLY_POOL.slice(0, Math.min(count, FIREFLY_POOL.length));
+  const active = FIREFLY_POOL.slice(0, Math.min(count, MAX_FIREFLIES, FIREFLY_POOL.length));
 
   return (
     <div
@@ -214,11 +269,13 @@ export function VesperGuide({
   size = 'lg',
   className = '',
 }: VesperGuideProps) {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = useAppReducedMotion();
   const [whisperIdx, setWhisperIdx] = useState(0);
 
   const imgSrc =
     pose === 'hero' ? '/assets/characters/vesper-hero.webp' : '/assets/characters/vesper-thinking.webp';
+  const imgWidth = pose === 'hero' ? 739 : 687;
+  const imgHeight = pose === 'hero' ? 989 : 720;
 
   const sizeClass =
     size === 'sm'
@@ -253,7 +310,7 @@ export function VesperGuide({
               Vesper · Lantern-Keeper
             </span>
             {interactiveWhispers && (
-              <span className="font-sans text-[10px] font-medium text-[#5F4D3E]/80">
+              <span className="font-sans text-[10px] font-medium text-[#5F4D3E]">
                 Tap to whisper
               </span>
             )}
@@ -278,7 +335,9 @@ export function VesperGuide({
         {pose === 'hero' && (
           <div
             aria-hidden="true"
-            className="animate-lantern-glow pointer-events-none absolute left-[4%] top-[24%] h-28 w-28 sm:h-36 sm:w-36 rounded-full"
+            className={`${
+              prefersReducedMotion ? 'opacity-70' : 'animate-lantern-glow'
+            } pointer-events-none absolute left-[4%] top-[24%] h-28 w-28 sm:h-36 sm:w-36 rounded-full`}
             style={{
               background:
                 'radial-gradient(circle, rgba(255, 224, 138, 0.58) 0%, rgba(235, 178, 86, 0.22) 45%, transparent 72%)',
@@ -288,6 +347,9 @@ export function VesperGuide({
         <img
           src={imgSrc}
           alt="Vesper the Lantern-Keeper, LICK IT storyteller mascot"
+          width={imgWidth}
+          height={imgHeight}
+          decoding="async"
           className="relative z-10 h-auto w-full select-none drop-shadow-[0_18px_30px_rgba(4,10,14,0.78)]"
           draggable={false}
         />

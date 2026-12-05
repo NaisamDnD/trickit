@@ -7,6 +7,9 @@ coverage/
 .env.local
 .env.*.local
 *.log
+*.tsbuildinfo
+*.dump
+backups/
 playwright-report/
 test-results/
 .DS_Store

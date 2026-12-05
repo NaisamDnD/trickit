@@ -3,8 +3,8 @@
 ## 1. Environment Inspection Summary
 
 - **Workspace**: `C:\Users\naisa\.t3\projects\dixit-website` (fresh Git repository with starter `README.md` and `assets/icon.svg`)
-- **Runtime & Tooling**: Node.js `v26.12.0`, npm `11.20.0`, pnpm `12.25.1`, Git `2.55.0`, Python `3.12.10`
-- **Card Assets**: 150 original framed illustrations (`card_001.png` – `card_150.png`, `800×1200` RGBA PNG, 2:3 ratio with rounded corners) located at `D:\Claude Projects\Dixit\generated`
+- **Runtime & Tooling**: Node.js `22.x` (pinned in `.node-version` and `engines.node`), pnpm `12.25.1` (`packageManager`)
+- **Card Assets**: 250 original framed illustrations (`card_001` – `card_250`, `800×1200` WebP + `320×480` thumbnails, 2:3 ratio with rounded corners)
 
 ## 2. Monorepo Structure
 
@@ -16,7 +16,7 @@ dixit-website/
 ├── apps/
 │   ├── server/        # Persistent Node.js + Express + Socket.IO multiplayer server
 │   └── web/           # Next.js App Router + React + Tailwind CSS + Framer Motion frontend
-├── scripts/           # Automated 150-card import, validation, WebP & contact sheet generator
+├── scripts/           # 250-card import, Supabase Storage upload, and Postgres backup scripts
 ├── assets/            # Brand identity SVGs + imported card collection (original/optimized/thumbnails)
 ├── supabase/          # PostgreSQL migrations + Row Level Security policies
 └── docs/              # Architecture, game rules, brand identity, and deployment guides
@@ -39,16 +39,16 @@ dixit-website/
 3. **Card Asset Pipeline (`scripts/import-cards.mjs`)**
    - Discovers JPG/JPEG/PNG cards from source folder without modifying or deleting originals.
    - Computes SHA-256 content hashes to detect duplicates and validates image integrity with `sharp`.
-   - Outputs `original/`, `optimized/` (WebP quality 85, `800×1200`), `thumbnails/` (WebP quality 80, `320×480`), `contact-sheet.webp` (15×10 grid of all 150 cards), and `manifest.json`.
-   - Copies WebP assets and manifest into `apps/web/public/cards/` for zero-latency cached static delivery and phase-based preloading.
+   - Outputs `original/` (gitignored locally), `optimized/` (WebP quality 85, `800×1200`), `thumbnails/` (WebP quality 80, `320×480`), `contact-sheet.webp` (25×10 grid of all 250 cards), and `manifest.json`.
+   - Intentionally mirrors WebP assets and `manifest.json` into `apps/web/public/cards/` so Vercel can serve cards directly as a static fallback when `NEXT_PUBLIC_CARD_BASE_URL` (Supabase Storage CDN) is unset, while `apps/server` reads `assets/cards/manifest.json` and `descriptions.json` independently.
 
 4. **Frontend & Original Brand Identity (`apps/web`)**
    - Next.js App Router, Tailwind CSS, Framer Motion (with `prefers-reduced-motion` support), and synthesized Web Audio sound effects (zero copyrighted audio).
    - Warm storybook gallery aesthetic (**LICK IT** — playful, tactile, cream parchment & deep midnight ink palette with coral-vermilion and marigold accents, Fraunces display serif + Plus Jakarta Sans UI).
    - Optional Supabase Auth accounts alongside instant guest play (nickname + avatar).
 
-5. **Database & Persistence (`supabase/migrations/`)**
-   - Normalized PostgreSQL schema with UUID primary keys, indexes, and strict RLS policies: `profiles`, `games`, `game_players`, `game_rounds`, `cards`, `player_statistics`.
+5. **Database & Persistence (`supabase/migrations/0001`–`0003`)**
+   - Normalized PostgreSQL schema with UUID primary keys, indexes, and strict RLS policies across 5 tables: `profiles`, `games`, `game_players`, `game_rounds`, `player_statistics` (migration `0002` dropped `guest_token`; migration `0003` dropped the unused `cards` table, hardened `handle_new_user` and `is_game_participant`, and added the atomic `persist_completed_game` RPC).
    - Active turn-by-turn state stays in server memory for sub-20ms latency; completed rounds, games, and player stats persist asynchronously to Supabase when configured.
 
 6. **Deployment Strategy (Free-Tier Friendly)**

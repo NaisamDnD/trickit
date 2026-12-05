@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useGame, type ConnectionStatus } from '@/lib/game-store';
 import { SOUNDTRACK_TITLE } from '@/lib/music';
+import { useDialogFocus } from '@/lib/use-dialog-focus';
 import { HowToPlayModal } from './HowToPlayModal';
 
 const CONNECTION_STATUS_META: Record<
@@ -64,6 +65,14 @@ export function Navbar() {
   const [howToOpen, setHowToOpen] = useState(false);
   const [musicOpen, setMusicOpen] = useState(false);
   const musicMenuRef = useRef<HTMLDivElement | null>(null);
+  const musicDialogRef = useRef<HTMLDivElement | null>(null);
+  const closeMusic = useCallback(() => setMusicOpen(false), []);
+
+  useDialogFocus({
+    open: musicOpen,
+    onClose: closeMusic,
+    containerRef: musicDialogRef,
+  });
 
   const navLinks = [
     { href: '/', label: 'Play', icon: Sparkles },
@@ -79,14 +88,9 @@ export function Navbar() {
         setMusicOpen(false);
       }
     };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMusicOpen(false);
-    };
     document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [musicOpen]);
 
@@ -105,12 +109,14 @@ export function Navbar() {
           {/* Fantasy Gilded Emblem & Wordmark */}
           <Link
             href="/"
-            className="flex min-w-0 items-center gap-2 rounded-lg transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
+            className="flex min-h-[44px] min-w-0 items-center gap-2 rounded-lg py-1.5 transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
             aria-label="LICK IT Home"
           >
             <img
               src="/assets/branding/lick-it-wordmark.svg"
               alt="LICK IT"
+              width={360}
+              height={88}
               className="h-8 sm:h-11 w-auto max-w-full drop-shadow-[0_2px_10px_rgba(235,209,145,0.22)]"
             />
           </Link>
@@ -206,10 +212,10 @@ export function Navbar() {
                     ? `Music On (${Math.round(preferences.musicVolume * 100)}%)`
                     : 'Music Off'
                 }
-                className={`relative flex h-10 w-10 items-center justify-center rounded-full border transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191] ${
+                className={`relative flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full border transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191] ${
                   preferences.musicEnabled
                     ? 'border-[#D4BA82]/60 bg-[#202A46]/85 text-[#F8F0DF] hover:border-[#EBD191]'
-                    : 'border-[#B69A62]/35 bg-[#131A2F]/80 text-[#D8C5A5]/60 hover:border-[#D4BA82]/70 hover:text-[#F8F0DF]'
+                    : 'border-[#B69A62]/45 bg-[#131A2F]/85 text-[#D8C5A5] hover:border-[#D4BA82]/70 hover:text-[#F8F0DF]'
                 }`}
               >
                 <Music className="h-4 w-4 text-current" strokeWidth={1.6} />
@@ -223,9 +229,12 @@ export function Navbar() {
 
               {musicOpen && (
                 <div
+                  ref={musicDialogRef}
                   role="dialog"
+                  aria-modal="true"
                   aria-label="Background music"
-                  className="surface-midnight absolute right-0 mt-2 w-64 rounded-2xl p-4 text-[#F8F0DF]"
+                  tabIndex={-1}
+                  className="surface-midnight absolute right-0 mt-2 w-64 rounded-2xl p-4 text-[#F8F0DF] focus:outline-none"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
@@ -281,7 +290,7 @@ export function Navbar() {
                       onChange={(e) =>
                         updatePreferences({ musicVolume: Number(e.target.value) })
                       }
-                      className="mt-2 w-full accent-[#EBD191] disabled:opacity-40 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
+                      className="mt-2 w-full accent-[#EBD191] disabled:opacity-65 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
                     />
                   </div>
                 </div>
@@ -294,10 +303,10 @@ export function Navbar() {
               onClick={toggleMute}
               aria-label={preferences.muted ? 'Unmute sound effects' : 'Mute sound effects'}
               title={preferences.muted ? 'Sound Effects Muted' : 'Sound Effects On'}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#B69A62]/40 bg-[#131A2F]/80 text-[#F8F0DF] hover:border-[#EBD191]/75 hover:bg-[#202A46] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
+              className="flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-[#B69A62]/40 bg-[#131A2F]/80 text-[#F8F0DF] hover:border-[#EBD191]/75 hover:bg-[#202A46] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
             >
               {preferences.muted ? (
-                <VolumeX className="h-4 w-4 text-current opacity-60" strokeWidth={1.6} />
+                <VolumeX className="h-4 w-4 text-[#D8C5A5]" strokeWidth={1.6} />
               ) : (
                 <Volume2 className="h-4 w-4 text-current" strokeWidth={1.6} />
               )}
@@ -308,7 +317,7 @@ export function Navbar() {
               onClick={() => setMobileOpen((v) => !v)}
               aria-label="Toggle navigation menu"
               aria-expanded={mobileOpen}
-              className="flex md:hidden h-10 w-10 items-center justify-center rounded-full border border-[#B69A62]/45 bg-[#131A2F]/85 text-[#F8F0DF] hover:border-[#EBD191] hover:bg-[#202A46] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
+              className="flex md:hidden h-11 w-11 items-center justify-center rounded-full border border-[#B69A62]/45 bg-[#131A2F]/85 text-[#F8F0DF] hover:border-[#EBD191] hover:bg-[#202A46] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
             >
               {mobileOpen ? (
                 <X className="h-5 w-5 text-current" strokeWidth={1.6} />
@@ -331,7 +340,7 @@ export function Navbar() {
                   key={href}
                   href={href}
                   onClick={() => setMobileOpen(false)}
-                  className={`flex items-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191] ${
+                  className={`flex min-h-[44px] items-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191] ${
                     active
                       ? 'bg-[#202A46] text-[#F8F0DF] border border-[#D4BA82]/55'
                       : 'text-[#D8C5A5] hover:bg-[#202A46]/65 hover:text-[#F8F0DF]'
@@ -348,7 +357,7 @@ export function Navbar() {
                 setMobileOpen(false);
                 setHowToOpen(true);
               }}
-              className="flex w-full items-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-medium text-[#EBD191] hover:bg-[#202A46]/65 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
+              className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-medium text-[#EBD191] hover:bg-[#202A46]/65 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
             >
               <BookOpen className="h-4 w-4 text-current" strokeWidth={1.6} />
               How to Play

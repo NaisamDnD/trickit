@@ -1,0 +1,81 @@
+name: Supabase Backup & Keepalive
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Weekly Sunday 04:00 UTC backup + keepalive query (Supabase free tier pauses after 7 days idle)
+    - cron: '0 4 * * 0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Backup public schema & keepalive
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check SUPABASE_DB_URL secret
+        id: secret
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "SUPABASE_DB_URL secret is not configured; skipping backup and keepalive." >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::SUPABASE_DB_URL secret is not set; skipping Supabase backup cleanly."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.secret.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        if: steps.secret.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
+
+      - name: Install PostgreSQL 17 client tools
+        if: steps.secret.outputs.configured == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl ca-certificates gnupg lsb-release
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | sudo gpg --dearmor -o /usr/share/keyrings/pgdg.gpg
+          echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-client-17
+
+      - name: Run keepalive read query
+        if: steps.secret.outputs.configured == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "select now() as keepalive_at, count(*) as public_tables from information_schema.tables where table_schema = 'public';"
+
+      - name: Run pg_dump backup script
+        if: steps.secret.outputs.configured == 'true'
+        id: dump
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          STAMP="$(date -u +%Y%m%d-%H%M%SZ)"
+          OUT_FILE="backups/lick-it-supabase-${STAMP}.dump"
+          node scripts/backup-supabase.mjs --output "$OUT_FILE" --skip-if-missing
+          echo "file=$OUT_FILE" >> "$GITHUB_OUTPUT"
+          echo "name=lick-it-supabase-${STAMP}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload backup artifact
+        if: steps.secret.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.dump.outputs.name }}
+          path: ${{ steps.dump.outputs.file }}
+          retention-days: 30
+          if-no-files-found: error

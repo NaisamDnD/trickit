@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   BOT_SYSTEM_PROMPT,
   BotBrain,
+  DECOY_JITTER_BY_DIFFICULTY,
   HEURISTIC_CLUE_TEMPLATE_COUNT,
   VOTE_MISREAD_CHANCE_BY_DIFFICULTY,
   chooseClueHeuristic,
@@ -17,7 +18,7 @@ import {
   scoreCardAgainstClue,
   type BotAnthropicClient,
 } from './bot-brain.js';
-import { computeStaggeredBotDelaysMs } from './bots.js';
+import { computeStaggeredBotDelaysMs, normalizeClueForDedup, pickBotClue } from './bots.js';
 import { loadCardDescriptions, type CardDescriptionsCatalog } from './cards.js';
 import {
   DEFAULT_BOT_AI_MAX_CALLS_PER_ROOM,
@@ -268,56 +269,150 @@ describe('BotBrain heuristic decisions', () => {
     expect(foundByVoter).toBeGreaterThanOrEqual(25);
   });
 
-  it('applies difficulty-specific vote misread chances (easy 0.5, normal 0.35, hard 0.15)', () => {
+  it('applies difficulty-specific vote misread chances and samples misreads across ranked[1..3]', () => {
     expect(VOTE_MISREAD_CHANCE_BY_DIFFICULTY).toEqual({
-      easy: 0.5,
-      normal: 0.35,
-      hard: 0.15,
+      easy: 0.52,
+      normal: 0.42,
+      hard: 0.34,
     });
+    expect(VOTE_MISREAD_CHANCE_BY_DIFFICULTY.easy).toBeGreaterThan(
+      VOTE_MISREAD_CHANCE_BY_DIFFICULTY.normal,
+    );
+    expect(VOTE_MISREAD_CHANCE_BY_DIFFICULTY.normal).toBeGreaterThan(
+      VOTE_MISREAD_CHANCE_BY_DIFFICULTY.hard,
+    );
 
     const candidates = ['card_002', 'card_004', 'card_006', 'card_008'];
     const clue = 'Boundless imagination and escapism in the clouds';
     // card_006 is the unambiguous top match. Use fixed rng to test misread thresholds.
     const makeFixedRng = (val: number) => () => val;
 
-    // 0.10 < 0.15: all difficulties misread (pick 2nd-ranked card, not card_006)
-    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.1), 'hard')).not.toBe('card_006');
-    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.1), 'normal')).not.toBe('card_006');
-    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.1), 'easy')).not.toBe('card_006');
+    // 0.20 < 0.33: all difficulties misread (do not pick card_006)
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.2), 'hard')).not.toBe('card_006');
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.2), 'normal')).not.toBe('card_006');
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.2), 'easy')).not.toBe('card_006');
 
-    // 0.25: hard (>=0.15) finds card_006; normal (<0.35) and easy (<0.5) misread
-    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.25), 'hard')).toBe('card_006');
-    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.25), 'normal')).not.toBe('card_006');
-    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.25), 'easy')).not.toBe('card_006');
+    // 0.36: hard (>=0.33) finds card_006; normal (<0.40) and easy (<0.52) misread
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.36), 'hard')).toBe('card_006');
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.36), 'normal')).not.toBe('card_006');
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.36), 'easy')).not.toBe('card_006');
 
-    // 0.42: hard & normal find card_006; easy (<0.5) still misreads
-    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.42), 'hard')).toBe('card_006');
-    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.42), 'normal')).toBe('card_006');
-    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.42), 'easy')).not.toBe('card_006');
+    // 0.45: hard & normal find card_006; easy (<0.52) still misreads
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.45), 'hard')).toBe('card_006');
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.45), 'normal')).toBe('card_006');
+    expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.45), 'easy')).not.toBe('card_006');
 
     // 0.60: all difficulties pick card_006
     expect(chooseVoteHeuristic(candidates, clue, descriptions, makeFixedRng(0.6), 'easy')).toBe('card_006');
+
+    // Misreads spread across ranked[1..3] rather than always piling onto ranked[1]
+    const misreadPicks = new Set<string>();
+    let seed = 42;
+    const seededRng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 0x100000000;
+    };
+    for (let i = 0; i < 60; i += 1) {
+      const pick = chooseVoteHeuristic(candidates, clue, descriptions, seededRng, 'easy');
+      if (pick !== 'card_006') {
+        misreadPicks.add(pick);
+      }
+    }
+    expect(misreadPicks.size).toBeGreaterThanOrEqual(2);
+  });
+
+  it('shapes heuristic clues and decoys by difficulty and keeps normal/hard keyword leakage low (B4/B5)', () => {
+    expect(DECOY_JITTER_BY_DIFFICULTY.easy).toBeGreaterThan(DECOY_JITTER_BY_DIFFICULTY.normal);
+    expect(DECOY_JITTER_BY_DIFFICULTY.normal).toBeGreaterThan(DECOY_JITTER_BY_DIFFICULTY.hard);
+
+    const realDescriptionsPath = resolve(__dirname, '..', '..', '..', 'assets', 'cards', 'descriptions.json');
+    const realCatalog = loadCardDescriptions(undefined, realDescriptionsPath)!;
+    const sampleIds = Object.keys(realCatalog).slice(0, 80);
+
+    const measureKeywordLeak = (difficulty: 'easy' | 'normal' | 'hard') => {
+      let seed = 9001;
+      const rng = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 0x100000000;
+      };
+      let leaks = 0;
+      let total = 0;
+      for (const id of sampleIds) {
+        const desc = realCatalog[id]!;
+        const used: string[] = [];
+        for (let i = 0; i < 5; i += 1) {
+          const { clue } = chooseClueHeuristic([id], realCatalog, used, rng, difficulty);
+          used.push(clue);
+          total += 1;
+          const lower = clue.toLowerCase();
+          if (desc.keywords.some((k) => k.length >= 4 && lower.includes(k.toLowerCase()))) {
+            leaks += 1;
+          }
+        }
+      }
+      return leaks / total;
+    };
+
+    const easyLeak = measureKeywordLeak('easy');
+    const normalLeak = measureKeywordLeak('normal');
+    const hardLeak = measureKeywordLeak('hard');
+
+    expect(easyLeak).toBeGreaterThan(0.25);
+    expect(normalLeak).toBeLessThan(0.1);
+    expect(hardLeak).toBeLessThan(0.02);
+  });
+
+  it('expands abstract concepts in scoreCardAgainstClue without overriding direct theme matches (B5)', () => {
+    // Abstract clues with zero direct token overlap still match conceptually related cards
+    expect(scoreCardAgainstClue(descriptions.card_006!, 'Icarus')).toBeGreaterThan(0);
+    expect(scoreCardAgainstClue(descriptions.card_005!, 'Imposter syndrome')).toBeGreaterThan(0);
+    expect(scoreCardAgainstClue(descriptions.card_001!, 'Ctrl+Z')).toBeGreaterThan(0);
+    expect(scoreCardAgainstClue(descriptions.card_010!, 'Pandora')).toBeGreaterThan(0);
+
+    // Direct theme matches still strictly outscore merely conceptual matches
+    expect(scoreCardAgainstClue(descriptions.card_006!, 'imagination and freedom')).toBeGreaterThan(
+      scoreCardAgainstClue(descriptions.card_006!, 'Icarus'),
+    );
+  });
+
+  it('normalizes duplicate clues across case, surrounding punctuation, and whitespace (B9)', () => {
+    expect(normalizeClueForDedup('  "Quiet   Tide!" ')).toBe('quiet tide');
+    expect(normalizeClueForDedup('Quiet tide.')).toBe('quiet tide');
+
+    const picked = pickBotClue([
+      {
+        roundNumber: 1,
+        storytellerId: 'p1',
+        storytellerSubmissionId: 'sub1',
+        storytellerCardId: 'card_001',
+        clue: '  "A memory you almost forgot!"  ',
+        outcome: 'SOME_GUESSED',
+        revealedSubmissions: [],
+        scoreBreakdowns: [],
+      },
+    ]);
+    expect(normalizeClueForDedup(picked)).not.toBe('a memory you almost forgot');
   });
 });
 
 describe('BotBrain AI path (mocked Anthropic client)', () => {
   const descriptions = loadFixtureDescriptions();
 
-  it('uses valid AI output for clue, decoys, and vote with Opus 5.5 rules and single-line logging', async () => {
+  it('uses valid AI output with aliased card IDs, max_tokens=1024, maxRetries=0, and clue-only usedClues', async () => {
     const logs: string[] = [];
     const parseMock = vi
       .fn<BotAnthropicClient['messages']['parse']>()
       .mockResolvedValueOnce({
         stop_reason: 'end_turn',
-        parsed_output: { cardId: 'card_004', clue: 'Before the first step' },
+        parsed_output: { cardId: '2', clue: 'Before the first step' },
       })
       .mockResolvedValueOnce({
         stop_reason: 'end_turn',
-        parsed_output: { cardIds: ['card_002', 'card_006'] },
+        parsed_output: { cardIds: ['1', '3'] },
       })
       .mockResolvedValueOnce({
         stop_reason: 'end_turn',
-        parsed_output: { cardId: 'card_010' },
+        parsed_output: { cardId: '3' },
       });
 
     const brain = new BotBrain({
@@ -351,6 +446,7 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
     const voteRes = await brain.chooseVote({
       candidates: ['card_001', 'card_009', 'card_010'],
       clue: 'Written in the stars',
+      usedClues: ['Old clue'],
       botName: 'Quill',
       roomId: 'room-1',
     });
@@ -358,10 +454,14 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
 
     expect(parseMock).toHaveBeenCalledTimes(3);
 
-    // Verify claude-opus-5-5 parameters & forbidden parameter omissions on every call
+    // Verify request parameters, card ID aliasing, and prompt hygiene on every call
     const [clueParams, clueOpts] = parseMock.mock.calls[0]!;
+    const decoyPrompt = String(parseMock.mock.calls[1]![0].messages[0]?.content);
+    const votePrompt = String(parseMock.mock.calls[2]![0].messages[0]?.content);
+    const cluePrompt = String(clueParams.messages[0]?.content);
+
     expect(clueParams.model).toBe('claude-opus-5-5');
-    expect(clueParams.max_tokens).toBe(16_000);
+    expect(clueParams.max_tokens).toBe(1024);
     expect(clueParams.output_config?.effort).toBe('medium');
     expect(clueParams.output_config?.format?.type).toBe('json_schema');
     expect(clueParams.system).toEqual([
@@ -369,14 +469,22 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
     ]);
     expect(clueParams.messages).toHaveLength(1);
     expect(clueParams.messages[0]?.role).toBe('user');
-    expect(typeof clueParams.messages[0]?.content).toBe('string');
-    expect(clueParams.messages[0]?.content).toContain('Old clue');
-    expect(clueParams.messages[0]?.content).toContain('card_004');
+    expect(cluePrompt).toContain('Old clue');
+    expect(cluePrompt).toContain('- 2:');
+    expect(cluePrompt).not.toContain('card_004');
+    // usedClues must NOT be sent in decoy or vote prompts (B2) and real card IDs must be hidden (B9)
+    expect(decoyPrompt).not.toContain('Old clue');
+    expect(decoyPrompt).not.toContain('card_002');
+    expect(votePrompt).not.toContain('Old clue');
+    expect(votePrompt).not.toContain('card_010');
+
     expect('thinking' in clueParams).toBe(false);
     expect('temperature' in clueParams).toBe(false);
     expect('top_p' in clueParams).toBe(false);
     expect('top_k' in clueParams).toBe(false);
-    expect(clueOpts).toMatchObject({ timeout: 25_000, maxRetries: 1 });
+    expect(clueOpts).toMatchObject({ maxRetries: 0 });
+    expect(clueOpts?.timeout).toBeLessThanOrEqual(25_000);
+    expect(clueOpts?.signal).toBeInstanceOf(AbortSignal);
 
     // Decoy and vote calls use low effort
     expect(parseMock.mock.calls[1]![0].output_config?.effort).toBe('low');
@@ -387,6 +495,36 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
     expect(logs[0]).toMatch(/\[bot-brain\] bot=Bramble decision=clue ms=\d+ outcome=ok/);
     expect(logs[1]).toMatch(/\[bot-brain\] bot=Wisp decision=decoy ms=\d+ outcome=ok/);
     expect(logs[2]).toMatch(/\[bot-brain\] bot=Quill decision=vote ms=\d+ outcome=ok/);
+  });
+
+  it('caps usedClues in clue prompts to the latest 30 while deduplicating against all usedClues (B2/B9)', async () => {
+    const parseMock = vi
+      .fn<BotAnthropicClient['messages']['parse']>()
+      .mockResolvedValueOnce({
+        stop_reason: 'end_turn',
+        parsed_output: { cardId: '1', clue: '  "Clue 01."  ' },
+      });
+
+    const brain = new BotBrain({
+      rng: noMisread,
+      descriptions,
+      client: { messages: { parse: parseMock } },
+      logger: () => {},
+    });
+
+    const usedClues = Array.from({ length: 45 }, (_, i) => `Clue ${String(i + 1).padStart(2, '0')}`);
+    const choice = await brain.chooseClue({
+      hand: ['card_001', 'card_002'],
+      usedClues,
+    });
+
+    const prompt = String(parseMock.mock.calls[0]![0].messages[0]?.content);
+    expect(prompt).not.toContain('- Clue 01\n');
+    expect(prompt).not.toContain('- Clue 15\n');
+    expect(prompt).toContain('- Clue 16');
+    expect(prompt).toContain('- Clue 45');
+    // Returned '"Clue 01."' normalized to match 'Clue 01' -> rejected as duplicate, fell back
+    expect(normalizeClueForDedup(choice.clue)).not.toBe('clue 01');
   });
 
   it('falls back to heuristics on refusal, null parsed_output, invalid IDs, duplicate clue, and thrown SDK errors', async () => {
@@ -406,31 +544,31 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
         stop_reason: 'end_turn',
         parsed_output: null,
       })
-      // 3. Invalid card ID on vote -> heuristic should pick card_002 for voyage/solitude
+      // 3. Real card ID (not alias) on vote -> rejected as invalid_card_id (B9)
       .mockResolvedValueOnce({
         stop_reason: 'end_turn',
-        parsed_output: { cardId: 'card_999' },
+        parsed_output: { cardId: 'card_002' },
       })
-      // 4. Duplicate clue on clue -> heuristic must pick a non-duplicate clue from hand
+      // 4. Duplicate clue with extra punctuation on clue -> heuristic picks non-duplicate clue (B9)
       .mockResolvedValueOnce({
         stop_reason: 'end_turn',
-        parsed_output: { cardId: 'card_001', clue: 'Already Used Clue' },
+        parsed_output: { cardId: '1', clue: '  Already Used Clue! ' },
       })
-      // 5. RateLimitError on decoy -> heuristic picks card_003 for secret love/thorns
-      .mockRejectedValueOnce(
-        new Anthropic.RateLimitError(429, { error: 'rate limited' }, 'Too many requests', new Headers()),
-      )
-      // 6. APIConnectionTimeoutError on vote -> heuristic picks card_001 for nostalgia
+      // 5. APIConnectionTimeoutError on vote -> heuristic picks card_001 for nostalgia
       .mockRejectedValueOnce(new Anthropic.APIConnectionTimeoutError({ message: 'Timed out' }))
-      // 7. InternalServerError (500) on decoy -> heuristic picks card_005 for melancholy/mask
+      // 6. InternalServerError (500) on decoy -> heuristic picks card_005 for melancholy/mask
       .mockRejectedValueOnce(
         new Anthropic.InternalServerError(500, { error: 'boom' }, 'Server error', new Headers()),
       )
-      // 8. Invalid decoy count / duplicate cardIds -> heuristic picks 2 distinct cards
+      // 7. Invalid decoy count / duplicate aliased cardIds -> heuristic picks 2 distinct cards
       .mockResolvedValueOnce({
         stop_reason: 'end_turn',
-        parsed_output: { cardIds: ['card_001', 'card_001'] },
-      });
+        parsed_output: { cardIds: ['1', '1'] },
+      })
+      // 8. RateLimitError on decoy -> heuristic picks card_003 for secret love/thorns (trips breaker last)
+      .mockRejectedValueOnce(
+        new Anthropic.RateLimitError(429, { error: 'rate limited' }, 'Too many requests', new Headers()),
+      );
 
     const brain = new BotBrain({
       rng: noMisread,
@@ -471,16 +609,7 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
       roomId: 'room-fallback',
     });
     expect(hand).toContain(c1.cardId);
-    expect(c1.clue.toLowerCase()).not.toBe('already used clue');
-
-    const d2 = await brain.chooseDecoys({
-      hand,
-      clue: 'Secret love and fragility',
-      count: 1,
-      botName: 'Fennick',
-      roomId: 'room-fallback',
-    });
-    expect(d2).toEqual(['card_003']);
+    expect(normalizeClueForDedup(c1.clue)).not.toBe('already used clue');
 
     const v3 = await brain.chooseVote({
       candidates,
@@ -510,15 +639,24 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
     expect(new Set(d4).size).toBe(2);
     expect(d4).toEqual(expect.arrayContaining(['card_001', 'card_002']));
 
+    const d2 = await brain.chooseDecoys({
+      hand,
+      clue: 'Secret love and fragility',
+      count: 1,
+      botName: 'Fennick',
+      roomId: 'room-fallback',
+    });
+    expect(d2).toEqual(['card_003']);
+
     expect(logs).toEqual([
       expect.stringMatching(/outcome=fallback:refusal$/),
       expect.stringMatching(/outcome=fallback:null_output$/),
       expect.stringMatching(/outcome=fallback:invalid_card_id$/),
       expect.stringMatching(/outcome=fallback:duplicate_clue$/),
-      expect.stringMatching(/outcome=fallback:rate_limit$/),
       expect.stringMatching(/outcome=fallback:timeout$/),
       expect.stringMatching(/outcome=fallback:server_error_500$/),
       expect.stringMatching(/outcome=fallback:invalid_card_ids$/),
+      expect.stringMatching(/outcome=fallback:rate_limit$/),
     ]);
   });
 
@@ -526,7 +664,7 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
     const logs: string[] = [];
     const parseMock = vi.fn<BotAnthropicClient['messages']['parse']>().mockResolvedValue({
       stop_reason: 'end_turn',
-      parsed_output: { cardId: 'card_002' },
+      parsed_output: { cardId: '2' },
     });
 
     const brain = new BotBrain({
@@ -565,6 +703,247 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
 
     brain.clearRoom('room-cap');
     expect(brain.getRoomAiCallCount('room-cap')).toBe(0);
+  });
+
+  it('enforces global rolling hourly AI call budget across rooms without burning room quota (B2)', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-06-01T00:00:00Z'));
+      const logs: string[] = [];
+      const parseMock = vi.fn<BotAnthropicClient['messages']['parse']>().mockResolvedValue({
+        stop_reason: 'end_turn',
+        parsed_output: { cardId: '2' },
+      });
+
+      const brain = new BotBrain({
+        rng: noMisread,
+        descriptions,
+        client: { messages: { parse: parseMock } },
+        maxAiCallsPerRoom: 10,
+        maxAiCallsPerHour: 2,
+        logger: (line) => logs.push(line),
+      });
+
+      const candidates = ['card_001', 'card_002'];
+      await brain.chooseVote({ candidates, clue: 'Nostalgia', roomId: 'room-a' });
+      await brain.chooseVote({ candidates, clue: 'Nostalgia', roomId: 'room-b' });
+      expect(parseMock).toHaveBeenCalledTimes(2);
+      expect(brain.getGlobalHourlyAiCallCount()).toBe(2);
+
+      // 3rd call in room-c hits global cap without consuming room-c quota
+      const capped = await brain.chooseVote({ candidates, clue: 'Fleeting time', roomId: 'room-c' });
+      expect(capped).toBe('card_001');
+      expect(parseMock).toHaveBeenCalledTimes(2);
+      expect(brain.getRoomAiCallCount('room-c')).toBe(0);
+      expect(logs[2]).toMatch(/outcome=fallback:global_cap$/);
+
+      // After 1 hour rolls past, global budget opens again
+      vi.advanceTimersByTime(3_600_001);
+      expect(brain.getGlobalHourlyAiCallCount()).toBe(0);
+      const resumed = await brain.chooseVote({ candidates, clue: 'Nostalgia', roomId: 'room-c' });
+      expect(resumed).toBe('card_002');
+      expect(parseMock).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('trips process-wide circuit breaker with exponential 429 backoff (60s->5m->30m), Retry-After, and 30m 401/403/404 cooldown (B1)', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-06-01T00:00:00Z'));
+      const logs: string[] = [];
+      let fetchCalls = 0;
+      const responses: Array<() => Response> = [
+        () => new Response('quota', { status: 429 }),
+        () => new Response('quota', { status: 429 }),
+        () => new Response('quota', { status: 429 }),
+        () => new Response(JSON.stringify({ choices: [{ message: { content: '{"cardId":"2"}' } }] })),
+        () => new Response('quota', { status: 429, headers: { 'retry-after': '180' } }),
+        () => new Response('unauthorized', { status: 401 }),
+      ];
+      const fetchMock: typeof fetch = async () => {
+        fetchCalls += 1;
+        return responses.shift()!();
+      };
+
+      const brain = new BotBrain({
+        rng: noMisread,
+        descriptions,
+        client: createGeminiClient('k', fetchMock),
+        logger: (line) => logs.push(line),
+      });
+
+      const candidates = ['card_001', 'card_002'];
+      // 1st 429 -> 60s cooldown
+      await brain.chooseVote({ candidates, clue: 'Nostalgia', roomId: 'r1' });
+      expect(fetchCalls).toBe(1);
+      expect(brain.getRoomAiCallCount('r1')).toBe(1);
+      expect(brain.isCircuitOpen()).toBe(true);
+
+      // Call during cooldown in another room -> immediate heuristic, no HTTP call, no quota consumed
+      await brain.chooseVote({ candidates, clue: 'Nostalgia', roomId: 'r2' });
+      expect(fetchCalls).toBe(1);
+      expect(brain.getRoomAiCallCount('r2')).toBe(0);
+      expect(logs.at(-1)).toMatch(/outcome=fallback:circuit_open$/);
+
+      // Still cooling down at 59s
+      vi.advanceTimersByTime(59_000);
+      await brain.chooseVote({ candidates, clue: 'Nostalgia', roomId: 'r2' });
+      expect(fetchCalls).toBe(1);
+
+      // At 60s -> tries again, gets 2nd 429 -> 5m (300s) cooldown
+      vi.advanceTimersByTime(1_000);
+      await brain.chooseVote({ candidates, clue: 'Nostalgia', roomId: 'r2' });
+      expect(fetchCalls).toBe(2);
+
+      vi.advanceTimersByTime(299_000);
+      await brain.chooseVote({ candidates, clue: 'Nostalgia', roomId: 'r2' });
+      expect(fetchCalls).toBe(2);
+
+      // At 5m -> tries again, gets 3rd 429 -> 30m (1800s) cooldown
+      vi.advanceTimersByTime(1_000);
+      await brain.chooseVote({ candidates, clue: 'Nostalgia', roomId: 'r2' });
+      expect(fetchCalls).toBe(3);
+
+      vi.advanceTimersByTime(1_799_000);
+      await brain.chooseVote({ candidates, clue: 'Nostalgia', roomId: 'r2' });
+      expect(fetchCalls).toBe(3);
+
+      // At 30m -> succeeds, resets backoff ladder
+      vi.advanceTimersByTime(1_000);
+      const okRes = await brain.chooseVote({ candidates, clue: 'Nostalgia', roomId: 'r2' });
+      expect(okRes).toBe('card_002');
+      expect(fetchCalls).toBe(4);
+
+      // Next 429 carries Retry-After: 180s (> 60s step) -> honors 180s
+      await brain.chooseVote({ candidates, clue: 'Nostalgia', roomId: 'r2' });
+      expect(fetchCalls).toBe(5);
+      vi.advanceTimersByTime(179_000);
+      await brain.chooseVote({ candidates, clue: 'Nostalgia', roomId: 'r2' });
+      expect(fetchCalls).toBe(5);
+
+      // After 180s -> 401 -> 30m cooldown
+      vi.advanceTimersByTime(1_000);
+      await brain.chooseVote({ candidates, clue: 'Nostalgia', roomId: 'r2' });
+      expect(fetchCalls).toBe(6);
+      expect(logs.at(-1)).toMatch(/outcome=fallback:gemini_http_401$/);
+      vi.advanceTimersByTime(1_799_000);
+      await brain.chooseVote({ candidates, clue: 'Nostalgia', roomId: 'r2' });
+      expect(fetchCalls).toBe(6);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('caps concurrent in-flight AI calls via semaphore and aborts queued calls cleanly (B1)', async () => {
+    let inFlight = 0;
+    let peakInFlight = 0;
+    const resolvers: Array<() => void> = [];
+
+    const slowClient: BotAnthropicClient = {
+      messages: {
+        parse: () => {
+          inFlight += 1;
+          peakInFlight = Math.max(peakInFlight, inFlight);
+          return new Promise((resolve) => {
+            resolvers.push(() => {
+              inFlight -= 1;
+              resolve({ stop_reason: 'end_turn', parsed_output: { cardId: '2' } });
+            });
+          });
+        },
+      },
+    };
+
+    const brain = new BotBrain({
+      rng: noMisread,
+      descriptions,
+      client: slowClient,
+      maxConcurrentAiCalls: 3,
+      logger: () => {},
+    });
+
+    const abortCtrl = new AbortController();
+    const candidates = ['card_001', 'card_002'];
+    const calls = Array.from({ length: 8 }, (_, idx) =>
+      brain.chooseVote({
+        candidates,
+        clue: 'Fleeting time',
+        roomId: 'room-burst',
+        signal: idx === 5 ? abortCtrl.signal : undefined,
+        timeoutMs: idx === 6 ? 25 : 5_000,
+      }),
+    );
+
+    // Let first wave enter semaphore
+    await Promise.resolve();
+    expect(inFlight).toBe(3);
+    expect(peakInFlight).toBe(3);
+
+    // Abort call #5 while queued; wait for call #6's 25ms timeout while queued
+    abortCtrl.abort();
+    await new Promise((r) => setTimeout(r, 40));
+
+    // Drain remaining calls
+    while (resolvers.length > 0) {
+      const next = resolvers.shift()!;
+      next();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+
+    const results = await Promise.all(calls);
+    expect(peakInFlight).toBe(3);
+    // Aborted (#5) and timed-out (#6) queued calls fell back to heuristic ('card_001') without consuming quota
+    expect(results[5]).toBe('card_001');
+    expect(results[6]).toBe('card_001');
+    expect(brain.getRoomAiCallCount('room-burst')).toBe(6);
+  });
+
+  it('enforces a total AbortSignal timeout on hanging Anthropic calls and honors caller timeoutMs (B6)', async () => {
+    vi.useFakeTimers();
+    try {
+      const logs: string[] = [];
+      let receivedSignal: AbortSignal | null | undefined;
+      let receivedMaxRetries: number | undefined;
+      const hangingClient: BotAnthropicClient = {
+        messages: {
+          parse: (_params, options) => {
+            receivedSignal = options?.signal;
+            receivedMaxRetries = options?.maxRetries;
+            return new Promise((_resolve, reject) => {
+              options?.signal?.addEventListener('abort', () => {
+                reject(new Anthropic.APIUserAbortError());
+              });
+            });
+          },
+        },
+      };
+
+      const brain = new BotBrain({
+        rng: noMisread,
+        descriptions,
+        client: hangingClient,
+        timeoutMs: 25_000,
+        logger: (line) => logs.push(line),
+      });
+
+      const votePromise = brain.chooseVote({
+        candidates: ['card_001', 'card_002'],
+        clue: 'Fleeting time',
+        timeoutMs: 400,
+      });
+
+      await vi.advanceTimersByTimeAsync(400);
+      const vote = await votePromise;
+      expect(vote).toBe('card_001');
+      expect(receivedMaxRetries).toBe(0);
+      expect(receivedSignal?.aborted).toBe(true);
+      expect(logs[0]).toMatch(/outcome=fallback:timeout$/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('disables AI completely when enabled=false', async () => {
@@ -618,8 +997,8 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
       | undefined;
     expect(sentFormat?.type).toBe('json_schema');
     expect(typeof sentFormat?.parse).toBe('function');
-    expect(sentFormat?.parse?.(JSON.stringify({ cardId: 'card_009' }))).toEqual({
-      cardId: 'card_009',
+    expect(sentFormat?.parse?.(JSON.stringify({ cardId: '2' }))).toEqual({
+      cardId: '2',
     });
   });
 
@@ -628,19 +1007,19 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
       .fn<BotAnthropicClient['messages']['parse']>()
       .mockResolvedValueOnce({
         stop_reason: 'end_turn',
-        parsed_output: { cardId: 'card_004', clue: 'Open door' },
+        parsed_output: { cardId: '2', clue: 'Open door' },
       })
       .mockResolvedValueOnce({
         stop_reason: 'end_turn',
-        parsed_output: { cardId: 'card_004', clue: 'Where roots keep secrets' },
+        parsed_output: { cardId: '2', clue: 'Where roots keep secrets' },
       })
       .mockResolvedValueOnce({
         stop_reason: 'end_turn',
-        parsed_output: { cardIds: ['card_002'] },
+        parsed_output: { cardIds: ['1'] },
       })
       .mockResolvedValueOnce({
         stop_reason: 'end_turn',
-        parsed_output: { cardId: 'card_006' },
+        parsed_output: { cardId: '2' },
       })
       .mockResolvedValueOnce({
         stop_reason: 'refusal',
@@ -652,7 +1031,7 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
       });
 
     const brain = new BotBrain({
-      rng: () => 0.25,
+      rng: () => 0.36,
       descriptions,
       client: { messages: { parse: parseMock } },
       logger: () => {},
@@ -684,7 +1063,7 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
     expect(hardDecoyPrompt).toMatch(/Difficulty:\s*Hard/i);
     expect(easyVotePrompt).toMatch(/Difficulty:\s*Easy/i);
 
-    // Fallback on refusal respects difficulty with rng = 0.25: hard finds card_006, easy misreads
+    // Fallback on refusal respects difficulty with rng = 0.36: hard (>=0.33) finds card_006, easy (<0.52) misreads
     const fallbackHard = await brain.chooseVote({
       candidates: ['card_002', 'card_004', 'card_006', 'card_008'],
       clue: 'Boundless imagination and escapism in the clouds',
@@ -703,29 +1082,69 @@ describe('BotBrain AI path (mocked Anthropic client)', () => {
 describe('Gemini free-tier client', () => {
   const descriptions = loadFixtureDescriptions();
 
-  it('sends an OpenAI-compatible request and parses the JSON reply', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          choices: [{ finish_reason: 'stop', message: { content: '{"cardId":"card_004","clue":"Before dawn"}' } }],
-        }),
-      ),
-    );
+  it('sends an OpenAI-compatible request with max_tokens=1024 and parses aliased + markdown-fenced JSON replies', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            choices: [{ finish_reason: 'stop', message: { content: '{"cardId":"2","clue":"Before dawn"}' } }],
+          }),
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            choices: [
+              { finish_reason: 'stop', message: { content: '```json\n{"cardId":"2"}\n```' } },
+            ],
+          }),
+        ),
+      );
     const brain = new BotBrain({
+      rng: noMisread,
       descriptions,
       client: createGeminiClient('free-key', fetchMock),
       logger: () => {},
     });
 
     const res = await brain.chooseClue({ hand: ['card_002', 'card_004'], usedClues: [] });
-
     expect(res).toEqual({ cardId: 'card_004', clue: 'Before dawn' });
+
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(String(url)).toContain('generativelanguage.googleapis.com');
     expect((init?.headers as Record<string, string>).authorization).toBe('Bearer free-key');
     const body = JSON.parse(String(init?.body));
+    expect(body.max_tokens).toBe(1024);
     expect(body.messages[0]).toEqual({ role: 'system', content: BOT_SYSTEM_PROMPT });
     expect(body.response_format.type).toBe('json_schema');
+
+    const fencedVote = await brain.chooseVote({ candidates: ['card_002', 'card_004'], clue: 'Before dawn' });
+    expect(fencedVote).toBe('card_004');
+  });
+
+  it('maps malformed Gemini JSON and non-JSON HTTP 200 bodies to fallback:invalid_json (B9)', async () => {
+    const logs: string[] = [];
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ choices: [{ message: { content: '{"cardId":' } }] })),
+      )
+      .mockResolvedValueOnce(new Response('<html>502 Bad Gateway</html>', { status: 200 }));
+
+    const brain = new BotBrain({
+      rng: noMisread,
+      descriptions,
+      client: createGeminiClient('k', fetchMock),
+      logger: (line) => logs.push(line),
+    });
+
+    await brain.chooseVote({ candidates: ['card_002', 'card_004'], clue: 'Before dawn' });
+    await brain.chooseVote({ candidates: ['card_002', 'card_004'], clue: 'Before dawn' });
+    expect(logs).toEqual([
+      expect.stringMatching(/outcome=fallback:invalid_json$/),
+      expect.stringMatching(/outcome=fallback:invalid_json$/),
+    ]);
   });
 
   it('falls back to heuristics when the free quota is exhausted', async () => {
@@ -742,29 +1161,50 @@ describe('Gemini free-tier client', () => {
     expect(logs.join('\n')).toContain('fallback:rate_limit');
   });
 
-  it('retries once when Gemini is briefly overloaded (503)', async () => {
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(new Response('busy', { status: 503 }))
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ choices: [{ message: { content: '{"cardId":"card_004"}' } }] })),
-      );
-    const brain = new BotBrain({ descriptions, client: createGeminiClient('k', fetchMock), logger: () => {} });
+  it('retries once on 503 after cancelling first body and jittered 500-1000ms backoff (B1)', async () => {
+    vi.useFakeTimers();
+    try {
+      const firstResponse = new Response('busy', { status: 503 });
+      const cancelSpy = vi.spyOn(firstResponse.body!, 'cancel');
+      const timestamps: number[] = [];
+      const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => {
+        timestamps.push(Date.now());
+        if (timestamps.length === 1) {
+          return firstResponse;
+        }
+        return new Response(JSON.stringify({ choices: [{ message: { content: '{"cardId":"2"}' } }] }));
+      });
+      const brain = new BotBrain({
+        rng: noMisread,
+        descriptions,
+        client: createGeminiClient('k', fetchMock, () => 0.5),
+        logger: () => {},
+      });
 
-    const vote = await brain.chooseVote({ candidates: ['card_002', 'card_004'], clue: 'Before dawn' });
+      const votePromise = brain.chooseVote({ candidates: ['card_002', 'card_004'], clue: 'Before dawn' });
+      await vi.advanceTimersByTimeAsync(1_000);
+      const vote = await votePromise;
 
-    expect(vote).toBe('card_004');
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(vote).toBe('card_004');
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(cancelSpy).toHaveBeenCalledTimes(1);
+      const gap = timestamps[1]! - timestamps[0]!;
+      expect(gap).toBeGreaterThanOrEqual(500);
+      expect(gap).toBeLessThanOrEqual(1_000);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it('uses Gemini only when no Anthropic key is set', () => {
+  it('prefers Gemini when geminiApiKey is set even if an Anthropic key is also set (B2)', () => {
     expect(new BotBrain({ descriptions, geminiApiKey: 'g' }).modelName).toBe('gemini-3.8-flash');
-    expect(new BotBrain({ descriptions, apiKey: 'a', geminiApiKey: 'g' }).modelName).toBe(DEFAULT_BOT_AI_MODEL);
+    expect(new BotBrain({ descriptions, apiKey: 'a', geminiApiKey: 'g' }).modelName).toBe('gemini-3.8-flash');
+    expect(new BotBrain({ descriptions, apiKey: 'a' }).modelName).toBe(DEFAULT_BOT_AI_MODEL);
   });
 });
 
 describe('Bot thinking delays and configuration defaults', () => {
-  it('configures human-like thinking ranges, Opus 5.5 default model, and room cap', () => {
+  it('configures human-like thinking ranges, default model, and room cap', () => {
     const prevEnabled = process.env.BOT_AI_ENABLED;
     const prevModel = process.env.BOT_AI_MODEL;
     try {
@@ -774,7 +1214,6 @@ describe('Bot thinking delays and configuration defaults', () => {
 
       expect(cfg.botAiEnabled).toBe(true);
       expect(cfg.botAiModel).toBe(DEFAULT_BOT_AI_MODEL);
-      expect(cfg.botAiModel).toBe('claude-opus-5-5');
       expect(cfg.botAiMaxCallsPerRoom).toBe(DEFAULT_BOT_AI_MAX_CALLS_PER_ROOM);
       expect(cfg.botClueDelayMinMs).toBe(DEFAULT_BOT_CLUE_DELAY_MIN_MS);
       expect(cfg.botClueDelayMaxMs).toBe(DEFAULT_BOT_CLUE_DELAY_MAX_MS);

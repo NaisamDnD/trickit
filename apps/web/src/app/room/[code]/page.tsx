@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -38,6 +39,12 @@ import {
   type RoomVisibility,
 } from '@lick-it/shared';
 import { useGame } from '@/lib/game-store';
+import { useDialogFocus } from '@/lib/use-dialog-focus';
+import {
+  isRoomNotFoundResponse,
+  resolveRoomGoneFromError,
+  type RoomTerminalState,
+} from '@/lib/room-terminal';
 import { AvatarBadge } from '@/components/AvatarBadge';
 import { CardTile } from '@/components/CardTile';
 import { ScoreboardPanel } from '@/components/ScoreboardPanel';
@@ -112,8 +119,9 @@ export default function RoomPage() {
     chatMessages,
     identity,
     identityLoaded,
-    kickedReason,
-    clearKickedReason,
+    roomTerminalState,
+    clearRoomTerminalState,
+    takeOverRoom,
     pushToast,
     updateIdentity,
     joinRoom,
@@ -139,6 +147,7 @@ export default function RoomPage() {
   const [guestAvatar, setGuestAvatar] = useState<string>(AVATAR_PRESETS[0]?.id ?? 'fox');
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
+  const [notFoundForCode, setNotFoundForCode] = useState<string | null>(null);
   const autoJoinAttemptedRef = useRef(false);
 
   // Gameplay local selections
@@ -152,6 +161,14 @@ export default function RoomPage() {
 
   // Mobile drawers
   const [mobileDrawer, setMobileDrawer] = useState<'none' | 'scores' | 'chat'>('none');
+  const mobileDrawerRef = useRef<HTMLDivElement | null>(null);
+  const closeMobileDrawer = useCallback(() => setMobileDrawer('none'), []);
+
+  useDialogFocus({
+    open: mobileDrawer !== 'none',
+    onClose: closeMobileDrawer,
+    containerRef: mobileDrawerRef,
+  });
 
   // Track live round score transitions across phase mounts so the featured results board
   // animates live hops without replaying on initial page reload or reconnect.
@@ -172,6 +189,27 @@ export default function RoomPage() {
 
   const secondsLeft = useCountdown(gameState?.phaseDeadlineAt ?? null);
 
+  // Reset room-entry refs/errors whenever navigating to a different room code (M12).
+  useEffect(() => {
+    autoJoinAttemptedRef.current = false;
+    setJoinError(null);
+    setNotFoundForCode(null);
+    setMobileDrawer('none');
+  }, [routeCode]);
+
+  const activeTerminal: RoomTerminalState | null = useMemo(() => {
+    if (
+      roomTerminalState &&
+      (!roomTerminalState.roomCode || roomTerminalState.roomCode === routeCode)
+    ) {
+      return roomTerminalState;
+    }
+    if (notFoundForCode === routeCode) {
+      return resolveRoomGoneFromError('ROOM_NOT_FOUND', joinError || undefined, routeCode)!.terminal;
+    }
+    return null;
+  }, [roomTerminalState, routeCode, notFoundForCode, joinError]);
+
   useEffect(() => {
     if (identityLoaded) {
       if (identity.displayName) setGuestName(identity.displayName);
@@ -182,18 +220,30 @@ export default function RoomPage() {
   useEffect(() => {
     if (!identityLoaded || connectionStatus !== 'connected') return;
     if (gameState && gameState.roomCode === routeCode) return;
-    if (kickedReason) return;
+    if (activeTerminal) return;
     if (!identity.displayName.trim()) return;
     if (autoJoinAttemptedRef.current) return;
 
+    let cancelled = false;
     autoJoinAttemptedRef.current = true;
     setJoining(true);
-    void joinRoom(routeCode).then((res) => {
-      setJoining(false);
-      if (!res.ok) {
-        setJoinError(res.error);
-      }
-    });
+    void joinRoom(routeCode)
+      .then((res) => {
+        if (cancelled) return;
+        if (!res.ok) {
+          setJoinError(res.error);
+          if (isRoomNotFoundResponse(res.code, res.error)) {
+            setNotFoundForCode(routeCode);
+          }
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setJoining(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [
     identityLoaded,
     connectionStatus,
@@ -201,7 +251,7 @@ export default function RoomPage() {
     routeCode,
     identity.displayName,
     joinRoom,
-    kickedReason,
+    activeTerminal,
   ]);
 
   useEffect(() => {
@@ -223,7 +273,7 @@ export default function RoomPage() {
 
   // Arriving from a scrolled homepage (or changing screens in place) would otherwise leave the room header under the sticky navbar.
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [routeCode, roomViewStage, gameState?.roundNumber]);
 
   useEffect(() => {
@@ -318,11 +368,27 @@ export default function RoomPage() {
       return;
     }
     setJoining(true);
-    await updateIdentity({ displayName: trimmed, avatarId: guestAvatar });
-    const res = await joinRoom(routeCode, { playerName: trimmed, avatar: guestAvatar });
-    setJoining(false);
-    if (!res.ok) {
-      setJoinError(res.error);
+    try {
+      await updateIdentity({ displayName: trimmed, avatarId: guestAvatar });
+      const res = await joinRoom(routeCode, { playerName: trimmed, avatar: guestAvatar });
+      if (!res.ok) {
+        setJoinError(res.error);
+        if (isRoomNotFoundResponse(res.code, res.error)) {
+          setNotFoundForCode(routeCode);
+        }
+      }
+    } finally {
+      setJoining(false);
+    }
+  };
+
+  const handleTakeOverTab = async () => {
+    if (joining) return;
+    setJoining(true);
+    try {
+      await takeOverRoom(routeCode);
+    } finally {
+      setJoining(false);
     }
   };
 
@@ -398,12 +464,15 @@ export default function RoomPage() {
     });
   };
 
-  const handleSubmitClue = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmitClue = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (selectedCardIds.length !== 1 || !clueInput.trim() || actionBusy) return;
     setActionBusy(true);
-    await submitClue(selectedCardIds[0], clueInput.trim());
-    setActionBusy(false);
+    try {
+      await submitClue(selectedCardIds[0], clueInput.trim());
+    } finally {
+      setActionBusy(false);
+    }
   };
 
   const handleSubmitDecoyCards = async () => {
@@ -411,47 +480,172 @@ export default function RoomPage() {
       return;
     }
     setActionBusy(true);
-    await submitCards(selectedCardIds);
-    setActionBusy(false);
+    try {
+      await submitCards(selectedCardIds);
+    } finally {
+      setActionBusy(false);
+    }
   };
 
   const handleConfirmVote = async () => {
     if (!selectedVoteId || actionBusy) return;
     setActionBusy(true);
-    await castVote(selectedVoteId);
-    setActionBusy(false);
+    try {
+      await castVote(selectedVoteId);
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleStartGame = async () => {
+    if (actionBusy) return;
+    setActionBusy(true);
+    try {
+      await startGame();
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleNextRound = async () => {
+    if (actionBusy) return;
+    setActionBusy(true);
+    try {
+      await nextRound();
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handlePlayAgain = async () => {
+    if (actionBusy) return;
+    setActionBusy(true);
+    try {
+      await playAgain();
+    } finally {
+      setActionBusy(false);
+    }
   };
 
   const handleAddBot = async () => {
     if (botBusy) return;
     setBotBusy(true);
-    await addBot();
-    setBotBusy(false);
+    try {
+      await addBot();
+    } finally {
+      setBotBusy(false);
+    }
   };
 
-  // Kicked view
-  if (kickedReason) {
+  const handleRemoveBot = async (playerId: string) => {
+    if (botBusy) return;
+    setBotBusy(true);
+    try {
+      await removeBot(playerId);
+    } finally {
+      setBotBusy(false);
+    }
+  };
+
+  const handleKickPlayer = async (playerId: string) => {
+    if (botBusy) return;
+    setBotBusy(true);
+    try {
+      await kickPlayer(playerId);
+    } finally {
+      setBotBusy(false);
+    }
+  };
+
+  // Dedicated terminal state (kicked, room gone/expired/not found, server restart, session superseded).
+  // Rendered BEFORE slow-connecting / loading screens so waking/reconnecting banners stay suppressed.
+  if (activeTerminal) {
+    const isNotFound = activeTerminal.kind === 'room_not_found';
     return (
       <div className="relative flex-1 flex items-center justify-center overflow-x-hidden px-4 py-16">
         <RealmBackdrop environment="clearing" fixed />
         <AmbientFireflies count={8} />
-        <div className="relative z-10 mx-auto max-w-md text-center">
-          <ParchmentSheet ornate className="p-8">
+        <div className="relative z-10 mx-auto w-full max-w-md text-center">
+          <ParchmentSheet ornate className="p-7 sm:p-8">
             <img
               src="/assets/characters/vesper-thinking.webp"
               alt="Vesper the Lantern-Keeper"
               className="mx-auto mb-3 h-28 w-auto drop-shadow-md"
               draggable={false}
             />
-            <h1 className="font-fantasy text-2xl font-bold text-[#2E221A]">Removed from Table</h1>
-            <p className="mt-2 font-display text-base text-[#5F4D3E]">{kickedReason}</p>
-            <Link
-              href="/"
-              onClick={() => clearKickedReason()}
-              className="wax-seal-btn mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-full px-6 py-2.5 text-sm font-bold"
-            >
-              Return to Realm
-            </Link>
+            {isNotFound && routeCode && (
+              <div className="mb-3 flex justify-center">
+                <span className="font-code rounded-full bg-[#202A46] border border-[#D4BA82]/65 px-3.5 py-1 text-xs font-bold tracking-[0.2em] text-[#EBD191]">
+                  {routeCode}
+                </span>
+              </div>
+            )}
+            <h1 className="font-fantasy text-2xl font-bold text-[#2E221A]">
+              {activeTerminal.title}
+            </h1>
+            <p className="mt-2 font-display text-base text-[#5F4D3E]">{activeTerminal.message}</p>
+
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              {activeTerminal.canTakeOver ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={joining}
+                    onClick={() => void handleTakeOverTab()}
+                    className="wax-seal-btn inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-bold disabled:opacity-75 disabled:saturate-50 cursor-pointer"
+                  >
+                    {joining ? 'Reconnecting...' : 'Use this tab instead'}
+                  </button>
+                  <Link
+                    href="/"
+                    onClick={() => clearRoomTerminalState()}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[#B69A62]/75 bg-[#FFFBF2] px-5 py-2.5 text-sm font-bold text-[#2E221A] hover:bg-[#202A46] hover:text-[#F8F0DF] transition"
+                  >
+                    Return to Realm
+                  </Link>
+                </>
+              ) : isNotFound ? (
+                <>
+                  <Link
+                    href="/"
+                    onClick={() => {
+                      setNotFoundForCode(null);
+                      clearRoomTerminalState();
+                    }}
+                    className="wax-seal-btn inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-bold"
+                  >
+                    Create table
+                  </Link>
+                  <Link
+                    href="/rooms"
+                    onClick={() => {
+                      setNotFoundForCode(null);
+                      clearRoomTerminalState();
+                    }}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[#B69A62]/75 bg-[#FFFBF2] px-5 py-2.5 text-sm font-bold text-[#2E221A] hover:bg-[#202A46] hover:text-[#F8F0DF] transition"
+                  >
+                    Browse tables
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/"
+                    onClick={() => clearRoomTerminalState()}
+                    className="wax-seal-btn inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-bold"
+                  >
+                    Return to Realm
+                  </Link>
+                  <Link
+                    href="/rooms"
+                    onClick={() => clearRoomTerminalState()}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[#B69A62]/75 bg-[#FFFBF2] px-5 py-2.5 text-sm font-bold text-[#2E221A] hover:bg-[#202A46] hover:text-[#F8F0DF] transition"
+                  >
+                    Browse tables
+                  </Link>
+                </>
+              )}
+            </div>
           </ParchmentSheet>
         </div>
       </div>
@@ -536,7 +730,7 @@ export default function RoomPage() {
                   value={guestName}
                   onChange={(e) => setGuestName(e.target.value)}
                   placeholder="Enter your nickname..."
-                  className="mt-1.5 w-full rounded-xl border border-[#B69A62]/75 bg-[#FFFBF2] px-4 py-3 text-base font-semibold text-[#2E221A] placeholder:text-[#5F4D3E]/50 focus:border-[#713D46] focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-[#B69A62]/75 bg-[#FFFBF2] px-4 py-3 text-base font-semibold text-[#2E221A] placeholder:text-[#5F4D3E] focus:border-[#713D46] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#713D46]"
                 />
               </div>
 
@@ -557,10 +751,10 @@ export default function RoomPage() {
                         }}
                         aria-label={`Choose ${preset.name} portrait`}
                         aria-pressed={active}
-                        className={`flex items-center justify-center rounded-full p-0.5 transition cursor-pointer ${
+                        className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full p-0.5 transition cursor-pointer ${
                           active
                             ? 'scale-110 ring-2 ring-[#713D46] ring-offset-2 ring-offset-[#F0E5CF]'
-                            : 'opacity-80 hover:opacity-100 hover:scale-105'
+                            : 'opacity-85 hover:opacity-100 hover:scale-105'
                         }`}
                         title={preset.name}
                       >
@@ -574,7 +768,7 @@ export default function RoomPage() {
               <button
                 type="submit"
                 disabled={joining || connectionStatus !== 'connected'}
-                className="wax-seal-btn w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-base font-bold disabled:opacity-50 cursor-pointer"
+                className="wax-seal-btn w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-base font-bold disabled:opacity-75 disabled:saturate-50 cursor-pointer"
               >
                 {joining ? 'Joining...' : 'Join Table'}
                 <ArrowRight className="h-4 w-4 text-[#EBD191]" />
@@ -607,6 +801,15 @@ export default function RoomPage() {
   const canStart = activePlayers.length >= MIN_PLAYERS;
   const isTableFull = activePlayers.length >= gameState.settings.maxPlayers;
 
+  const isClueActionActive =
+    (phase === 'ROUND_START' || phase === 'STORYTELLER_SELECTION' || phase === 'CLUE_SUBMISSION') &&
+    gameState.isStoryteller;
+  const isSubmitActionActive =
+    phase === 'CARD_SUBMISSION' && !gameState.isStoryteller && !myPlayer?.hasSubmitted;
+  const isVoteActionActive =
+    phase === 'VOTING' && !gameState.isStoryteller && !myPlayer?.hasVoted;
+  const hasMobileStickyBar = isClueActionActive || isSubmitActionActive || isVoteActionActive;
+
   const handGridClass =
     gameState.myHand.length === 7
       ? 'grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3.5 sm:gap-4'
@@ -628,7 +831,11 @@ export default function RoomPage() {
         <AmbientFireflies count={isLobby ? 10 : 14} className="fixed" />
       )}
 
-      <div className="relative z-10 mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8 py-4 sm:py-5 pb-safe flex-1 flex flex-col gap-4 sm:gap-5">
+      <div
+        className={`relative z-10 mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8 py-4 sm:py-5 ${
+          hasMobileStickyBar ? 'pb-32 md:pb-5' : 'pb-safe'
+        } flex-1 flex flex-col gap-4 sm:gap-5`}
+      >
         {/* Top Gilded Midnight Tabletop Header Bar */}
         <header className="surface-midnight flex flex-wrap items-center justify-between gap-3 rounded-2xl px-3.5 sm:px-5 py-3">
           <div className="flex flex-wrap items-center gap-3 min-w-0">
@@ -675,46 +882,47 @@ export default function RoomPage() {
             <button
               type="button"
               onClick={handleCopyInvite}
-              className="realm-pill-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold cursor-pointer"
+              aria-label="Copy Invite"
+              className="realm-pill-btn inline-flex min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-0 items-center justify-center gap-1.5 rounded-full px-3 sm:px-3.5 py-2 text-xs font-bold cursor-pointer"
             >
-              <Copy className="h-3.5 w-3.5 text-[#EBD191]" />
+              <Copy className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-[#EBD191]" />
               <span className="hidden sm:inline">Copy Invite</span>
             </button>
 
             {!isLobby && (
-              <>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setMobileDrawer((d) => (d === 'scores' ? 'none' : 'scores'))
-                  }
-                  className="lg:hidden realm-pill-btn inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-full px-3 py-2 text-xs font-bold cursor-pointer"
-                  aria-label="Toggle scoreboard"
-                >
-                  <Trophy className="h-4 w-4 text-[#EBD191]" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMobileDrawer((d) => (d === 'chat' ? 'none' : 'chat'))}
-                  className="lg:hidden realm-pill-btn relative inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-full px-3 py-2 text-xs font-bold cursor-pointer"
-                  aria-label="Toggle chat"
-                >
-                  <Feather className="h-4 w-4 text-[#EBD191]" />
-                  {chatMessages.length > 0 && (
-                    <span className="font-code text-[10px] font-bold text-[#EBD191]">
-                      {chatMessages.length}
-                    </span>
-                  )}
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() =>
+                  setMobileDrawer((d) => (d === 'scores' ? 'none' : 'scores'))
+                }
+                className="lg:hidden realm-pill-btn inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-full px-3 py-2 text-xs font-bold cursor-pointer"
+                aria-label="Toggle scoreboard"
+              >
+                <Trophy className="h-4 w-4 text-[#EBD191]" />
+              </button>
             )}
 
             <button
               type="button"
-              onClick={handleLeave}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#B69A62]/35 bg-[#0D1B18]/85 px-3.5 py-2 text-xs font-bold text-[#D8C5A5] hover:border-[#713D46] hover:text-[#FFF8E8] transition cursor-pointer"
+              onClick={() => setMobileDrawer((d) => (d === 'chat' ? 'none' : 'chat'))}
+              className="lg:hidden realm-pill-btn relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-full px-3 py-2 text-xs font-bold cursor-pointer"
+              aria-label="Toggle chat"
             >
-              <LogOut className="h-3.5 w-3.5" />
+              <Feather className="h-4 w-4 text-[#EBD191]" />
+              {chatMessages.length > 0 && (
+                <span className="font-code text-[10px] font-bold text-[#EBD191]">
+                  {chatMessages.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLeave}
+              aria-label="Leave"
+              className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-0 items-center justify-center gap-1.5 rounded-full border border-[#B69A62]/35 bg-[#0D1B18]/85 px-3 sm:px-3.5 py-2 text-xs font-bold text-[#D8C5A5] hover:border-[#713D46] hover:text-[#FFF8E8] transition cursor-pointer"
+            >
+              <LogOut className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
               <span className="hidden sm:inline">Leave</span>
             </button>
           </div>
@@ -916,7 +1124,7 @@ export default function RoomPage() {
                                     ? 'Table is full'
                                     : 'Add an automated companion to the table'
                                 }
-                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#B69A62]/80 bg-[#FFFBF2] px-3.5 py-1.5 font-fantasy text-xs font-bold tracking-wide text-[#2E221A] shadow-xs hover:border-[#713D46] hover:bg-[#F7EFE0] hover:text-[#713D46] transition disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                                className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-full border border-[#B69A62]/80 bg-[#FFFBF2] px-3.5 py-1.5 font-fantasy text-xs font-bold tracking-wide text-[#2E221A] shadow-xs hover:border-[#713D46] hover:bg-[#F7EFE0] hover:text-[#713D46] transition disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
                               >
                                 <Bot className="h-3.5 w-3.5 text-[#713D46]" />
                                 Add bot
@@ -982,22 +1190,24 @@ export default function RoomPage() {
                                   player.isBot ? (
                                     <button
                                       type="button"
-                                      onClick={() => void removeBot(player.id)}
+                                      disabled={botBusy}
+                                      onClick={() => void handleRemoveBot(player.id)}
                                       title={`Remove bot ${player.name}`}
                                       aria-label={`Remove bot ${player.name}`}
-                                      className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C6A76C]/65 text-[#5F4D3E] hover:border-[#713D46] hover:bg-[#713D46]/10 hover:text-[#713D46] transition cursor-pointer"
+                                      className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-[#C6A76C]/65 text-[#5F4D3E] hover:border-[#713D46] hover:bg-[#713D46]/10 hover:text-[#713D46] transition disabled:opacity-70 cursor-pointer"
                                     >
-                                      <X className="h-3.5 w-3.5" />
+                                      <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                                     </button>
                                   ) : (
                                     <button
                                       type="button"
-                                      onClick={() => void kickPlayer(player.id)}
+                                      disabled={botBusy}
+                                      onClick={() => void handleKickPlayer(player.id)}
                                       title={`Remove ${player.name}`}
                                       aria-label={`Remove ${player.name}`}
-                                      className="flex h-8 w-8 items-center justify-center rounded-full border border-[#C6A76C]/65 text-[#5F4D3E] hover:border-[#713D46] hover:text-[#713D46] transition cursor-pointer"
+                                      className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-[#C6A76C]/65 text-[#5F4D3E] hover:border-[#713D46] hover:text-[#713D46] transition disabled:opacity-70 cursor-pointer"
                                     >
-                                      <UserMinus className="h-3.5 w-3.5" />
+                                      <UserMinus className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                                     </button>
                                   )
                                 )}
@@ -1025,14 +1235,16 @@ export default function RoomPage() {
                         {gameState.isHost && (
                           <button
                             type="button"
-                            disabled={!canStart}
-                            onClick={() => void startGame()}
-                            className="wax-seal-btn inline-flex min-h-[46px] items-center gap-2 rounded-full px-7 py-2.5 text-sm font-bold disabled:opacity-45 cursor-pointer"
+                            disabled={!canStart || actionBusy}
+                            onClick={() => void handleStartGame()}
+                            className="wax-seal-btn inline-flex min-h-[46px] items-center gap-2 rounded-full px-7 py-2.5 text-sm font-bold disabled:opacity-75 disabled:saturate-50 cursor-pointer"
                           >
                             <Play className="h-4 w-4 fill-current text-[#EBD191]" />
-                            {canStart
-                              ? 'Start Game'
-                              : `Waiting for ${MIN_PLAYERS - activePlayers.length} more...`}
+                            {actionBusy
+                              ? 'Starting...'
+                              : canStart
+                                ? 'Start Game'
+                                : `Waiting for ${MIN_PLAYERS - activePlayers.length} more...`}
                           </button>
                         )}
                       </div>
@@ -1051,7 +1263,7 @@ export default function RoomPage() {
                             </div>
                             <button
                               type="submit"
-                              className="rounded-full bg-[#202A46] border border-[#D4BA82]/60 px-3.5 py-1.5 text-xs font-bold text-[#F8F0DF] hover:bg-[#172B27] transition cursor-pointer"
+                              className="min-h-[44px] sm:min-h-[36px] rounded-full bg-[#202A46] border border-[#D4BA82]/60 px-4 py-1.5 text-xs font-bold text-[#F8F0DF] hover:bg-[#172B27] transition cursor-pointer"
                             >
                               Save Settings
                             </button>
@@ -1061,15 +1273,19 @@ export default function RoomPage() {
 
                           <div className="space-y-3.5">
                             <div>
-                              <label className="block font-fantasy text-[11px] font-bold uppercase tracking-[0.14em] text-[#5F4D3E]">
+                              <label
+                                htmlFor="settings-room-name"
+                                className="block font-fantasy text-[11px] font-bold uppercase tracking-[0.14em] text-[#5F4D3E]"
+                              >
                                 Room Name
                               </label>
                               <input
+                                id="settings-room-name"
                                 type="text"
                                 maxLength={40}
                                 value={settingsRoomName}
                                 onChange={(e) => setSettingsRoomName(e.target.value)}
-                                className="mt-1 w-full rounded-xl border border-[#C6A76C]/70 bg-[#FFFBF2] px-3 py-2 text-sm font-semibold text-[#2E221A] focus:border-[#713D46] focus:outline-none"
+                                className="mt-1 w-full rounded-xl border border-[#C6A76C]/70 bg-[#FFFBF2] px-3 py-2 text-base sm:text-sm font-semibold text-[#2E221A] focus:border-[#713D46] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#713D46]"
                               />
                             </div>
 
@@ -1077,11 +1293,12 @@ export default function RoomPage() {
                               <span className="block font-fantasy text-[11px] font-bold uppercase tracking-[0.14em] text-[#5F4D3E]">
                                 Visibility
                               </span>
-                              <div className="mt-1 grid grid-cols-2 gap-2">
+                              <div className="mt-1 grid grid-cols-2 gap-2" role="group" aria-label="Room visibility">
                                 <button
                                   type="button"
+                                  aria-pressed={settingsVisibility === 'public'}
                                   onClick={() => setSettingsVisibility('public')}
-                                  className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border py-1.5 text-xs font-bold cursor-pointer transition ${
+                                  className={`flex min-h-[44px] sm:min-h-[38px] items-center justify-center gap-1.5 rounded-xl border py-1.5 text-xs font-bold cursor-pointer transition ${
                                     settingsVisibility === 'public'
                                       ? 'border-[#202A46] bg-[#202A46] text-[#EBD191]'
                                       : 'border-[#C6A76C]/60 bg-[#FFFBF2] text-[#5F4D3E]'
@@ -1091,8 +1308,9 @@ export default function RoomPage() {
                                 </button>
                                 <button
                                   type="button"
+                                  aria-pressed={settingsVisibility === 'private'}
                                   onClick={() => setSettingsVisibility('private')}
-                                  className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border py-1.5 text-xs font-bold cursor-pointer transition ${
+                                  className={`flex min-h-[44px] sm:min-h-[38px] items-center justify-center gap-1.5 rounded-xl border py-1.5 text-xs font-bold cursor-pointer transition ${
                                     settingsVisibility === 'private'
                                       ? 'border-[#713D46] bg-[#713D46] text-[#F8F0DF]'
                                       : 'border-[#C6A76C]/60 bg-[#FFFBF2] text-[#5F4D3E]'
@@ -1105,10 +1323,14 @@ export default function RoomPage() {
 
                             <div className="grid grid-cols-2 gap-3">
                               <div>
-                                <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5F4D3E]">
+                                <label
+                                  htmlFor="settings-max-players"
+                                  className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5F4D3E]"
+                                >
                                   Max Players ({settingsMaxPlayers})
                                 </label>
                                 <input
+                                  id="settings-max-players"
                                   type="range"
                                   min={MIN_PLAYERS}
                                   max={MAX_PLAYERS}
@@ -1119,10 +1341,14 @@ export default function RoomPage() {
                               </div>
 
                               <div>
-                                <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5F4D3E]">
+                                <label
+                                  htmlFor="settings-winning-score"
+                                  className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5F4D3E]"
+                                >
                                   Goal ({settingsWinningScore} pts)
                                 </label>
                                 <input
+                                  id="settings-winning-score"
                                   type="range"
                                   min={10}
                                   max={60}
@@ -1136,25 +1362,33 @@ export default function RoomPage() {
 
                             <div className="grid grid-cols-2 gap-3">
                               <div>
-                                <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5F4D3E]">
+                                <label
+                                  htmlFor="settings-max-rounds"
+                                  className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5F4D3E]"
+                                >
                                   Max Rounds
                                 </label>
                                 <input
+                                  id="settings-max-rounds"
                                   type="number"
                                   min={1}
                                   max={50}
                                   placeholder="Unlimited"
                                   value={settingsMaxRounds}
                                   onChange={(e) => setSettingsMaxRounds(e.target.value)}
-                                  className="mt-1 w-full rounded-xl border border-[#C6A76C]/70 bg-[#FFFBF2] px-3 py-1.5 text-sm font-semibold text-[#2E221A] focus:border-[#713D46] focus:outline-none"
+                                  className="mt-1 w-full rounded-xl border border-[#C6A76C]/70 bg-[#FFFBF2] px-3 py-1.5 text-base sm:text-sm font-semibold text-[#2E221A] placeholder:text-[#5F4D3E] focus:border-[#713D46] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#713D46]"
                                 />
                               </div>
 
                               <div>
-                                <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5F4D3E]">
+                                <label
+                                  htmlFor="settings-turn-timer"
+                                  className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5F4D3E]"
+                                >
                                   Turn Timer ({settingsTimeout}s)
                                 </label>
                                 <input
+                                  id="settings-turn-timer"
                                   type="range"
                                   min={30}
                                   max={180}
@@ -1179,7 +1413,7 @@ export default function RoomPage() {
                                 onChange={(e) =>
                                   setSettingsBotDifficulty(e.target.value as BotDifficulty)
                                 }
-                                className="mt-1 w-full rounded-xl border border-[#C6A76C]/70 bg-[#FFFBF2] px-3 py-2 text-sm font-semibold text-[#2E221A] focus:border-[#713D46] focus:outline-none cursor-pointer"
+                                className="mt-1 w-full rounded-xl border border-[#C6A76C]/70 bg-[#FFFBF2] px-3 py-2 text-base sm:text-sm font-semibold text-[#2E221A] focus:border-[#713D46] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#713D46] cursor-pointer"
                               >
                                 <option value="easy">Easy</option>
                                 <option value="normal">Normal</option>
@@ -1275,18 +1509,22 @@ export default function RoomPage() {
                         onSubmit={handleSubmitClue}
                         className="mt-5 flex flex-col sm:flex-row gap-3"
                       >
+                        <label htmlFor="storyteller-clue-input" className="sr-only">
+                          Your clue
+                        </label>
                         <input
+                          id="storyteller-clue-input"
                           type="text"
                           maxLength={140}
                           value={clueInput}
                           onChange={(e) => setClueInput(e.target.value)}
                           placeholder="Type your clue (e.g. 'A forgotten childhood dream')..."
-                          className="flex-1 min-h-[48px] rounded-2xl border border-[#B69A62]/75 bg-[#FFFBF2] px-4 py-3 text-base font-medium text-[#2E221A] placeholder:text-[#5F4D3E]/50 focus:border-[#713D46] focus:outline-none"
+                          className="flex-1 min-h-[48px] rounded-2xl border border-[#B69A62]/75 bg-[#FFFBF2] px-4 py-3 text-base font-medium text-[#2E221A] placeholder:text-[#5F4D3E] focus:border-[#713D46] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#713D46]"
                         />
                         <button
                           type="submit"
                           disabled={selectedCardIds.length !== 1 || !clueInput.trim() || actionBusy}
-                          className="wax-seal-btn inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold disabled:opacity-45 cursor-pointer shrink-0"
+                          className="wax-seal-btn hidden md:inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold disabled:opacity-75 disabled:saturate-50 cursor-pointer shrink-0"
                         >
                           {actionBusy ? 'Sending...' : 'Lock Clue & Card'}
                           <ArrowRight className="h-4 w-4 text-[#EBD191]" />
@@ -1341,10 +1579,11 @@ export default function RoomPage() {
                       )}
                     </div>
                     <div className={handGridClass}>
-                      {gameState.myHand.map((cardId) => (
+                      {gameState.myHand.map((cardId, idx) => (
                         <CardTile
                           key={cardId}
                           cardId={cardId}
+                          cardLabel={`Card ${idx + 1} of ${gameState.myHand.length}`}
                           selected={selectedCardIds.includes(cardId)}
                           selectionColor="gold"
                           interactive={gameState.isStoryteller}
@@ -1497,7 +1736,7 @@ export default function RoomPage() {
                             selectedCardIds.length !== gameState.requiredSubmissions || actionBusy
                           }
                           onClick={handleSubmitDecoyCards}
-                          className="wax-seal-btn inline-flex min-h-[44px] items-center gap-2 rounded-full px-6 py-2.5 text-sm font-bold disabled:opacity-45 cursor-pointer"
+                          className="wax-seal-btn hidden md:inline-flex min-h-[44px] items-center gap-2 rounded-full px-6 py-2.5 text-sm font-bold disabled:opacity-75 disabled:saturate-50 cursor-pointer"
                         >
                           {actionBusy
                             ? 'Submitting...'
@@ -1507,10 +1746,11 @@ export default function RoomPage() {
                       </div>
 
                       <div className={handGridClass}>
-                        {gameState.myHand.map((cardId) => (
+                        {gameState.myHand.map((cardId, idx) => (
                           <CardTile
                             key={cardId}
                             cardId={cardId}
+                            cardLabel={`Card ${idx + 1} of ${gameState.myHand.length}`}
                             selected={selectedCardIds.includes(cardId)}
                             selectionColor="coral"
                             onSelect={() => toggleHandCard(cardId, gameState.requiredSubmissions)}
@@ -1547,12 +1787,12 @@ export default function RoomPage() {
                     </div>
 
                     {phase === 'VOTING' && !gameState.isStoryteller && !myPlayer?.hasVoted && (
-                      <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                      <div className="mt-4 hidden md:flex flex-wrap items-center justify-center gap-3">
                         <button
                           type="button"
                           disabled={!selectedVoteId || actionBusy}
                           onClick={handleConfirmVote}
-                          className="wax-seal-btn inline-flex min-h-[44px] items-center gap-2 rounded-full px-6 py-2.5 text-sm font-bold disabled:opacity-45 cursor-pointer"
+                          className="wax-seal-btn inline-flex min-h-[44px] items-center gap-2 rounded-full px-6 py-2.5 text-sm font-bold disabled:opacity-75 disabled:saturate-50 cursor-pointer"
                         >
                           <Vote className="h-4 w-4 text-[#EBD191]" />
                           {actionBusy ? 'Voting...' : 'Confirm Vote'}
@@ -1605,7 +1845,7 @@ export default function RoomPage() {
 
                   {/* Revealed Anonymous Cards Gallery */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
-                    {gameState.revealedSubmissions.map((sub) => {
+                    {gameState.revealedSubmissions.map((sub, idx) => {
                       const isOwn = gameState.mySubmittedCardIds.includes(sub.cardId);
                       const canVoteCard =
                         phase === 'VOTING' &&
@@ -1620,6 +1860,7 @@ export default function RoomPage() {
                         <CardTile
                           key={sub.submissionId}
                           cardId={sub.cardId}
+                          cardLabel={`Revealed card ${idx + 1} of ${gameState.revealedSubmissions.length}`}
                           faceDown={phase === 'CARD_REVEAL' && !revealFlipped}
                           isOwnCard={isOwn}
                           selected={isSelected}
@@ -1678,10 +1919,11 @@ export default function RoomPage() {
                         {gameState.isHost ? (
                           <button
                             type="button"
-                            onClick={() => void nextRound()}
-                            className="wax-seal-btn inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold cursor-pointer shrink-0"
+                            disabled={actionBusy}
+                            onClick={() => void handleNextRound()}
+                            className="wax-seal-btn inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold disabled:opacity-75 disabled:saturate-50 cursor-pointer shrink-0"
                           >
-                            Next Round
+                            {actionBusy ? 'Advancing...' : 'Next Round'}
                             <ArrowRight className="h-4 w-4 text-[#EBD191]" />
                           </button>
                         ) : (
@@ -1692,6 +1934,29 @@ export default function RoomPage() {
                       </div>
                     </ParchmentSheet>
                   )}
+
+                  {/* Revealed Cards with Gilded Storyteller Halo, Owners & Voter Medallions (shown BEFORE big scoreboard) */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
+                    {gameState.revealedSubmissions.map((sub, idx) => {
+                      const owner = sub.ownerId ? playerMap.get(sub.ownerId) ?? null : null;
+                      const voters = (sub.voterIds ?? [])
+                        .map((vid) => playerMap.get(vid))
+                        .filter((p): p is PlayerPublicState => Boolean(p));
+
+                      return (
+                        <CardTile
+                          key={sub.submissionId}
+                          cardId={sub.cardId}
+                          cardLabel={`Revealed card ${idx + 1} of ${gameState.revealedSubmissions.length}`}
+                          interactive={false}
+                          isStorytellerCard={Boolean(sub.isStoryteller)}
+                          isOwnCard={sub.ownerId === gameState.myPlayerId}
+                          ownerPlayer={owner}
+                          voters={voters}
+                        />
+                      );
+                    })}
+                  </div>
 
                   {/* Prominent Illustrated Game Board (visible to both desktop & mobile without opening drawer) */}
                   <ScoreboardPanel
@@ -1708,36 +1973,14 @@ export default function RoomPage() {
                     liveRoundTransition={liveRoundTransition}
                   />
 
-                  {/* Revealed Cards with Gilded Storyteller Halo, Owners & Voter Medallions */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-5">
-                    {gameState.revealedSubmissions.map((sub) => {
-                      const owner = sub.ownerId ? playerMap.get(sub.ownerId) ?? null : null;
-                      const voters = (sub.voterIds ?? [])
-                        .map((vid) => playerMap.get(vid))
-                        .filter((p): p is PlayerPublicState => Boolean(p));
-
-                      return (
-                        <CardTile
-                          key={sub.submissionId}
-                          cardId={sub.cardId}
-                          interactive={false}
-                          isStorytellerCard={Boolean(sub.isStoryteller)}
-                          isOwnCard={sub.ownerId === gameState.myPlayerId}
-                          ownerPlayer={owner}
-                          voters={voters}
-                        />
-                      );
-                    })}
-                  </div>
-
                   {/* Animated Chapter Score Ledger */}
                   {gameState.lastRoundSummary && (
-                    <ParchmentSheet className="p-5">
+                    <ParchmentSheet className="p-4 sm:p-5">
                       <h3 className="font-fantasy text-lg font-bold text-[#172B27] mb-3">
                         Points Earned This Round
                       </h3>
                       <div className="gold-hairline mb-3.5" />
-                      <div className="grid gap-2.5 sm:grid-cols-2">
+                      <div className="grid gap-2.5 sm:grid-cols-2 min-w-0">
                         {gameState.lastRoundSummary.scoreBreakdowns.map((b, idx) => {
                           const p = playerMap.get(b.playerId);
                           if (!p) return null;
@@ -1747,12 +1990,12 @@ export default function RoomPage() {
                               initial={{ opacity: 0, y: 8 }}
                               animate={{ opacity: 1, y: 0 }}
                               transition={{ delay: idx * 0.05, duration: 0.25 }}
-                              className="flex items-center justify-between gap-3 rounded-xl border border-[#C6A76C]/60 bg-[#FFFBF2]/92 p-3"
+                              className="flex items-start justify-between gap-2.5 min-w-0 rounded-xl border border-[#C6A76C]/60 bg-[#FFFBF2]/92 p-3"
                             >
-                              <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="flex items-start gap-2.5 min-w-0 flex-1">
                                 <AvatarBadge avatarId={p.avatar} name={p.name} size="sm" />
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-1.5 min-w-0">
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                                     <span className="truncate font-display text-sm font-bold text-[#2E221A]">
                                       {p.name}
                                     </span>
@@ -1762,10 +2005,12 @@ export default function RoomPage() {
                                       </span>
                                     )}
                                   </div>
-                                  <div className="truncate text-xs text-[#5F4D3E]">{b.reason}</div>
+                                  <div className="mt-0.5 break-words text-xs leading-snug text-[#5F4D3E]">
+                                    {b.reason}
+                                  </div>
                                 </div>
                               </div>
-                              <div className="flex items-center gap-2 shrink-0">
+                              <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
                                 <span
                                   className={`font-code rounded-full px-2.5 py-0.5 text-xs font-bold border ${
                                     b.totalDelta > 0
@@ -1880,11 +2125,12 @@ export default function RoomPage() {
                           {gameState.isHost && (
                             <button
                               type="button"
-                              onClick={() => void playAgain()}
-                              className="wax-seal-btn inline-flex min-h-[46px] items-center gap-2 rounded-full px-6 py-3 text-sm font-bold cursor-pointer"
+                              disabled={actionBusy}
+                              onClick={() => void handlePlayAgain()}
+                              className="wax-seal-btn inline-flex min-h-[46px] items-center gap-2 rounded-full px-6 py-3 text-sm font-bold disabled:opacity-75 disabled:saturate-50 cursor-pointer"
                             >
                               <RotateCcw className="h-4 w-4 text-[#EBD191]" />
-                              Play Again
+                              {actionBusy ? 'Starting...' : 'Play Again'}
                             </button>
                           )}
                           <button
@@ -1926,13 +2172,13 @@ export default function RoomPage() {
             </PageTurnShell>
           </div>
 
-          {/* Right Desktop Sidebar: Illustrated Lantern Trail Board + Table Whispers */}
+          {/* Right Desktop Sidebar: Illustrated Lantern Trail Board (hidden during results to avoid duplicate board) + Table Whispers */}
           <aside
             className={`hidden lg:flex flex-col gap-5 ${
               isLobby ? 'lg:col-span-4' : 'lg:col-span-3'
             }`}
           >
-            {!isLobby && (
+            {!isLobby && !isResultsPhase && (
               <ScoreboardPanel
                 players={activePlayers}
                 myPlayerId={gameState.myPlayerId}
@@ -1943,8 +2189,8 @@ export default function RoomPage() {
                 phase={phase}
                 winnerIds={gameState.winnerIds}
                 playSounds={false}
-                disableAnimation={isResultsPhase}
-                liveRoundTransition={isResultsPhase ? null : liveRoundTransition}
+                disableAnimation={false}
+                liveRoundTransition={liveRoundTransition}
               />
             )}
             <RoomChatPanel
@@ -1957,55 +2203,149 @@ export default function RoomPage() {
           </aside>
         </div>
 
-        {/* Mobile Slide-Over Drawer for Chronicle Ledger / Table Whispers */}
-        {mobileDrawer !== 'none' && (
+        {/* Mobile Sticky Bottom Action Bar (clue + selection count + primary CTA) */}
+        {hasMobileStickyBar && (
           <div
-            className="fixed inset-0 z-50 flex items-end bg-[#080F18]/80 backdrop-blur-xs lg:hidden"
-            onClick={() => setMobileDrawer('none')}
+            data-testid="mobile-action-bar"
+            className="fixed inset-x-0 bottom-0 z-40 md:hidden border-t border-[#D4BA82]/55 bg-[#0E1824]/96 backdrop-blur-md px-3.5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-10px_28px_rgba(4,10,16,0.72)]"
           >
-            <div
-              className="w-full max-h-[84vh] overflow-y-auto rounded-t-3xl border-t border-[#D4BA82]/55 bg-[#131A2F] p-4 pb-safe shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-3 px-1">
-                <span className="font-fantasy text-base font-bold text-[#F8F0DF]">
-                  {mobileDrawer === 'scores' ? 'Lantern Trail' : 'Table Whispers'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setMobileDrawer('none')}
-                  aria-label="Close drawer"
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-[#D4BA82]/50 bg-[#0E1824] text-[#F8F0DF] cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+            <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                {isClueActionActive && (
+                  <>
+                    <p className="truncate font-display text-xs italic text-[#FFF8E8]">
+                      {clueInput.trim() ? `“${clueInput.trim()}”` : 'Enter your clue above'}
+                    </p>
+                    <p className="text-[11px] font-semibold text-[#EBD191]">
+                      {selectedCardIds.length} / 1 card selected
+                    </p>
+                  </>
+                )}
+                {isSubmitActionActive && (
+                  <>
+                    <p className="truncate font-display text-xs italic text-[#FFF8E8]">
+                      &ldquo;{gameState.clue}&rdquo;
+                    </p>
+                    <p className="text-[11px] font-semibold text-[#EBD191]">
+                      Selected {selectedCardIds.length} of {gameState.requiredSubmissions}
+                    </p>
+                  </>
+                )}
+                {isVoteActionActive && (
+                  <>
+                    <p className="truncate font-display text-xs italic text-[#FFF8E8]">
+                      &ldquo;{gameState.clue}&rdquo;
+                    </p>
+                    <p className="text-[11px] font-semibold text-[#EBD191]">
+                      {selectedVoteId ? '1 / 1 card chosen' : 'Select a card to vote'}
+                    </p>
+                  </>
+                )}
               </div>
 
-              {mobileDrawer === 'scores' ? (
-                <ScoreboardPanel
-                  players={activePlayers}
-                  myPlayerId={gameState.myPlayerId}
-                  storytellerId={gameState.storytellerId}
-                  winningScore={gameState.settings.winningScore}
-                  lastRoundSummary={gameState.lastRoundSummary}
-                  roundHistory={gameState.roundHistory}
-                  phase={phase}
-                  winnerIds={gameState.winnerIds}
-                  playSounds={false}
-                  disableAnimation
-                />
-              ) : (
-                <RoomChatPanel
-                  messages={chatMessages}
-                  myPlayerId={gameState.myPlayerId}
-                  onSend={async (txt) => {
-                    await sendChat(txt);
-                  }}
-                />
+              {isClueActionActive && (
+                <button
+                  type="button"
+                  disabled={selectedCardIds.length !== 1 || !clueInput.trim() || actionBusy}
+                  onClick={() => void handleSubmitClue()}
+                  className="wax-seal-btn inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-bold disabled:opacity-75 disabled:saturate-50 cursor-pointer"
+                >
+                  {actionBusy ? 'Sending...' : 'Lock Clue & Card'}
+                  <ArrowRight className="h-4 w-4 text-[#EBD191]" />
+                </button>
+              )}
+
+              {isSubmitActionActive && (
+                <button
+                  type="button"
+                  disabled={
+                    selectedCardIds.length !== gameState.requiredSubmissions || actionBusy
+                  }
+                  onClick={() => void handleSubmitDecoyCards()}
+                  className="wax-seal-btn inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-bold disabled:opacity-75 disabled:saturate-50 cursor-pointer"
+                >
+                  {actionBusy
+                    ? 'Submitting...'
+                    : `Submit ${gameState.requiredSubmissions === 2 ? '2 Cards' : 'Card'}`}
+                  <ArrowRight className="h-4 w-4 text-[#EBD191]" />
+                </button>
+              )}
+
+              {isVoteActionActive && (
+                <button
+                  type="button"
+                  disabled={!selectedVoteId || actionBusy}
+                  onClick={() => void handleConfirmVote()}
+                  className="wax-seal-btn inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-bold disabled:opacity-75 disabled:saturate-50 cursor-pointer"
+                >
+                  <Vote className="h-4 w-4 text-[#EBD191]" />
+                  {actionBusy ? 'Voting...' : 'Confirm Vote'}
+                </button>
               )}
             </div>
           </div>
         )}
+
+        {/* Mobile Slide-Over Drawer for Chronicle Ledger / Table Whispers (portaled above Navbar) */}
+        {mobileDrawer !== 'none' &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              className="fixed inset-0 z-[60] flex items-end bg-[#080F18]/80 backdrop-blur-xs lg:hidden"
+              onClick={closeMobileDrawer}
+            >
+              <div
+                ref={mobileDrawerRef}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="mobile-drawer-title"
+                tabIndex={-1}
+                className="w-full max-h-[84vh] overflow-y-auto rounded-t-3xl border-t border-[#D4BA82]/55 bg-[#131A2F] p-4 pb-safe shadow-2xl focus:outline-none"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between mb-3 px-1">
+                  <span
+                    id="mobile-drawer-title"
+                    className="font-fantasy text-base font-bold text-[#F8F0DF]"
+                  >
+                    {mobileDrawer === 'scores' && !isLobby ? 'Lantern Trail' : 'Table Whispers'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={closeMobileDrawer}
+                    aria-label="Close drawer"
+                    className="flex h-11 w-11 items-center justify-center rounded-full border border-[#D4BA82]/50 bg-[#0E1824] text-[#F8F0DF] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                {mobileDrawer === 'scores' && !isLobby ? (
+                  <ScoreboardPanel
+                    players={activePlayers}
+                    myPlayerId={gameState.myPlayerId}
+                    storytellerId={gameState.storytellerId}
+                    winningScore={gameState.settings.winningScore}
+                    lastRoundSummary={gameState.lastRoundSummary}
+                    roundHistory={gameState.roundHistory}
+                    phase={phase}
+                    winnerIds={gameState.winnerIds}
+                    playSounds={false}
+                    disableAnimation
+                  />
+                ) : (
+                  <RoomChatPanel
+                    messages={chatMessages}
+                    myPlayerId={gameState.myPlayerId}
+                    onSend={async (txt) => {
+                      await sendChat(txt);
+                    }}
+                  />
+                )}
+              </div>
+            </div>,
+            document.body,
+          )}
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { AVATAR_PRESETS, type RoundSummary } from '@lick-it/shared';
+import { AVATAR_PRESETS, sanitizeText, type RoundSummary } from '@lick-it/shared';
 
 export const BOT_NAMES = [
   'Bramble',
@@ -80,9 +80,21 @@ export function pickPreferredBotAvatar(players: readonly { avatar: string }[]): 
   return pickRandomItem(AVATAR_PRESETS).id;
 }
 
+export function normalizeClueForDedup(clue: string): string {
+  const base = sanitizeText(clue).toLowerCase();
+  if (!base) {
+    return '';
+  }
+  const stripped = base
+    .replace(/^[\p{P}\p{S}\s]+|[\p{P}\p{S}\s]+$/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return stripped || base;
+}
+
 export function pickBotClue(roundHistory: readonly RoundSummary[]): string {
-  const used = new Set(roundHistory.map((round) => round.clue.trim().toLowerCase()));
-  const fresh = BOT_CLUES.filter((clue) => !used.has(clue.toLowerCase()));
+  const used = new Set(roundHistory.map((round) => normalizeClueForDedup(round.clue)));
+  const fresh = BOT_CLUES.filter((clue) => !used.has(normalizeClueForDedup(clue)));
   if (fresh.length > 0) {
     return pickRandomItem(fresh);
   }

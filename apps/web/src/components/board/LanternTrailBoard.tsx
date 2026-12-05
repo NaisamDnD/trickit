@@ -488,7 +488,14 @@ export function LanternTrailBoard({
         aria-hidden="true"
       >
         <defs>
-          <filter id={discShadowId} x="-30%" y="-30%" width="160%" height="160%">
+          <filter
+            id={discShadowId}
+            filterUnits="userSpaceOnUse"
+            x="0"
+            y="0"
+            width={BOARD_VIEWBOX_WIDTH}
+            height={BOARD_VIEWBOX_HEIGHT}
+          >
             <feDropShadow dx="0" dy="3" stdDeviation="2.8" floodColor="#0A1216" floodOpacity="0.62" />
           </filter>
           <radialGradient id={stoneRegularId} cx="38%" cy="32%" r="68%">
@@ -523,36 +530,37 @@ export function LanternTrailBoard({
           strokeLinecap="round"
         />
 
-        {/* Carved stone/wooden space discs for 0..30 */}
-        {BOARD_PATH_SPACES.map((space) => {
-          const cx = (space.x / 100) * BOARD_VIEWBOX_WIDTH;
-          const cy = (space.y / 100) * BOARD_VIEWBOX_HEIGHT;
-          const isStart = space.index === 0;
-          const isFinish = space.index === finishMarker.space;
-          const isFinishGlow = isFinish && finishOnActiveLap;
-          const r = isStart ? 24 : isFinish ? 24 : space.isMilestone ? 22.5 : 19;
+        {/* Carved stone/wooden space discs for 0..30 (single shadow filter on parent group) */}
+        <g filter={`url(#${discShadowId})`}>
+          {BOARD_PATH_SPACES.map((space) => {
+            const cx = (space.x / 100) * BOARD_VIEWBOX_WIDTH;
+            const cy = (space.y / 100) * BOARD_VIEWBOX_HEIGHT;
+            const isStart = space.index === 0;
+            const isFinish = space.index === finishMarker.space;
+            const isFinishGlow = isFinish && finishOnActiveLap;
+            const r = isStart ? 24 : isFinish ? 24 : space.isMilestone ? 22.5 : 19;
 
-          const fillUrl = isStart
-            ? `url(#${stoneStartId})`
-            : isFinishGlow
-              ? `url(#${stoneFinishId})`
-              : space.isMilestone
-                ? `url(#${stoneMilestoneId})`
-                : `url(#${stoneRegularId})`;
+            const fillUrl = isStart
+              ? `url(#${stoneStartId})`
+              : isFinishGlow
+                ? `url(#${stoneFinishId})`
+                : space.isMilestone
+                  ? `url(#${stoneMilestoneId})`
+                  : `url(#${stoneRegularId})`;
 
-          const strokeColor = isStart
-            ? '#F5CE78'
-            : isFinishGlow
-              ? '#FFE592'
-              : space.isMilestone
-                ? '#7A5922'
-                : '#5E462C';
+            const strokeColor = isStart
+              ? '#F5CE78'
+              : isFinishGlow
+                ? '#FFE592'
+                : space.isMilestone
+                  ? '#7A5922'
+                  : '#5E462C';
 
-          const textColor = isStart || isFinishGlow ? '#FFF6DD' : '#24170E';
-          const fontSize = isStart || isFinish ? 20 : space.isMilestone ? 19.5 : 17;
+            const textColor = isStart || isFinishGlow ? '#FFF6DD' : '#24170E';
+            const fontSize = isStart || isFinish ? 20 : space.isMilestone ? 19.5 : 17;
 
-          return (
-            <g key={space.index} filter={`url(#${discShadowId})`}>
+            return (
+              <g key={space.index}>
               {/* Outer glow ring on Finish space */}
               {isFinish && (
                 <circle
@@ -631,6 +639,7 @@ export function LanternTrailBoard({
             </g>
           );
         })}
+        </g>
       </svg>
 
       {/* Interactive Space Layer: 31 semantic space nodes, Finish Flag Banner, and ×N crowded badges */}

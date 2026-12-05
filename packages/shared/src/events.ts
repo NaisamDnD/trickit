@@ -67,11 +67,18 @@ export interface ClientToServerEvents {
   'chat:send': (payload: ChatMessagePayload, ack?: (res: AckResponse<void>) => void) => void;
 }
 
+export type RoomErrorCode =
+  | 'ROOM_NOT_FOUND'
+  | 'ROOM_EXPIRED'
+  | 'SERVER_RESTARTING'
+  | 'SESSION_SUPERSEDED'
+  | (string & {});
+
 export interface ServerToClientEvents {
   'game:state': (state: SanitizedGameState) => void;
   'room:public_list': (rooms: PublicRoomSummary[]) => void;
   'room:kicked': (payload: { roomId: string; reason: string }) => void;
-  'room:error': (payload: { message: string; code?: string }) => void;
+  'room:error': (payload: { message: string; code?: RoomErrorCode }) => void;
   'chat:message': (message: ChatMessage) => void;
   'player:session': (payload: {
     playerId: string;

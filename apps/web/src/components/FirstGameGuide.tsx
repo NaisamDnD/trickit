@@ -1,9 +1,16 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Check, Layers, Sparkles, Vote, X } from 'lucide-react';
 import type { GamePhase } from '@lick-it/shared';
+import {
+  safeLocalStorageGet,
+  safeLocalStorageRemove,
+  safeLocalStorageSet,
+} from '@/lib/storage';
+import { useDialogFocus } from '@/lib/use-dialog-focus';
 import { ChapterDivider, ParchmentSheet, WaxSealBadge } from './StorybookOrnaments';
 
 export const FIRST_GAME_GUIDE_STORAGE_KEY = 'lickit:guide:v1';
@@ -27,32 +34,17 @@ const reopenListeners = new Set<() => void>();
 
 export function hasCompletedFirstGameGuide(): boolean {
   if (completedInMemory) return true;
-  if (typeof window === 'undefined') return false;
-  try {
-    return window.localStorage.getItem(FIRST_GAME_GUIDE_STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return safeLocalStorageGet(FIRST_GAME_GUIDE_STORAGE_KEY) === '1';
 }
 
 export function markFirstGameGuideCompleted(): void {
   completedInMemory = true;
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(FIRST_GAME_GUIDE_STORAGE_KEY, '1');
-  } catch {
-    // Ignore storage unavailability (private mode, quota, disabled storage)
-  }
+  safeLocalStorageSet(FIRST_GAME_GUIDE_STORAGE_KEY, '1');
 }
 
 export function resetFirstGameGuide(): void {
   completedInMemory = false;
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.removeItem(FIRST_GAME_GUIDE_STORAGE_KEY);
-  } catch {
-    // Ignore storage unavailability
-  }
+  safeLocalStorageRemove(FIRST_GAME_GUIDE_STORAGE_KEY);
 }
 
 /**
@@ -138,15 +130,6 @@ const GUIDE_STEPS: readonly GuideStep[] = [
   },
 ] as const;
 
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ');
-
 export interface FirstGameGuideProps {
   /** Current room game phase; triggers automatically the first time gameplay begins. */
   phase: GamePhase | null | undefined;
@@ -164,7 +147,6 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
 
   const hasAutoTriggeredRef = useRef(false);
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const isControlled = open !== undefined;
   const isOpen = isControlled ? open : internalOpen;
@@ -225,61 +207,11 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
   }, [open]);
 
   // Move focus into dialog on open, trap Tab focus, handle Escape, and restore focus on close.
-  useEffect(() => {
-    if (!isOpen || typeof document === 'undefined') return;
-
-    previousFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-
-    const frameId = window.requestAnimationFrame(() => {
-      dialogRef.current?.focus({ preventScroll: true });
-    });
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        handleDismiss();
-        return;
-      }
-
-      if (event.key === 'Tab' && dialogRef.current) {
-        const focusable = Array.from(
-          dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-        ).filter((el) => el.offsetParent !== null || el === document.activeElement);
-
-        if (focusable.length === 0) {
-          event.preventDefault();
-          dialogRef.current.focus();
-          return;
-        }
-
-        const first = focusable[0]!;
-        const last = focusable[focusable.length - 1]!;
-
-        if (event.shiftKey) {
-          if (document.activeElement === first || document.activeElement === dialogRef.current) {
-            event.preventDefault();
-            last.focus();
-          }
-        } else if (document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.cancelAnimationFrame(frameId);
-      window.removeEventListener('keydown', handleKeyDown);
-
-      const prev = previousFocusRef.current;
-      previousFocusRef.current = null;
-      if (prev && prev.isConnected) {
-        prev.focus({ preventScroll: true });
-      }
-    };
-  }, [isOpen, handleDismiss]);
+  useDialogFocus({
+    open: isOpen,
+    onClose: handleDismiss,
+    containerRef: dialogRef,
+  });
 
   const activeStep = GUIDE_STEPS[step] ?? GUIDE_STEPS[0]!;
   const StepIcon = activeStep.icon;
@@ -293,7 +225,9 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
     }
   };
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <motion.div
@@ -302,7 +236,7 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
           animate={{ opacity: 1 }}
           exit={reducedMotion ? { opacity: 0 } : { opacity: 0 }}
           transition={{ duration: reducedMotion ? 0 : 0.2 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#080F18]/78 backdrop-blur-xs p-3 sm:p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#080F18]/78 backdrop-blur-xs p-3 sm:p-4"
           onClick={handleDismiss}
         >
           <motion.div
@@ -331,7 +265,7 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
                   type="button"
                   onClick={handleDismiss}
                   aria-label="Close guide"
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-[#B69A62]/70 bg-[#FFFBF2] text-[#2E221A] hover:border-[#202A46] hover:bg-[#202A46] hover:text-[#EBD191] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202A46]"
+                  className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-[#B69A62]/70 bg-[#FFFBF2] text-[#2E221A] hover:border-[#202A46] hover:bg-[#202A46] hover:text-[#EBD191] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202A46]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -382,7 +316,7 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
                       aria-current={isCurrent ? 'step' : undefined}
                       aria-label={`Step ${idx + 1} of ${GUIDE_STEPS.length}: ${item.title}`}
                       onClick={() => setStep(idx)}
-                      className="flex h-8 items-center justify-center px-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202A46] rounded-full"
+                      className="flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] items-center justify-center px-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202A46] rounded-full"
                     >
                       <span
                         aria-hidden="true"
@@ -429,6 +363,7 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

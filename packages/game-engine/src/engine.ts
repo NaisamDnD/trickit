@@ -82,6 +82,10 @@ export interface EngineOptions {
   reshuffleDiscards?: boolean;
 }
 
+export interface PlayerViewOptions {
+  includeStorytellerCard?: boolean;
+}
+
 export interface CreateGameOptions {
   roomId: string;
   roomCode: string;
@@ -217,16 +221,33 @@ function deduplicateCardIds(cardIds: readonly string[]): string[] {
   return unique;
 }
 
-export function createGameState(options: CreateGameOptions): GameState {
-  const settings: RoomSettings = {
-    ...DEFAULT_ROOM_SETTINGS,
-    ...options.settings,
-  };
-
-  if (settings.maxPlayers < MIN_PLAYERS || settings.maxPlayers > MAX_PLAYERS) {
+function validateRoomSettings(settings: RoomSettings): void {
+  if (
+    !Number.isInteger(settings.maxPlayers) ||
+    settings.maxPlayers < MIN_PLAYERS ||
+    settings.maxPlayers > MAX_PLAYERS
+  ) {
     throw new GameError(
       'INVALID_SETTINGS',
-      `maxPlayers must be between ${MIN_PLAYERS} and ${MAX_PLAYERS}.`,
+      `maxPlayers must be an integer between ${MIN_PLAYERS} and ${MAX_PLAYERS}.`,
+    );
+  }
+
+  if (!Number.isInteger(settings.winningScore) || settings.winningScore < 1) {
+    throw new GameError('INVALID_SETTINGS', 'winningScore must be an integer of at least 1.');
+  }
+
+  if (
+    settings.maxRounds !== null &&
+    (!Number.isInteger(settings.maxRounds) || settings.maxRounds < 1)
+  ) {
+    throw new GameError('INVALID_SETTINGS', 'maxRounds must be null or an integer of at least 1.');
+  }
+
+  if (!Number.isFinite(settings.turnTimeoutSeconds) || settings.turnTimeoutSeconds <= 0) {
+    throw new GameError(
+      'INVALID_SETTINGS',
+      'turnTimeoutSeconds must be a finite number greater than 0.',
     );
   }
 
@@ -236,6 +257,34 @@ export function createGameState(options: CreateGameOptions): GameState {
       'botDifficulty must be one of easy, normal, or hard.',
     );
   }
+}
+
+function promoteSpectatorsUpToLimit(state: GameState): void {
+  let activeCount = getActivePlayers(state).length;
+  for (const player of state.players) {
+    if (!player.isSpectator) continue;
+    if (activeCount >= state.settings.maxPlayers) break;
+    player.isSpectator = false;
+    activeCount += 1;
+  }
+}
+
+function clearRoundState(state: GameState): void {
+  state.storytellerId = null;
+  state.clue = null;
+  state.storytellerCardId = null;
+  state.submissions = {};
+  state.revealedSubmissions = [];
+  state.votes = {};
+}
+
+export function createGameState(options: CreateGameOptions): GameState {
+  const settings: RoomSettings = {
+    ...DEFAULT_ROOM_SETTINGS,
+    ...options.settings,
+  };
+
+  validateRoomSettings(settings);
 
   const uniqueDeck = deduplicateCardIds(options.deckCardIds);
 
@@ -304,17 +353,18 @@ export function addPlayer(
     throw new GameError('GAME_IN_PROGRESS', 'Cannot join a game that is already in progress.');
   }
 
-  const activePlayers = getActivePlayers(next);
-  if (isPreGame && activePlayers.length >= next.settings.maxPlayers) {
+  if (next.players.length >= next.settings.maxPlayers) {
     throw new GameError('ROOM_FULL', 'This room is full.');
   }
+
+  const shouldBecomeHost = !isBot && !next.players.some((p) => p.isHost);
 
   const newPlayer: InternalPlayer = {
     id: player.id,
     name: player.name,
     avatar: player.avatar,
-    isHost: false,
-    isReady: isBot,
+    isHost: shouldBecomeHost,
+    isReady: isBot || shouldBecomeHost,
     isConnected: true,
     score: 0,
     hand: [],
@@ -332,7 +382,11 @@ export function addPlayer(
   return next;
 }
 
-export function removePlayer(state: GameState, playerId: string): GameState {
+export function removePlayer(
+  state: GameState,
+  playerId: string,
+  options: EngineOptions = {},
+): GameState {
   const next = cloneState(state);
   const idx = next.players.findIndex((p) => p.id === playerId);
   if (idx === -1) {
@@ -340,6 +394,7 @@ export function removePlayer(state: GameState, playerId: string): GameState {
   }
 
   const storytellerIdBefore = next.storytellerId;
+  const removedActiveIdx = getActivePlayers(next).findIndex((p) => p.id === playerId);
   const [removed] = next.players.splice(idx, 1);
 
   // Reassign seat indices cleanly
@@ -365,7 +420,7 @@ export function removePlayer(state: GameState, playerId: string): GameState {
   }
 
   if (removed && !removed.isSpectator) {
-    settleRoundAfterDeparture(next, removed, storytellerIdBefore);
+    settleRoundAfterDeparture(next, removed, removedActiveIdx, storytellerIdBefore, options);
   }
 
   return next;
@@ -386,7 +441,9 @@ const MID_ROUND_PHASES: ReadonlySet<GamePhase> = new Set([
 function settleRoundAfterDeparture(
   state: GameState,
   removed: InternalPlayer,
+  removedActiveIdx: number,
   storytellerIdBefore: string | null,
+  options: EngineOptions,
 ): void {
   const midRound = MID_ROUND_PHASES.has(state.phase);
   if (!midRound && state.phase !== 'ROUND_RESULTS') {
@@ -395,10 +452,15 @@ function settleRoundAfterDeparture(
 
   state.discardPile.push(...removed.hand, ...(state.submissions[removed.id] ?? []));
 
+  // Keep storytellerIndex tracking the current storyteller seat across any active removal.
+  if (removedActiveIdx >= 0 && removedActiveIdx <= state.storytellerIndex) {
+    state.storytellerIndex -= 1;
+  }
+
   const activePlayers = getActivePlayers(state);
   if (activePlayers.length < MIN_PLAYERS) {
     if (midRound) {
-      returnSubmittedCards(state, removed.id);
+      abortMidRound(state, removed.id);
     }
     finalizeGame(state, 'NOT_ENOUGH_PLAYERS');
     return;
@@ -408,17 +470,31 @@ function settleRoundAfterDeparture(
     return;
   }
 
-  returnSubmittedCards(state, removed.id);
+  abortMidRound(state, removed.id);
 
-  const tellerSeat = activePlayers.findIndex((p) => p.id === storytellerIdBefore);
-  // The storyteller left: the player now in their slot tells next. Otherwise the same storyteller retells.
-  const replaySeat = tellerSeat >= 0 ? tellerSeat : state.storytellerIndex % activePlayers.length;
-  state.storytellerIndex = (replaySeat - 1 + activePlayers.length) % activePlayers.length;
+  // Dropping from 4 to 3 players increases the required hand size from 6 to 7.
+  const cardsNeeded = countCardsNeededForHands(state);
+  if (cardsNeeded > 0) {
+    const reshuffleDiscards = options.reshuffleDiscards ?? false;
+    const available = reshuffleDiscards
+      ? state.deck.length + state.discardPile.length
+      : state.deck.length;
+    if (available < cardsNeeded) {
+      finalizeGame(state, 'DECK_EXHAUSTED');
+      return;
+    }
+    replenishHands(state, options.rng ?? defaultRng, reshuffleDiscards);
+  }
+
+  // Same storyteller retells unless they left (in which case the player who slid into their seat tells next).
+  if (removed.id !== storytellerIdBefore) {
+    state.storytellerIndex -= 1;
+  }
   state.roundNumber -= 1;
-  beginNextRoundInternal(state, Date.now());
+  beginNextRoundInternal(state, options.now ?? Date.now());
 }
 
-function returnSubmittedCards(state: GameState, removedId: string): void {
+function abortMidRound(state: GameState, removedId: string): void {
   for (const [ownerId, cardIds] of Object.entries(state.submissions)) {
     if (ownerId === removedId) continue;
     const owner = state.players.find((p) => p.id === ownerId);
@@ -428,7 +504,7 @@ function returnSubmittedCards(state: GameState, removedId: string): void {
       state.discardPile.push(...cardIds);
     }
   }
-  state.submissions = {};
+  clearRoundState(state);
 }
 
 export function setPlayerConnected(
@@ -501,12 +577,7 @@ export function updateRoomSettings(
     ...partial,
   };
 
-  if (merged.maxPlayers < MIN_PLAYERS || merged.maxPlayers > MAX_PLAYERS) {
-    throw new GameError(
-      'INVALID_SETTINGS',
-      `maxPlayers must be between ${MIN_PLAYERS} and ${MAX_PLAYERS}.`,
-    );
-  }
+  validateRoomSettings(merged);
 
   if (merged.maxPlayers < getActivePlayers(next).length) {
     throw new GameError(
@@ -515,18 +586,16 @@ export function updateRoomSettings(
     );
   }
 
-  if (!VALID_BOT_DIFFICULTIES.has(merged.botDifficulty)) {
-    throw new GameError(
-      'INVALID_SETTINGS',
-      'botDifficulty must be one of easy, normal, or hard.',
-    );
-  }
-
   next.settings = merged;
   return next;
 }
 
-export function kickPlayer(state: GameState, hostId: string, targetPlayerId: string): GameState {
+export function kickPlayer(
+  state: GameState,
+  hostId: string,
+  targetPlayerId: string,
+  options: EngineOptions = {},
+): GameState {
   const host = state.players.find((p) => p.id === hostId);
   if (!host || !host.isHost) {
     throw new GameError('NOT_HOST', 'Only the host can kick players.');
@@ -534,7 +603,7 @@ export function kickPlayer(state: GameState, hostId: string, targetPlayerId: str
   if (hostId === targetPlayerId) {
     throw new GameError('CANNOT_KICK_SELF', 'Host cannot kick themselves.');
   }
-  return removePlayer(state, targetPlayerId);
+  return removePlayer(state, targetPlayerId, options);
 }
 
 export function addBot(
@@ -603,11 +672,7 @@ function beginNextRoundInternal(state: GameState, now: number): void {
   transitionTo(state, 'ROUND_START');
 
   state.roundNumber += 1;
-  state.clue = null;
-  state.storytellerCardId = null;
-  state.submissions = {};
-  state.revealedSubmissions = [];
-  state.votes = {};
+  clearRoundState(state);
 
   transitionTo(state, 'STORYTELLER_SELECTION');
   state.storytellerIndex = (state.storytellerIndex + 1) % activePlayers.length;
@@ -638,10 +703,8 @@ export function startGame(
     );
   }
 
-  // Promote any spectators to active if room has space
-  for (const p of next.players) {
-    p.isSpectator = false;
-  }
+  // Promote spectators up to maxPlayers
+  promoteSpectatorsUpToLimit(next);
 
   const activePlayers = getActivePlayers(next);
   if (activePlayers.length < MIN_PLAYERS || activePlayers.length > next.settings.maxPlayers) {
@@ -932,10 +995,11 @@ function calculateRoundScores(state: GameState): void {
     scoreBreakdowns,
   };
 
-  // Move played cards into discard pile
+  // Move played cards into discard pile and clear submissions so a later leave cannot re-discard them.
   for (const sub of state.revealedSubmissions) {
     state.discardPile.push(sub.cardId);
   }
+  state.submissions = {};
 
   state.lastRoundSummary = summary;
   state.roundHistory.push(summary);
@@ -986,6 +1050,12 @@ export function castVote(state: GameState, playerId: string, submissionId: strin
   return next;
 }
 
+function countCardsNeededForHands(state: GameState): number {
+  const activePlayers = getActivePlayers(state);
+  const handSize = getHandSize(activePlayers.length);
+  return activePlayers.reduce((sum, p) => sum + Math.max(0, handSize - p.hand.length), 0);
+}
+
 export function checkGameEndCondition(
   state: GameState,
   options: { reshuffleDiscards?: boolean } = {},
@@ -993,6 +1063,9 @@ export function checkGameEndCondition(
   const activePlayers = getActivePlayers(state);
   if (activePlayers.length === 0) {
     return 'MANUAL';
+  }
+  if (activePlayers.length < MIN_PLAYERS) {
+    return 'NOT_ENOUGH_PLAYERS';
   }
 
   // 1. Winning score reached
@@ -1006,11 +1079,7 @@ export function checkGameEndCondition(
   }
 
   // 3. Deck exhaustion check (cannot replenish players to full hand size)
-  const handSize = getHandSize(activePlayers.length);
-  const cardsNeeded = activePlayers.reduce(
-    (sum, p) => sum + Math.max(0, handSize - p.hand.length),
-    0,
-  );
+  const cardsNeeded = countCardsNeededForHands(state);
   const available = options.reshuffleDiscards
     ? state.deck.length + state.discardPile.length
     : state.deck.length;
@@ -1104,12 +1173,7 @@ export function playAgain(
   next.discardPile = [];
   next.roundNumber = 0;
   next.storytellerIndex = -1;
-  next.storytellerId = null;
-  next.clue = null;
-  next.storytellerCardId = null;
-  next.submissions = {};
-  next.revealedSubmissions = [];
-  next.votes = {};
+  clearRoundState(next);
   next.lastRoundSummary = null;
   next.roundHistory = [];
   next.winnerIds = [];
@@ -1119,9 +1183,9 @@ export function playAgain(
   for (const player of next.players) {
     player.score = 0;
     player.hand = [];
-    player.isSpectator = false;
     player.isReady = player.isHost || player.isBot;
   }
+  promoteSpectatorsUpToLimit(next);
 
   const targetPhase: GamePhase =
     getActivePlayers(next).length >= MIN_PLAYERS ? 'LOBBY' : 'WAITING_FOR_PLAYERS';
@@ -1210,7 +1274,11 @@ export function handleTimeoutAction(
  * - Submission owners before ROUND_RESULTS / GAME_RESULTS
  * - Other players' votes before ROUND_RESULTS / GAME_RESULTS
  */
-export function getPlayerView(state: GameState, playerId: string): SanitizedGameState {
+export function getPlayerView(
+  state: GameState,
+  playerId: string,
+  options: PlayerViewOptions = {},
+): SanitizedGameState {
   const viewer = state.players.find((p) => p.id === playerId);
   const activePlayers = getActivePlayers(state);
   const isResultsPhase = state.phase === 'ROUND_RESULTS' || state.phase === 'GAME_RESULTS';
@@ -1263,7 +1331,7 @@ export function getPlayerView(state: GameState, playerId: string): SanitizedGame
     settings: { ...state.settings },
     roundNumber: state.roundNumber,
     storytellerId: state.storytellerId,
-    storytellerCardId: state.storytellerCardId,
+    storytellerCardId: options.includeStorytellerCard ? state.storytellerCardId : null,
     clue: state.clue,
     players,
     myPlayerId: playerId,

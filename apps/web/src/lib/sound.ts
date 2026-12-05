@@ -12,6 +12,8 @@ export type SoundEffect =
   | 'tokenHop'
   | 'yourTurn';
 
+import { safeLocalStorageGet, safeLocalStorageSet } from './storage';
+
 const STORAGE_KEY_MUTE = 'lickit:sound:muted';
 const STORAGE_KEY_VOLUME = 'lickit:sound:volume';
 
@@ -36,8 +38,8 @@ export function getSoundSettings(): { muted: boolean; volume: number } {
   if (typeof window === 'undefined') {
     return { muted: false, volume: 0.65 };
   }
-  const muted = window.localStorage.getItem(STORAGE_KEY_MUTE) === 'true';
-  const rawVol = window.localStorage.getItem(STORAGE_KEY_VOLUME);
+  const muted = safeLocalStorageGet(STORAGE_KEY_MUTE) === 'true';
+  const rawVol = safeLocalStorageGet(STORAGE_KEY_VOLUME);
   const parsed = rawVol !== null ? Number.parseFloat(rawVol) : 0.65;
   const volume = Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : 0.65;
   return { muted, volume };
@@ -46,11 +48,11 @@ export function getSoundSettings(): { muted: boolean; volume: number } {
 export function setSoundSettings(settings: { muted?: boolean; volume?: number }): void {
   if (typeof window === 'undefined') return;
   if (settings.muted !== undefined) {
-    window.localStorage.setItem(STORAGE_KEY_MUTE, String(settings.muted));
+    safeLocalStorageSet(STORAGE_KEY_MUTE, String(settings.muted));
   }
   if (settings.volume !== undefined) {
     const clamped = Math.min(1, Math.max(0, settings.volume));
-    window.localStorage.setItem(STORAGE_KEY_VOLUME, String(clamped));
+    safeLocalStorageSet(STORAGE_KEY_VOLUME, String(clamped));
   }
 }
 

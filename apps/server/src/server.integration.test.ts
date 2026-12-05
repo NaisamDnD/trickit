@@ -84,6 +84,7 @@ describe('LICK IT Multiplayer Server Integration', () => {
         port: 0,
         cardRevealDelayMs: 50,
         reconnectGraceMs: 30_000,
+        hostGraceMs: 100,
         turnAfkTimeoutMs: 60_000,
         opsAdminToken: 'test-ops-secret',
         supabaseUrl: undefined,
@@ -494,10 +495,11 @@ describe('LICK IT Multiplayer Server Integration', () => {
     expect(rejoined.ok).toBe(true);
     if (!rejoined.ok) return;
     expect(rejoined.data.playerId).toBe(j2.data.playerId);
+    expect(rejoined.data.reconnectToken).not.toBe(j2.data.reconnectToken);
     expect(rejoined.data.state.myHand).toEqual(savedHand);
     expect(rejoined.data.state.phase).toBe('CLUE_SUBMISSION');
 
-    // Duplicate connection superseding: connect another tab with the SAME reconnectToken
+    // Duplicate connection superseding: connect another tab with the rotated reconnectToken
     const supersededErrorPromise = new Promise<{ message: string; code?: string }>(
       (resolve) => {
         p2Reconnected.once('room:error', (payload) => resolve(payload));
@@ -515,7 +517,7 @@ describe('LICK IT Multiplayer Server Integration', () => {
           roomCode,
           playerName: 'Bob',
           avatar: 'owl',
-          reconnectToken: j2.data.reconnectToken,
+          reconnectToken: rejoined.data.reconnectToken,
         },
         ack,
       ),
@@ -966,6 +968,7 @@ describe('LICK IT Server-Driven Bots Integration', () => {
         port: 0,
         cardRevealDelayMs: 30,
         reconnectGraceMs: 30_000,
+        hostGraceMs: 100,
         turnAfkTimeoutMs: 60_000,
         supabaseUrl: undefined,
         supabaseServiceRoleKey: undefined,
@@ -1315,8 +1318,8 @@ describe('LICK IT Bot AI Timing & Deadline Guards', () => {
         port: 0,
         cardRevealDelayMs: 500,
         reconnectGraceMs: 30_000,
-        turnAfkTimeoutMs: 500,
-        botDeadlineBufferMs: 250,
+        turnAfkTimeoutMs: 60_000,
+        botDeadlineBufferMs: 14_750,
         botAiEnabled: true,
         anthropicApiKey: undefined,
         supabaseUrl: undefined,
@@ -1337,7 +1340,7 @@ describe('LICK IT Bot AI Timing & Deadline Guards', () => {
           {
             playerName: 'Alice',
             avatar: 'fox',
-            settings: { maxPlayers: 3, maxRounds: 2, winningScore: 50 },
+            settings: { maxPlayers: 3, maxRounds: 2, winningScore: 50, turnTimeoutSeconds: 15 },
           },
           ack,
         ),
@@ -1390,7 +1393,7 @@ describe('LICK IT Bot AI Timing & Deadline Guards', () => {
           // Extract first two card IDs mentioned in the prompt so AI returns valid IDs immediately
           const content =
             typeof params.messages[0]?.content === 'string' ? params.messages[0].content : '';
-          const matches = [...content.matchAll(/- (card_\d+):/g)].map((m) => m[1]!);
+          const matches = [...content.matchAll(/- (\d+):/g)].map((m) => m[1]!);
           if (content.includes('CHOOSE DECOY CARDS')) {
             return {
               stop_reason: 'end_turn',
@@ -1485,8 +1488,8 @@ describe('Storyteller card visibility', () => {
       config: { port: 0, botAiEnabled: false, anthropicApiKey: undefined, viewKey: 'test-view-key' },
     });
     const { url } = await server.start(0);
-    const keyed: ClientSocket = ioClient(url, { transports: ['websocket'], forceNew: true, reconnection: false, query: { k: 'test-view-key' } });
-    const wrongKey: ClientSocket = ioClient(url, { transports: ['websocket'], forceNew: true, reconnection: false, query: { k: 'nope' } });
+    const keyed: ClientSocket = ioClient(url, { transports: ['websocket'], forceNew: true, reconnection: false, auth: { k: 'test-view-key' } });
+    const wrongKey: ClientSocket = ioClient(url, { transports: ['websocket'], forceNew: true, reconnection: false, auth: { k: 'nope' } });
     const plain = await connectClient(url);
     const sockets: ClientSocket[] = [keyed, wrongKey, plain];
     try {
@@ -1539,11 +1542,19 @@ describe('Security and robustness', () => {
       s.once('connect_error', reject);
     });
 
+  const VALID_JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMTExIn0.signature';
+
   beforeEach(async () => {
     server = createServer({
-      config: { port: 0, botAiEnabled: false, anthropicApiKey: undefined, turnAfkTimeoutMs: 60_000 },
+      config: {
+        port: 0,
+        botAiEnabled: false,
+        anthropicApiKey: undefined,
+        turnAfkTimeoutMs: 60_000,
+        maxActiveRoomsPerIp: 20,
+      },
       verifyAccessToken: async (token) =>
-        token === 'valid-token' ? '11111111-1111-4111-8111-111111111111' : undefined,
+        token === VALID_JWT ? '11111111-1111-4111-8111-111111111111' : undefined,
       persistence: {
         isEnabled: () => true,
         persistCompletedGame: async (input) => {
@@ -1606,11 +1617,12 @@ describe('Security and robustness', () => {
     await emitWithAck<void>((ack) => leaver.emit('room:leave', ack));
     const st = await replayed;
     expect(st.storytellerId).toBe(ids.get(teller));
-    expect(st.myHand).toHaveLength(6);
+    // Dropping to 3 players tops hands up to the 3-player hand size (7).
+    expect(st.myHand).toHaveLength(7);
   });
 
   it('only trusts a server-verified account and never forwards a client-claimed user id', async () => {
-    const signedIn = await open({ auth: { accessToken: 'valid-token' } });
+    const signedIn = await open({ auth: { accessToken: VALID_JWT } });
     const forged = await open({ auth: { userId: '22222222-2222-4222-8222-222222222222', accessToken: 'forged' } });
     const guest = await open();
     const created = await emitWithAck<SessionJoinResult>((ack) =>

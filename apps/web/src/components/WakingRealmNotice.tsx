@@ -96,7 +96,7 @@ export function WakingRealmNotice({
             <button
               type="button"
               onClick={onCancel}
-              className="mt-5 inline-flex min-h-[40px] items-center justify-center rounded-full border border-[#D4BA82]/45 bg-[#0E1824]/80 px-5 py-2 text-xs font-semibold text-[#D8C5A5] hover:border-[#EBD191] hover:text-[#FFF8E8] transition cursor-pointer"
+              className="mt-5 inline-flex min-h-[44px] items-center justify-center rounded-full border border-[#D4BA82]/45 bg-[#0E1824]/80 px-5 py-2 text-xs font-semibold text-[#D8C5A5] hover:border-[#EBD191] hover:text-[#FFF8E8] transition cursor-pointer"
             >
               Cancel
             </button>

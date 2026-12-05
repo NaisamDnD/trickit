@@ -1,5 +1,7 @@
 'use client';
 
+import { safeLocalStorageGet, safeLocalStorageSet } from './storage';
+
 const STORAGE_KEY_MUSIC_ENABLED = 'lickit:music:enabled';
 const STORAGE_KEY_MUSIC_VOLUME = 'lickit:music:volume';
 
@@ -25,15 +27,14 @@ let unlockAttached = false;
 let desiredEnabled = DEFAULT_MUSIC_ENABLED;
 let desiredVolume = DEFAULT_MUSIC_VOLUME;
 let syncGeneration = 0;
+let hasSyncedOnce = false;
+let userInteracted = false;
 
 export function getMusicSettings(): MusicSettings {
-  if (typeof window === 'undefined') {
-    return { enabled: DEFAULT_MUSIC_ENABLED, volume: DEFAULT_MUSIC_VOLUME };
-  }
-  const rawEnabled = window.localStorage.getItem(STORAGE_KEY_MUSIC_ENABLED);
+  const rawEnabled = safeLocalStorageGet(STORAGE_KEY_MUSIC_ENABLED);
   const enabled = rawEnabled === null ? DEFAULT_MUSIC_ENABLED : rawEnabled === 'true';
 
-  const rawVol = window.localStorage.getItem(STORAGE_KEY_MUSIC_VOLUME);
+  const rawVol = safeLocalStorageGet(STORAGE_KEY_MUSIC_VOLUME);
   const parsed = rawVol !== null ? Number.parseFloat(rawVol) : DEFAULT_MUSIC_VOLUME;
   const volume = Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : DEFAULT_MUSIC_VOLUME;
 
@@ -41,22 +42,23 @@ export function getMusicSettings(): MusicSettings {
 }
 
 export function setMusicSettings(settings: Partial<MusicSettings>): void {
-  if (typeof window === 'undefined') return;
   if (settings.enabled !== undefined) {
-    window.localStorage.setItem(STORAGE_KEY_MUSIC_ENABLED, String(settings.enabled));
+    safeLocalStorageSet(STORAGE_KEY_MUSIC_ENABLED, String(settings.enabled));
   }
   if (settings.volume !== undefined) {
     const clamped = Math.min(1, Math.max(0, settings.volume));
-    window.localStorage.setItem(STORAGE_KEY_MUSIC_VOLUME, String(clamped));
+    safeLocalStorageSet(STORAGE_KEY_MUSIC_VOLUME, String(clamped));
   }
 }
 
 function ensureAudio(): HTMLAudioElement | null {
   if (typeof window === 'undefined') return null;
   if (!audioEl) {
-    const el = new window.Audio(SOUNDTRACK_SRC);
+    // Lazy creation with preload="none" avoids fetching the 4MB soundtrack before interaction.
+    const el = new window.Audio();
+    el.preload = 'none';
     el.loop = true;
-    el.preload = 'auto';
+    el.src = SOUNDTRACK_SRC;
     el.volume = desiredVolume;
     audioEl = el;
   }
@@ -94,6 +96,7 @@ function attemptPlay(gen: number): void {
 }
 
 function handleUserUnlock(): void {
+  userInteracted = true;
   if (!desiredEnabled || desiredVolume <= 0.001) {
     detachUnlockListeners();
     return;
@@ -117,12 +120,26 @@ function detachUnlockListeners(): void {
   }
 }
 
+function hasBrowserUserActivation(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const activation = (
+    navigator as Navigator & {
+      userActivation?: { isActive?: boolean; hasBeenActive?: boolean };
+    }
+  ).userActivation;
+  return Boolean(activation?.isActive || activation?.hasBeenActive);
+}
+
 /**
  * Synchronize the persistent background soundtrack player with user preferences.
- * Attempts immediate playback on load; if blocked by browser autoplay policy,
- * starts seamlessly on the very first click, tap, or keypress anywhere on the page.
+ * Defers creating/loading the audio element until the first user gesture or an
+ * explicit toggle, keeping initial page load free of soundtrack transfer.
  */
-export function syncBackgroundMusic(settings: MusicSettings): void {
+export function syncBackgroundMusic(
+  settings: MusicSettings,
+  options?: { userInitiated?: boolean },
+): void {
+  const prevEnabled = desiredEnabled;
   syncGeneration += 1;
   const gen = syncGeneration;
   desiredEnabled = settings.enabled;
@@ -131,6 +148,7 @@ export function syncBackgroundMusic(settings: MusicSettings): void {
   if (typeof window === 'undefined') return;
 
   if (!desiredEnabled || desiredVolume <= 0.001) {
+    hasSyncedOnce = true;
     detachUnlockListeners();
     if (audioEl) {
       audioEl.volume = desiredVolume;
@@ -141,9 +159,20 @@ export function syncBackgroundMusic(settings: MusicSettings): void {
     return;
   }
 
-  // Attach gesture unlock proactively so even a fast first click before play() rejects starts playback
+  const isExplicitReenable = hasSyncedOnce && !prevEnabled && desiredEnabled;
+  const canStartImmediately =
+    Boolean(options?.userInitiated) ||
+    userInteracted ||
+    audioEl !== null ||
+    isExplicitReenable ||
+    hasBrowserUserActivation();
+  hasSyncedOnce = true;
+
+  // Always attach gesture unlock so the very first click/tap/keypress starts playback.
   attachUnlockListeners();
-  attemptPlay(gen);
+  if (canStartImmediately) {
+    attemptPlay(gen);
+  }
 }
 
 export function stopBackgroundMusic(): void {
@@ -152,4 +181,15 @@ export function stopBackgroundMusic(): void {
   if (audioEl && !audioEl.paused) {
     audioEl.pause();
   }
+}
+
+/** Test-only reset for module-level audio state. */
+export function __resetMusicStateForTests(): void {
+  detachUnlockListeners();
+  audioEl = null;
+  desiredEnabled = DEFAULT_MUSIC_ENABLED;
+  desiredVolume = DEFAULT_MUSIC_VOLUME;
+  syncGeneration = 0;
+  hasSyncedOnce = false;
+  userInteracted = false;
 }

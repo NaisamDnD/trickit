@@ -14,13 +14,13 @@ function attachErrorCollector(page: Page): { errors: string[] } {
 }
 
 async function getHandCardIds(page: Page): Promise<string[]> {
-  const imgs = page.locator('img[alt^="Illustrated card "]');
-  const count = await imgs.count();
+  const tiles = page.locator('[data-testid="card-tile"]');
+  const count = await tiles.count();
   const ids: string[] = [];
   for (let i = 0; i < count; i++) {
-    const alt = await imgs.nth(i).getAttribute('alt');
-    if (alt) {
-      ids.push(alt.replace('Illustrated card ', '').trim());
+    const id = await tiles.nth(i).getAttribute('data-card-id');
+    if (id) {
+      ids.push(id.trim());
     }
   }
   return ids;
@@ -145,7 +145,7 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
       // Verify private hand isolation: each session has 7 cards and zero overlap
       for (const page of [p1, p2, p3]) {
         await expect(page.getByText('Your Hand (7)')).toBeVisible();
-        await expect(page.locator('img[alt^="Illustrated card "]')).toHaveCount(7);
+        await expect(page.locator('[data-testid="card-tile"]')).toHaveCount(7);
       }
 
       // Verify illustrated game board renders with 31 spaces (0-30) and one token per player
@@ -189,7 +189,7 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
 
       // Storyteller selects 1 card, enters a clue, submits
       const stPage = storytellerSession!.page;
-      await stPage.locator('[role="button"]:has(img[alt^="Illustrated card "])').first().click();
+      await stPage.locator('[data-testid="card-tile"] button[aria-pressed]').first().click();
       await stPage
         .getByPlaceholder(/Type your clue/i)
         .fill('Starlit carousel at midnight');
@@ -199,7 +199,7 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
       await Promise.all(
         nonStorytellers.map(async ({ page }) => {
           await expect(page.getByText('Select 2 cards (3-player rules)')).toBeVisible();
-          const handCards = page.locator('[role="button"]:has(img[alt^="Illustrated card "])');
+          const handCards = page.locator('[data-testid="card-tile"] button[aria-pressed]');
           await expect(handCards).toHaveCount(7);
           await handCards.nth(0).click();
           await handCards.nth(1).click();
@@ -212,15 +212,13 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
       // Cards reveal (5 cards total) and transition to VOTING
       for (const page of [p1, p2, p3]) {
         await expect(page.getByText('Time to Vote')).toBeVisible();
-        await expect(page.locator('img[alt^="Illustrated card "]')).toHaveCount(5);
+        await expect(page.locator('[data-testid="card-tile"]')).toHaveCount(5);
       }
 
       // Both non-storytellers vote for a card that is NOT their own
       await Promise.all(
         nonStorytellers.map(async ({ page }) => {
-          const votableCards = page.locator(
-            '[role="button"]:has(img[alt^="Illustrated card "])',
-          );
+          const votableCards = page.locator('[data-testid="card-tile"] button[aria-pressed]');
           // In 3-player mode, 5 cards revealed, 2 are own -> exactly 3 votable cards
           await expect(votableCards).toHaveCount(3);
           await votableCards.first().click();
@@ -230,12 +228,13 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
         }),
       );
 
-      // Round results appear with Storyteller badge, voter attribution, and updated scores
+      // Round results appear with Storyteller badge, voter attribution, updated scores, and no duplicate sidebar board
       for (const page of [p1, p2, p3]) {
         await expect(page.getByText('Round 1 Results')).toBeVisible();
         await expect(page.getByText('Storyteller', { exact: true }).first()).toBeVisible();
         await expect(page.getByText('Votes:').first()).toBeVisible();
         await expect(page.getByText('Points Earned This Round')).toBeVisible();
+        await expect(page.getByTestId('lantern-trail-board')).toHaveCount(1);
         // Verify at least one positive score delta (+2, +3, +4) is displayed
         await expect(page.getByText(/^\+[1-9]\d*$/).first()).toBeVisible();
       }
@@ -265,13 +264,13 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
       await expect(page.getByRole('status', { name: 'Connected to server' })).toBeVisible();
       await assertNoHorizontalOverflow(page, 'Landing (/)');
 
-      // Mobile nav button is visible & touch-friendly (>= 40px)
+      // Mobile nav button is visible & touch-friendly (>= 44px)
       const menuBtn = page.getByRole('button', { name: 'Toggle navigation menu' });
       await expect(menuBtn).toBeVisible();
       const menuBox = await menuBtn.boundingBox();
       expect(menuBox).not.toBeNull();
-      expect(menuBox!.height).toBeGreaterThanOrEqual(40);
-      expect(menuBox!.width).toBeGreaterThanOrEqual(40);
+      expect(menuBox!.height).toBeGreaterThanOrEqual(44);
+      expect(menuBox!.width).toBeGreaterThanOrEqual(44);
 
       // Primary CTA button is touch-friendly (>= 44px)
       const createBtn = page.getByRole('button', { name: 'Create table' });
@@ -284,7 +283,7 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
       await expect(page.getByRole('heading', { name: 'Public Game Rooms' })).toBeVisible();
       await assertNoHorizontalOverflow(page, 'Public Rooms (/rooms)');
 
-      // Create an active room on mobile and check zero horizontal overflow
+      // Create an active room on mobile, check lobby chat reachability and zero horizontal overflow
       await page.goto('/');
       await expect(page.getByRole('status', { name: 'Connected to server' })).toBeVisible();
       await page.locator('#home-nickname').fill('MobileHost');
@@ -292,6 +291,21 @@ test.describe('LICK IT End-to-End Browser Suite', () => {
       await expect(page).toHaveURL(/\/room\/[A-Z0-9]{6}$/);
       await expect(page.getByText('Seated Players (1 /')).toBeVisible();
       await assertNoHorizontalOverflow(page, 'Active Room (/room/[code])');
+
+      // Lobby chat is reachable on mobile via portaled dialog
+      const chatToggle = page.getByRole('button', { name: 'Toggle chat' });
+      await expect(chatToggle).toBeVisible();
+      await chatToggle.click();
+      const chatDialog = page.getByRole('dialog', { name: 'Table Whispers' });
+      await expect(chatDialog).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(chatDialog).toBeHidden();
+
+      // Unknown room code renders dedicated not-found state instead of invite form
+      await page.goto('/room/NOPE99');
+      await expect(page.getByRole('heading', { name: 'Table Not Found' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Create table' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Browse tables' })).toBeVisible();
 
       expect(errors, `Unexpected mobile errors:\n${errors.join('\n')}`).toEqual([]);
     } finally {

@@ -18,25 +18,45 @@ services:
       pnpm --filter @lick-it/shared build &&
       pnpm --filter @lick-it/game-engine build &&
       pnpm --filter @lick-it/server build
-    startCommand: node apps/server/dist/index.js
+    # Run from apps/server so pnpm's strict node_modules resolves @sentry/node/import; exec keeps node as PID 1 for SIGTERM.
+    startCommand: cd apps/server && exec node --enable-source-maps --import @sentry/node/import dist/index.js
     healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
         value: "22"
       - key: NODE_ENV
         value: production
+      # Render injects PORT automatically at runtime.
       - key: CORS_ORIGIN
         sync: false
+      # Required in production to enable and protect /ops/stats via the x-ops-token header
       - key: OPS_ADMIN_TOKEN
         generateValue: true
+      # Optional private owner key (leave unset)
+      - key: VIEW_KEY
+        sync: false
       - key: CARD_MANIFEST_PATH
         value: assets/cards/manifest.json
+      - key: CARD_DESCRIPTIONS_PATH
+        value: assets/cards/descriptions.json
       - key: RECONNECT_GRACE_MS
         value: "90000"
+      - key: HOST_GRACE_MS
+        value: "15000"
       - key: INACTIVE_ROOM_TTL_MS
         value: "1800000"
       - key: TURN_AFK_TIMEOUT_MS
         value: "120000"
+      - key: CARD_REVEAL_DELAY_MS
+        value: "2500"
+      - key: CLEANUP_INTERVAL_MS
+        value: "60000"
+      - key: MAX_ACTIVE_ROOMS
+        value: "200"
+      - key: MAX_ACTIVE_ROOMS_PER_IP
+        value: "5"
+      - key: MAX_CONCURRENT_SOCKETS_PER_IP
+        value: "30"
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
@@ -46,10 +66,23 @@ services:
       # Free alternative: a Google AI Studio key (used when ANTHROPIC_API_KEY is unset)
       - key: GEMINI_API_KEY
         sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
       - key: BOT_AI_MODEL
-        value: claude-opus-5-5
+        value: claude-haiku-5-5
       - key: BOT_AI_ENABLED
         value: "true"
-      # Optional Sentry error tracking (no-op when unset)
+      - key: BOT_AI_TIMEOUT_MS
+        value: "25000"
+      - key: BOT_AI_MAX_CALLS_PER_ROOM
+        value: "300"
+      - key: BOT_DEADLINE_BUFFER_MS
+        value: "5000"
+      # Optional global bot delay overrides (omit to preserve per-phase defaults):
+      # - key: BOT_DELAY_MIN_MS
+      # - key: BOT_DELAY_MAX_MS
+      # Optional Sentry error tracking (complete no-op when SENTRY_DSN is unset)
       - key: SENTRY_DSN
         sync: false
+      - key: SENTRY_ENVIRONMENT
+        value: production

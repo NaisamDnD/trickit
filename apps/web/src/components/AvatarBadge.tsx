@@ -104,7 +104,7 @@ function StorybookPortrait({ id }: { id: string }) {
           {/* Halo ring */}
           <circle cx="32" cy="32" r="24" fill="none" stroke="#B69A62" strokeWidth="0.9" strokeDasharray="2 3" strokeOpacity="0.65" />
           {/* Crescent */}
-          <path d="M36 14 A18 18 0 1 0 36 50 A13.5 13.5 0 1 1 36 14 Z" fill="#D4BA82" />
+          <path d="M40 15.9 A18 18 0 1 0 40 48.1 A16.2 16.2 0 0 1 40 15.9 Z" fill="#D4BA82" />
           {/* Guiding stars */}
           <path d="M43 22 L44.6 26 L48.6 27.6 L44.6 29.2 L43 33.2 L41.4 29.2 L37.4 27.6 L41.4 26 Z" fill="#F7EFE0" />
           <circle cx="44" cy="39" r="2" fill="#B69A62" />

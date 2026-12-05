@@ -2,6 +2,14 @@ packages:
   - 'packages/*'
   - 'apps/*'
 
+overrides:
+  ws: '>=8.23.0'
+  postcss: '>=8.5.23'
+
 allowBuilds:
   esbuild: true
   sharp: true
+
+auditConfig:
+  ignoreGhsas:
+    - GHSA-mrhx-c7xc-m3w5

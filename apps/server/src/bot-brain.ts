@@ -3,7 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import * as z4 from 'zod/v4';
 import { sanitizeText, type BotDifficulty } from '@lick-it/shared';
-import { BOT_CLUES } from './bots.js';
+import { BOT_CLUES, normalizeClueForDedup } from './bots.js';
 import type { CardDescription, CardDescriptionsCatalog } from './cards.js';
 import {
   DEFAULT_BOT_AI_MAX_CALLS_PER_ROOM,
@@ -72,12 +72,14 @@ export interface BotBrainOptions {
   descriptions: CardDescriptionsCatalog | null;
   apiKey?: string;
   model?: string;
-  /** Free-tier Google AI Studio key; used only when no Anthropic key is set. */
+  /** Google AI Studio key; preferred over Anthropic when set. */
   geminiApiKey?: string;
   geminiModel?: string;
   enabled?: boolean;
   timeoutMs?: number;
   maxAiCallsPerRoom?: number;
+  maxAiCallsPerHour?: number;
+  maxConcurrentAiCalls?: number;
   client?: BotAnthropicClient;
   rng?: RngFn;
   logger?: (line: string) => void;
@@ -126,13 +128,31 @@ OUTPUT DISCIPLINE:
 - Follow the required JSON output schema strictly.`;
 
 const CLUE_MAX_LENGTH = 140;
-const AI_MAX_TOKENS = 16_000;
-const AI_MAX_RETRIES = 1;
-const SCORE_RANDOM_JITTER = 0.35;
+const AI_MAX_TOKENS = 1024;
+const AI_MAX_RETRIES = 0;
+const MAX_PROMPT_USED_CLUES = 30;
+export const DEFAULT_BOT_AI_MAX_CALLS_PER_HOUR = 600;
+export const DEFAULT_BOT_AI_MAX_CONCURRENT = 3;
+const GLOBAL_BUDGET_WINDOW_MS = 3_600_000;
+const CIRCUIT_RATE_LIMIT_BACKOFF_MS = [60_000, 300_000, 1_800_000] as const;
+const CIRCUIT_AUTH_COOLDOWN_MS = 1_800_000;
+const CIRCUIT_MAX_RETRY_AFTER_MS = 3_600_000;
+const GEMINI_503_BACKOFF_MIN_MS = 500;
+const GEMINI_503_BACKOFF_MAX_MS = 1_000;
+export const DECOY_JITTER_BY_DIFFICULTY: Record<BotDifficulty, number> = {
+  easy: 2.5,
+  normal: 0.75,
+  hard: 0.2,
+};
+export const VOTE_JITTER_BY_DIFFICULTY: Record<BotDifficulty, number> = {
+  easy: 1.8,
+  normal: 1.25,
+  hard: 1.0,
+};
 export const VOTE_MISREAD_CHANCE_BY_DIFFICULTY: Record<BotDifficulty, number> = {
-  easy: 0.5,
-  normal: 0.35,
-  hard: 0.15,
+  easy: 0.52,
+  normal: 0.42,
+  hard: 0.34,
 };
 
 const ClueOutputSchema = z4.object({
@@ -602,6 +622,7 @@ const ABSTRACT_NOUN_WORDS = new Set([
   'triumph',
   'danger',
   'childhood',
+  'news',
 ]);
 
 const PROPER_OR_SPECIAL_THEMES = new Set([
@@ -624,6 +645,8 @@ const PROPER_OR_SPECIAL_THEMES = new Set([
   'escape reality',
   'huckleberry finn',
   'mother nature',
+  'worlds apart',
+  'opposites attract',
 ]);
 
 const ADJECTIVE_LIKE_SUFFIX = /(?:ful|less|ous|ive|able|ible|ish|ic|ical|ed)$/;
@@ -1339,6 +1362,86 @@ function computeFieldOverlap(
   return score;
 }
 
+// Semantic concept clusters so abstract human clues match thematically related cards instead of scoring 0.
+const CONCEPT_GROUPS: readonly (readonly string[])[] = [
+  ['dream', 'sleep', 'surreal', 'inception', 'labyrinth', 'maze', 'illusion', 'mirage', 'subconscious', 'spiral', 'daydream', 'slumber', 'vision', 'fantasy', 'ethereal', 'reverie'],
+  ['flight', 'fly', 'wing', 'icarus', 'sky', 'cloud', 'heaven', 'stairway', 'ascend', 'climb', 'ladder', 'soar', 'bird', 'feather', 'balloon', 'height', 'angel', 'celestial', 'float', 'airy', 'hubris'],
+  ['time', 'clock', 'watch', 'hourglass', 'memory', 'nostalgia', 'deja', 'past', 'history', 'fleeting', 'ephemera', 'timeless', 'undo', 'ctrl', 'rewind', 'repeat', 'loop', 'echo', 'vintage', 'ancient', 'aged'],
+  ['morning', 'monday', 'dawn', 'sunrise', 'awake', 'routine', 'beginning', 'coffee', 'teacup', 'fresh'],
+  ['sunset', 'dusk', 'twilight', 'golden', 'hour', 'evening', 'amber', 'glow', 'warmth', 'horizon', 'sunlight', 'radiant'],
+  ['midnight', 'night', 'moon', 'star', 'dark', 'lantern', 'candle', 'lamp', 'oil', 'vigil', 'shadow', 'nocturnal', 'starlight', 'moonlight'],
+  ['mask', 'disguise', 'deception', 'imposter', 'syndrome', 'trojan', 'truman', 'show', 'stage', 'theatre', 'curtain', 'spotlight', 'actor', 'performance', 'facade', 'pretend', 'secret', 'hidden', 'trap', 'ambush'],
+  ['mirror', 'reflection', 'twin', 'double', 'duality', 'symmetry', 'shadow', 'opposite', 'echo', 'split', 'identity', 'self'],
+  ['fate', 'destiny', 'luck', 'chance', 'fortune', 'chaos', 'murphy', 'law', 'accident', 'misfortune', 'domino', 'butterfly', 'effect', 'cascade', 'ripple', 'consequence', 'dice', 'gamble', 'unpredictable'],
+  ['fragile', 'delicate', 'card', 'house', 'tower', 'collapse', 'precarious', 'balance', 'glass', 'paper', 'brittle', 'fall', 'crumble', 'ruin'],
+  ['pandora', 'box', 'chest', 'curiosity', 'mystery', 'secret', 'forbidden', 'unlock', 'key', 'door', 'portal', 'threshold', 'rabbit', 'white', 'hare', 'wonderland', 'burrow', 'fairytale', 'magic', 'enchant', 'wonder', 'myth', 'riddle'],
+  ['paradox', 'catch', '22', 'dilemma', 'trap', 'cage', 'puzzle', 'jigsaw', 'labyrinth', 'maze', 'impossible', 'knot', 'tangle', 'stuck', 'circle'],
+  ['ship', 'theseus', 'boat', 'sailboat', 'vessel', 'sail', 'voyage', 'journey', 'ocean', 'sea', 'harbor', 'compass', 'wander', 'adventure', 'escape', 'drift', 'lighthouse', 'tide', 'wave'],
+  ['bridge', 'burn', 'farewell', 'goodbye', 'leave', 'depart', 'parting', 'sever', 'cross', 'ending', 'finale', 'swan', 'elegy', 'passing', 'letting'],
+  ['fire', 'flame', 'burn', 'heat', 'fry', 'pan', 'ember', 'ash', 'spark', 'peril', 'danger', 'storm', 'lightning', 'tempest', 'trial', 'fierce'],
+  ['music', 'song', 'melody', 'harmony', 'rhapsody', 'bohemian', 'opera', 'symphony', 'concert', 'violin', 'piano', 'instrument', 'note', 'rhythm', 'dance', 'ballet', 'lullaby', 'voice', 'chorus', 'swan', 'art', 'poetry', 'lyrical'],
+  ['hope', 'silver', 'lining', 'optimism', 'rainbow', 'gleam', 'light', 'comfort', 'sanctuary', 'shelter', 'cozy', 'home', 'warmth', 'peace', 'serene', 'tranquil', 'gentle', 'calm', 'bliss', 'joy', 'elation', 'happy', 'nine'],
+  ['wind', 'second', 'breeze', 'gust', 'breath', 'renewal', 'rebirth', 'resilience', 'courage', 'strength', 'persevere', 'revival', 'bloom', 'sprout', 'spring', 'growth', 'transform', 'metamorphosis', 'rebuild'],
+  ['envy', 'greener', 'grass', 'meadow', 'pasture', 'fence', 'fomo', 'longing', 'yearning', 'desire', 'missing', 'solitude', 'lonely', 'alone', 'isolated', 'wistful', 'melancholy', 'sorrow', 'bittersweet', 'poignant', 'outside', 'window', 'distant'],
+  ['greed', 'temptation', 'excess', 'bite', 'chew', 'appetite', 'feast', 'hunger', 'ambition', 'overwhelm', 'burden', 'heavy', 'treasure', 'gold', 'crown', 'opulent', 'luxury'],
+  ['giant', 'huge', 'colossal', 'elephant', 'room', 'tiny', 'miniature', 'small', 'scale', 'oversized', 'awkward', 'obvious', 'silence', 'quiet', 'unspoken', 'interior'],
+  ['stitch', 'thread', 'sew', 'needle', 'mend', 'repair', 'weave', 'tapestry', 'ribbon', 'fabric', 'knit', 'craft', 'patience', 'careful', 'kintsugi', 'fix'],
+  ['forest', 'wood', 'tree', 'oak', 'garden', 'flower', 'wildflower', 'blossom', 'petal', 'leaf', 'vine', 'moss', 'nature', 'earth', 'wild', 'meadow', 'root', 'branch'],
+  ['winter', 'snow', 'ice', 'frost', 'frozen', 'cold', 'autumn', 'fall', 'rain', 'mist', 'fog', 'weather', 'season'],
+  ['child', 'childhood', 'innocence', 'playful', 'toy', 'dollhouse', 'carousel', 'carnival', 'circus', 'whimsical', 'storybook', 'book', 'library', 'page', 'story', 'imagination', 'wonder', 'curious', 'dreamer'],
+  ['love', 'romance', 'romantic', 'heart', 'rose', 'tender', 'intimate', 'affection', 'warm', 'embrace', 'together', 'companion', 'bond', 'devotion', 'sweet'],
+];
+
+const CONCEPT_NEIGHBORS: ReadonlyMap<string, ReadonlySet<string>> = (() => {
+  const map = new Map<string, Set<string>>();
+  for (const group of CONCEPT_GROUPS) {
+    const stems = [...new Set(group.map((word) => lightStem(word)).filter((s) => s.length >= 2))];
+    for (const stem of stems) {
+      let neighbors = map.get(stem);
+      if (!neighbors) {
+        neighbors = new Set<string>();
+        map.set(stem, neighbors);
+      }
+      for (const other of stems) {
+        if (other !== stem) {
+          neighbors.add(other);
+        }
+      }
+    }
+  }
+  return map;
+})();
+
+function computeConceptOverlap(
+  clueTokens: readonly string[],
+  fieldTokens: readonly string[],
+): number {
+  if (clueTokens.length === 0 || fieldTokens.length === 0) {
+    return 0;
+  }
+  let score = 0;
+  for (const clueToken of clueTokens) {
+    if (tokenMatchStrength(clueToken, fieldTokens) >= 1) {
+      continue;
+    }
+    const neighbors = CONCEPT_NEIGHBORS.get(clueToken);
+    if (!neighbors) {
+      continue;
+    }
+    let hits = 0;
+    for (const target of fieldTokens) {
+      if (neighbors.has(target)) {
+        hits += 1;
+      }
+    }
+    if (hits > 0) {
+      // Cap per clue token so a broad concept cluster cannot outscore a direct match
+      score += Math.min(1, 0.55 + (hits - 1) * 0.2);
+    }
+  }
+  return score;
+}
+
 /**
  * Scores how well a card's description matches a clue (deterministic base score without jitter).
  */
@@ -1359,6 +1462,11 @@ export function scoreCardAgainstClue(description: CardDescription, clue: string)
   score += computeFieldOverlap(clueTokens, moodTokens) * 2.2;
   score += computeFieldOverlap(clueTokens, keywordTokens) * 2.0;
   score += computeFieldOverlap(clueTokens, descTokens) * 1.0;
+
+  score += computeConceptOverlap(clueTokens, themeTokens) * 0.9;
+  score += computeConceptOverlap(clueTokens, moodTokens) * 0.7;
+  score += computeConceptOverlap(clueTokens, keywordTokens) * 0.5;
+  score += computeConceptOverlap(clueTokens, descTokens) * 0.25;
 
   // Direct phrase match against a theme or mood gets a strong bonus
   for (const theme of description.themes) {
@@ -1386,7 +1494,7 @@ export function scoreCardAgainstClue(description: CardDescription, clue: string)
 function normalizeUsedClues(usedClues: readonly string[]): Set<string> {
   const used = new Set<string>();
   for (const clue of usedClues) {
-    const cleaned = sanitizeText(clue).toLowerCase();
+    const cleaned = normalizeClueForDedup(clue);
     if (cleaned.length > 0) {
       used.add(cleaned);
     }
@@ -1394,15 +1502,36 @@ function normalizeUsedClues(usedClues: readonly string[]): Set<string> {
   return used;
 }
 
-function buildCandidateCluesForCard(desc: CardDescription, rng: RngFn): string[] {
-  const rankedThemes = rankThemesBySubtlety(desc, rng);
-  const classifiedThemes = rankedThemes
+function containsCardKeywordVerbatim(text: string, keywords: readonly string[]): boolean {
+  const lower = text.toLowerCase();
+  return keywords.some((kw) => {
+    const cleanKw = sanitizeText(kw).toLowerCase();
+    return cleanKw.length >= 4 && lower.includes(cleanKw);
+  });
+}
+
+function buildCandidateCluesForCard(
+  desc: CardDescription,
+  rng: RngFn,
+  difficulty: BotDifficulty = 'normal',
+): string[] {
+  const rankedThemes = rankThemesBySubtlety(desc, rng, difficulty);
+  const classifiedThemesAll = rankedThemes
     .map((raw) => classifyTheme(raw))
     .filter((item): item is { kind: ThemeKind; phrase: string } => item !== null);
-  const moods = shuffleWithRng(extractMoodAdjectives(desc.mood), rng);
+  const nonLiteralThemes = classifiedThemesAll.filter(
+    (item) => !containsCardKeywordVerbatim(item.phrase, desc.keywords),
+  );
+  // On hard/normal, prefer themes that don't echo a concrete card keyword verbatim when alternatives exist
+  const classifiedThemes =
+    difficulty !== 'easy' && nonLiteralThemes.length > 0 ? nonLiteralThemes : classifiedThemesAll;
+
+  const moodsAll = shuffleWithRng(extractMoodAdjectives(desc.mood), rng);
+  const nonLiteralMoods = moodsAll.filter((m) => !containsCardKeywordVerbatim(m, desc.keywords));
+  const moods = difficulty === 'hard' && nonLiteralMoods.length > 0 ? nonLiteralMoods : moodsAll;
   const { singular: singularKws, plural: pluralKws } = extractConcreteKeywords(desc.keywords);
 
-  const buckets: string[][] = [];
+  const weightedBuckets: Array<{ items: string[]; weight: number }> = [];
 
   // Bucket 1: Theme-driven clues using grammar-matched templates
   const themeClues: string[] = [];
@@ -1428,9 +1557,6 @@ function buildCandidateCluesForCard(desc: CardDescription, rng: RngFn): string[]
       themeClues.push(build(phrase));
     }
   }
-  if (themeClues.length > 0) {
-    buckets.push(themeClues);
-  }
 
   // Bucket 2: Mood-driven clues
   const moodClues: string[] = [];
@@ -1439,88 +1565,98 @@ function buildCandidateCluesForCard(desc: CardDescription, rng: RngFn): string[]
       moodClues.push(build(mood));
     }
   }
-  if (moodClues.length > 0) {
-    buckets.push(moodClues);
-  }
 
-  // Bucket 3: Cross-slot combos (mood + keyword, mood + theme, theme + keyword)
-  const comboClues: string[] = [];
+  // Bucket 3: Pure mood + abstract theme combos (no concrete keywords)
+  const moodThemeClues: string[] = [];
   const abstractThemes = classifiedThemes
     .filter((t) => t.kind === 'abstract')
     .map((t) => t.phrase);
-
-  const singleWordSingularKws = singularKws.filter((kw) => !kw.includes(' '));
-  const singleWordPluralKws = pluralKws.filter((kw) => !kw.includes(' '));
-
   for (const mood of moods) {
-    for (const kw of shuffleWithRng(singleWordSingularKws, rng).slice(0, 3)) {
-      if (!kw.includes(mood)) {
-        for (const build of shuffleWithRng(MOOD_SINGULAR_KEYWORD_TEMPLATES, rng)) {
-          comboClues.push(build(mood, kw));
+    for (const theme of abstractThemes.slice(0, 2)) {
+      if (!theme.includes(mood)) {
+        for (const build of shuffleWithRng(MOOD_ABSTRACT_THEME_TEMPLATES, rng)) {
+          moodThemeClues.push(build(mood, theme));
         }
       }
     }
-    for (const kw of shuffleWithRng(singleWordPluralKws, rng).slice(0, 2)) {
-      if (!kw.includes(mood)) {
-        for (const build of shuffleWithRng(MOOD_PLURAL_KEYWORD_TEMPLATES, rng)) {
-          comboClues.push(build(mood, kw));
+  }
+
+  // Bucket 4: Keyword-embedding combos (used on easy, rarely on normal, never on hard)
+  const keywordComboClues: string[] = [];
+  const singleWordSingularKws = singularKws.filter((kw) => !kw.includes(' '));
+  const singleWordPluralKws = pluralKws.filter((kw) => !kw.includes(' '));
+  if (difficulty !== 'hard') {
+    for (const mood of moods) {
+      for (const kw of shuffleWithRng(singleWordSingularKws, rng).slice(0, 3)) {
+        if (!kw.includes(mood)) {
+          for (const build of shuffleWithRng(MOOD_SINGULAR_KEYWORD_TEMPLATES, rng)) {
+            keywordComboClues.push(build(mood, kw));
+          }
+        }
+      }
+      for (const kw of shuffleWithRng(singleWordPluralKws, rng).slice(0, 2)) {
+        if (!kw.includes(mood)) {
+          for (const build of shuffleWithRng(MOOD_PLURAL_KEYWORD_TEMPLATES, rng)) {
+            keywordComboClues.push(build(mood, kw));
+          }
         }
       }
     }
     for (const theme of abstractThemes.slice(0, 2)) {
-      if (!theme.includes(mood)) {
-        for (const build of shuffleWithRng(MOOD_ABSTRACT_THEME_TEMPLATES, rng)) {
-          comboClues.push(build(mood, theme));
+      for (const kw of shuffleWithRng(singularKws, rng).slice(0, 2)) {
+        if (!theme.includes(kw) && !kw.includes(theme)) {
+          for (const build of shuffleWithRng(ABSTRACT_THEME_SINGULAR_KW_TEMPLATES, rng)) {
+            keywordComboClues.push(build(theme, kw));
+          }
+        }
+      }
+      for (const kw of shuffleWithRng(pluralKws, rng).slice(0, 2)) {
+        if (!theme.includes(kw) && !kw.includes(theme)) {
+          for (const build of shuffleWithRng(ABSTRACT_THEME_PLURAL_KW_TEMPLATES, rng)) {
+            keywordComboClues.push(build(theme, kw));
+          }
         }
       }
     }
   }
-  for (const theme of abstractThemes.slice(0, 2)) {
-    for (const kw of shuffleWithRng(singularKws, rng).slice(0, 2)) {
-      if (!theme.includes(kw) && !kw.includes(theme)) {
-        for (const build of shuffleWithRng(ABSTRACT_THEME_SINGULAR_KW_TEMPLATES, rng)) {
-          comboClues.push(build(theme, kw));
-        }
+
+  // Bucket 5: Oblique concrete keyword clues (used on easy, down-weighted on normal, excluded on hard)
+  const keywordClues: string[] = [];
+  if (difficulty !== 'hard') {
+    for (const kw of shuffleWithRng(singularKws, rng).slice(0, 3)) {
+      for (const build of shuffleWithRng(SINGULAR_KEYWORD_TEMPLATES, rng)) {
+        keywordClues.push(build(kw));
       }
     }
     for (const kw of shuffleWithRng(pluralKws, rng).slice(0, 2)) {
-      if (!theme.includes(kw) && !kw.includes(theme)) {
-        for (const build of shuffleWithRng(ABSTRACT_THEME_PLURAL_KW_TEMPLATES, rng)) {
-          comboClues.push(build(theme, kw));
-        }
+      for (const build of shuffleWithRng(PLURAL_KEYWORD_TEMPLATES, rng)) {
+        keywordClues.push(build(kw));
       }
     }
   }
-  if (comboClues.length > 0) {
-    buckets.push(shuffleWithRng(comboClues, rng));
-  }
 
-  // Bucket 4: Oblique concrete keyword clues
-  const keywordClues: string[] = [];
-  for (const kw of shuffleWithRng(singularKws, rng).slice(0, 3)) {
-    for (const build of shuffleWithRng(SINGULAR_KEYWORD_TEMPLATES, rng)) {
-      keywordClues.push(build(kw));
-    }
-  }
-  for (const kw of shuffleWithRng(pluralKws, rng).slice(0, 2)) {
-    for (const build of shuffleWithRng(PLURAL_KEYWORD_TEMPLATES, rng)) {
-      keywordClues.push(build(kw));
-    }
-  }
-  if (keywordClues.length > 0) {
-    buckets.push(shuffleWithRng(keywordClues, rng));
-  }
+  const weights =
+    difficulty === 'easy'
+      ? { theme: 0.3, mood: 0.15, moodTheme: 0.05, keywordCombo: 0.25, keyword: 0.25 }
+      : difficulty === 'hard'
+        ? { theme: 0.48, mood: 0.32, moodTheme: 0.2, keywordCombo: 0, keyword: 0 }
+        : { theme: 0.52, mood: 0.3, moodTheme: 0.14, keywordCombo: 0.02, keyword: 0.02 };
 
-  // Weighted bucket ordering: strongly favor theme/mood/combo clues, with occasional oblique keywords
-  const weightedOrder: string[][] = [];
-  const shuffledBuckets = shuffleWithRng(
-    buckets.map((items, idx) => ({
-      items,
-      weight: idx === 0 ? 0.45 : idx === 1 ? 0.2 : idx === 2 ? 0.25 : 0.1,
-    })),
-    rng,
-  );
+  // Pair each non-empty bucket directly with its own weight so missing buckets never shift weights
+  const pushBucket = (items: string[], weight: number) => {
+    if (items.length > 0 && weight > 0) {
+      weightedBuckets.push({ items, weight });
+    }
+  };
+  pushBucket(themeClues, weights.theme);
+  pushBucket(moodClues, weights.mood);
+  pushBucket(shuffleWithRng(moodThemeClues, rng), weights.moodTheme);
+  pushBucket(shuffleWithRng(keywordComboClues, rng), weights.keywordCombo);
+  pushBucket(shuffleWithRng(keywordClues, rng), weights.keyword);
+
   // Pick the leading bucket by weighted draw so variety across rounds feels natural
+  const shuffledBuckets = shuffleWithRng(weightedBuckets, rng);
+  const weightedOrder: string[][] = [];
   const totalWeight = shuffledBuckets.reduce((sum, b) => sum + b.weight, 0);
   let pickRoll = rng() * totalWeight;
   let primaryIdx = 0;
@@ -1543,7 +1679,11 @@ function buildCandidateCluesForCard(desc: CardDescription, rng: RngFn): string[]
   return weightedOrder.flat();
 }
 
-function rankThemesBySubtlety(description: CardDescription, rng: RngFn): string[] {
+function rankThemesBySubtlety(
+  description: CardDescription,
+  rng: RngFn,
+  difficulty: BotDifficulty = 'normal',
+): string[] {
   const concreteTokens = new Set([
     ...description.keywords.flatMap((k) => tokenizeAndStem(k)),
     ...tokenizeAndStem(description.description),
@@ -1558,10 +1698,15 @@ function rankThemesBySubtlety(description: CardDescription, rng: RngFn): string[
           literalOverlap += 1;
         }
       }
-      // Prefer themes with less literal overlap with concrete keywords/description,
-      // and gently prefer non-first themes (less obvious associations).
-      const nonFirstBonus = idx > 0 ? 0.6 : 0;
-      const subtletyScore = -literalOverlap * 2 + nonFirstBonus + rng() * 0.4;
+      if (difficulty === 'easy') {
+        // Easy prefers more literal, headline themes
+        const firstBonus = idx === 0 ? 0.6 : 0;
+        const literalScore = literalOverlap * 1.5 + firstBonus + rng() * 0.4;
+        return { theme, subtletyScore: literalScore };
+      }
+      const overlapPenalty = difficulty === 'hard' ? 5 : 3.5;
+      const nonFirstBonus = idx > 0 ? (difficulty === 'hard' ? 1.0 : 0.6) : 0;
+      const subtletyScore = -literalOverlap * overlapPenalty + nonFirstBonus + rng() * 0.4;
       return { theme, subtletyScore };
     })
     .sort((a, b) => b.subtletyScore - a.subtletyScore);
@@ -1570,7 +1715,7 @@ function rankThemesBySubtlety(description: CardDescription, rng: RngFn): string[
 }
 
 function pickUnusedFallbackClue(usedSet: ReadonlySet<string>, rng: RngFn): string {
-  const freshBuiltins = BOT_CLUES.filter((c) => !usedSet.has(c.trim().toLowerCase()));
+  const freshBuiltins = BOT_CLUES.filter((c) => !usedSet.has(normalizeClueForDedup(c)));
   if (freshBuiltins.length > 0) {
     return pickWithRng(freshBuiltins, rng);
   }
@@ -1581,7 +1726,7 @@ function pickUnusedFallbackClue(usedSet: ReadonlySet<string>, rng: RngFn): strin
   for (const mod of modifiers) {
     for (const noun of nouns) {
       const candidate = `${mod} ${noun}`;
-      if (!usedSet.has(candidate.toLowerCase())) {
+      if (!usedSet.has(normalizeClueForDedup(candidate))) {
         return candidate;
       }
     }
@@ -1589,7 +1734,7 @@ function pickUnusedFallbackClue(usedSet: ReadonlySet<string>, rng: RngFn): strin
 
   for (let i = 1; i <= 10_000; i += 1) {
     const candidate = `Whispered tale #${i}`;
-    if (!usedSet.has(candidate.toLowerCase())) {
+    if (!usedSet.has(normalizeClueForDedup(candidate))) {
       return candidate;
     }
   }
@@ -1626,6 +1771,7 @@ export function chooseClueHeuristic(
   descriptions: CardDescriptionsCatalog | null,
   usedClues: readonly string[],
   rng: RngFn = defaultRng,
+  difficulty: BotDifficulty = 'normal',
 ): BotClueChoice {
   if (hand.length === 0) {
     throw new Error('Cannot choose a clue from an empty hand.');
@@ -1653,7 +1799,7 @@ export function chooseClueHeuristic(
 
   for (const cardId of describedCards) {
     const desc = getCardDescription(descriptions, cardId)!;
-    const candidates = buildCandidateCluesForCard(desc, rng);
+    const candidates = buildCandidateCluesForCard(desc, rng, difficulty);
 
     for (const rawCandidate of candidates) {
       const candidate = sanitizeText(rawCandidate);
@@ -1661,7 +1807,7 @@ export function chooseClueHeuristic(
         candidate.length >= 1 &&
         candidate.length <= CLUE_MAX_LENGTH &&
         !hasRepeatedContentWord(candidate) &&
-        !usedSet.has(candidate.toLowerCase())
+        !usedSet.has(normalizeClueForDedup(candidate))
       ) {
         return { cardId, clue: candidate };
       }
@@ -1679,7 +1825,7 @@ export function chooseClueHeuristic(
 
 /**
  * Pure heuristic decoy selector: ranks cards in hand by keyword/theme overlap with the clue
- * plus light randomness. Falls back to random selection when descriptions are missing.
+ * plus difficulty-scaled randomness. Falls back to random selection when descriptions are missing.
  */
 export function chooseDecoysHeuristic(
   hand: readonly string[],
@@ -1687,6 +1833,7 @@ export function chooseDecoysHeuristic(
   count: number,
   descriptions: CardDescriptionsCatalog | null,
   rng: RngFn = defaultRng,
+  difficulty: BotDifficulty = 'normal',
 ): string[] {
   if (count <= 0 || hand.length === 0) {
     return [];
@@ -1699,13 +1846,14 @@ export function chooseDecoysHeuristic(
     return shuffleWithRng(uniqueHand, rng).slice(0, needed);
   }
 
+  const jitter = DECOY_JITTER_BY_DIFFICULTY[difficulty] ?? DECOY_JITTER_BY_DIFFICULTY.normal;
   const ranked = uniqueHand
     .map((cardId) => {
       const desc = getCardDescription(descriptions, cardId);
       const baseScore = desc ? scoreCardAgainstClue(desc, clue) : 0;
       return {
         cardId,
-        score: baseScore + rng() * SCORE_RANDOM_JITTER,
+        score: baseScore + rng() * jitter,
       };
     })
     .sort((a, b) => b.score - a.score);
@@ -1733,23 +1881,27 @@ export function chooseVoteHeuristic(
     return pickWithRng(uniqueCandidates, rng);
   }
 
+  const jitter = VOTE_JITTER_BY_DIFFICULTY[difficulty] ?? VOTE_JITTER_BY_DIFFICULTY.normal;
   const ranked = uniqueCandidates
     .map((cardId) => {
       const desc = getCardDescription(descriptions, cardId);
       const baseScore = desc ? scoreCardAgainstClue(desc, clue) : 0;
       return {
         cardId,
-        score: baseScore + rng() * SCORE_RANDOM_JITTER,
+        score: baseScore + rng() * jitter,
       };
     })
     .sort((a, b) => b.score - a.score);
 
   // Heuristic clues come from the card's own themes/mood/keywords, so a perfect voter always
-  // finds it and the storyteller scores 0; bots sometimes misread the clue based on difficulty.
+  // finds it and the storyteller scores 0; bots sometimes misread onto ranked[1..3] based on difficulty.
   const misreadChance =
     VOTE_MISREAD_CHANCE_BY_DIFFICULTY[difficulty] ?? VOTE_MISREAD_CHANCE_BY_DIFFICULTY.normal;
-  const pick = ranked.length > 1 && rng() < misreadChance ? ranked[1]! : ranked[0]!;
-  return pick.cardId;
+  if (ranked.length > 1 && rng() < misreadChance) {
+    const misreadPool = ranked.slice(1, Math.min(4, ranked.length));
+    return pickWithRng(misreadPool, rng).cardId;
+  }
+  return ranked[0]!.cardId;
 }
 
 function difficultyGuidanceLine(
@@ -1783,18 +1935,38 @@ function difficultyGuidanceLine(
   return 'Difficulty: Normal — weigh the clue thoughtfully and pick the card that feels most like the Storyteller’s.';
 }
 
-function formatCardsForPrompt(
+function buildCardAliases(
   cardIds: readonly string[],
+  rng: RngFn,
+  shuffleOrder: boolean,
+): {
+  entries: Array<{ alias: string; cardId: string }>;
+  aliasToCardId: Map<string, string>;
+} {
+  const ordered = shuffleOrder ? shuffleWithRng(cardIds, rng) : [...cardIds];
+  const entries: Array<{ alias: string; cardId: string }> = [];
+  const aliasToCardId = new Map<string, string>();
+  for (let i = 0; i < ordered.length; i += 1) {
+    const alias = String(i + 1);
+    const cardId = ordered[i]!;
+    entries.push({ alias, cardId });
+    aliasToCardId.set(alias, cardId);
+  }
+  return { entries, aliasToCardId };
+}
+
+function formatCardsForPrompt(
+  entries: readonly { alias: string; cardId: string }[],
   descriptions: CardDescriptionsCatalog | null,
 ): string {
-  return cardIds
-    .map((cardId) => {
+  return entries
+    .map(({ alias, cardId }) => {
       const desc = getCardDescription(descriptions, cardId);
       if (!desc) {
-        return `- ${cardId}: (no description available)`;
+        return `- ${alias}: (no description available)`;
       }
       return [
-        `- ${cardId}:`,
+        `- ${alias}:`,
         `  Description: ${desc.description}`,
         `  Mood: ${desc.mood}`,
         `  Keywords: ${desc.keywords.join(', ')}`,
@@ -1808,7 +1980,10 @@ function formatUsedCluesForPrompt(usedClues: readonly string[] | undefined): str
   if (!usedClues || usedClues.length === 0) {
     return '(none yet)';
   }
-  return usedClues.map((clue) => `- ${sanitizeText(clue)}`).join('\n');
+  return usedClues
+    .slice(-MAX_PROMPT_USED_CLUES)
+    .map((clue) => `- ${sanitizeText(clue)}`)
+    .join('\n');
 }
 
 function cleanAiClue(rawClue: string): string {
@@ -1829,13 +2004,125 @@ function cleanAiClue(rawClue: string): string {
 const GEMINI_CHAT_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 
 class GeminiError extends Error {
-  constructor(public readonly reason: string) {
+  constructor(
+    public readonly reason: string,
+    public readonly status?: number,
+    public readonly retryAfterMs?: number,
+  ) {
     super(reason);
   }
 }
 
+function parseRetryAfterMs(headerValue: string | null | undefined): number | undefined {
+  if (!headerValue) {
+    return undefined;
+  }
+  const trimmed = headerValue.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+    const seconds = Number(trimmed);
+    return Number.isFinite(seconds) ? Math.max(0, Math.round(seconds * 1000)) : undefined;
+  }
+  const parsedDate = Date.parse(trimmed);
+  if (Number.isFinite(parsedDate)) {
+    return Math.max(0, parsedDate - Date.now());
+  }
+  return undefined;
+}
+
+function stripMarkdownJsonFence(raw: string): string {
+  const trimmed = raw.trim();
+  const match = /^```(?:json)?\s*\r?\n?([\s\S]*?)\r?\n?```$/i.exec(trimmed);
+  return match ? match[1]!.trim() : trimmed;
+}
+
+function createTimeoutAbortSignal(ms: number): { signal: AbortSignal; clear: () => void } {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+  }, ms);
+  timer.unref?.();
+  return {
+    signal: controller.signal,
+    clear: () => clearTimeout(timer),
+  };
+}
+
+function sleepWithSignal(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) {
+    return Promise.reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+  }
+  return new Promise<void>((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+class ConcurrencySemaphore {
+  private inFlight = 0;
+  private readonly waiters: Array<() => void> = [];
+
+  constructor(private readonly maxConcurrent: number) {}
+
+  public async acquire(signal: AbortSignal): Promise<() => void> {
+    if (signal.aborted) {
+      throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+    }
+    if (this.inFlight < this.maxConcurrent) {
+      this.inFlight += 1;
+      return this.createRelease();
+    }
+    await new Promise<void>((resolve, reject) => {
+      const onGrant = () => {
+        signal.removeEventListener('abort', onAbort);
+        resolve();
+      };
+      const onAbort = () => {
+        const idx = this.waiters.indexOf(onGrant);
+        if (idx !== -1) {
+          this.waiters.splice(idx, 1);
+        }
+        reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+      this.waiters.push(onGrant);
+    });
+    return this.createRelease();
+  }
+
+  private createRelease(): () => void {
+    let released = false;
+    return () => {
+      if (released) {
+        return;
+      }
+      released = true;
+      const next = this.waiters.shift();
+      if (next) {
+        // Transfer the in-flight slot atomically to the next queued caller
+        next();
+      } else {
+        this.inFlight = Math.max(0, this.inFlight - 1);
+      }
+    };
+  }
+}
+
 /** Gemini's OpenAI-compatible endpoint, shaped like `messages.parse` so the bot brain stays provider-agnostic. */
-export function createGeminiClient(apiKey: string, fetchImpl: typeof fetch = fetch): BotAnthropicClient {
+export function createGeminiClient(
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch,
+  rng: RngFn = defaultRng,
+): BotAnthropicClient {
   return {
     messages: {
       parse: async (params, options) => {
@@ -1843,45 +2130,129 @@ export function createGeminiClient(apiKey: string, fetchImpl: typeof fetch = fet
           ? params.system.map((block) => block.text).join('\n')
           : (params.system ?? '');
         const format = params.output_config?.format;
-        const signals = [AbortSignal.timeout(options?.timeout ?? DEFAULT_BOT_AI_TIMEOUT_MS)];
-        if (options?.signal) signals.push(options.signal);
+        const timeout = createTimeoutAbortSignal(options?.timeout ?? DEFAULT_BOT_AI_TIMEOUT_MS);
+        const combinedSignal = options?.signal
+          ? AbortSignal.any([timeout.signal, options.signal])
+          : timeout.signal;
 
-        const init: RequestInit = {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
-          body: JSON.stringify({
-            model: params.model,
-            messages: [{ role: 'system', content: system }, ...params.messages],
-            reasoning_effort: params.output_config?.effort === 'medium' ? 'medium' : 'low',
-            ...(format
-              ? { response_format: { type: 'json_schema', json_schema: { name: 'decision', schema: format.schema } } }
-              : {}),
-          }),
-          signal: AbortSignal.any(signals),
-        };
-        let res = await fetchImpl(GEMINI_CHAT_URL, init);
-        // 503 means Gemini is briefly overloaded; one retry within the same deadline usually lands.
-        if (res.status === 503) res = await fetchImpl(GEMINI_CHAT_URL, init);
-        if (!res.ok) {
-          throw new GeminiError(res.status === 429 ? 'rate_limit' : `gemini_http_${res.status}`);
+        try {
+          const init: RequestInit = {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
+            body: JSON.stringify({
+              model: params.model,
+              max_tokens: params.max_tokens,
+              messages: [{ role: 'system', content: system }, ...params.messages],
+              reasoning_effort: params.output_config?.effort === 'medium' ? 'medium' : 'low',
+              ...(format
+                ? { response_format: { type: 'json_schema', json_schema: { name: 'decision', schema: format.schema } } }
+                : {}),
+            }),
+            signal: combinedSignal,
+          };
+          let res = await fetchImpl(GEMINI_CHAT_URL, init);
+          // 503 means Gemini is briefly overloaded; cancel the first body and retry once after short jittered backoff.
+          if (res.status === 503) {
+            await res.body?.cancel().catch(() => {});
+            const backoffMs =
+              GEMINI_503_BACKOFF_MIN_MS +
+              Math.floor(rng() * (GEMINI_503_BACKOFF_MAX_MS - GEMINI_503_BACKOFF_MIN_MS + 1));
+            await sleepWithSignal(backoffMs, combinedSignal);
+            res = await fetchImpl(GEMINI_CHAT_URL, init);
+          }
+          if (!res.ok) {
+            const retryAfterMs = parseRetryAfterMs(res.headers.get('retry-after'));
+            await res.body?.cancel().catch(() => {});
+            throw new GeminiError(
+              res.status === 429 ? 'rate_limit' : `gemini_http_${res.status}`,
+              res.status,
+              retryAfterMs,
+            );
+          }
+          let body: {
+            choices?: { finish_reason?: string; message?: { content?: string | null } }[];
+          };
+          try {
+            body = (await res.json()) as typeof body;
+          } catch {
+            throw new GeminiError('invalid_json');
+          }
+          const choice = body.choices?.[0];
+          const rawContent = choice?.message?.content;
+          const cleanedContent =
+            typeof rawContent === 'string' ? stripMarkdownJsonFence(rawContent) : '';
+          let parsedOutput: unknown = null;
+          if (cleanedContent.length > 0) {
+            try {
+              parsedOutput = JSON.parse(cleanedContent) as unknown;
+            } catch {
+              throw new GeminiError('invalid_json');
+            }
+          }
+          return {
+            stop_reason: choice?.finish_reason === 'content_filter' ? 'refusal' : 'end_turn',
+            parsed_output: parsedOutput,
+          };
+        } finally {
+          timeout.clear();
         }
-        const body = (await res.json()) as {
-          choices?: { finish_reason?: string; message?: { content?: string | null } }[];
-        };
-        const choice = body.choices?.[0];
-        const content = choice?.message?.content;
-        return {
-          stop_reason: choice?.finish_reason === 'content_filter' ? 'refusal' : 'end_turn',
-          parsed_output: content ? (JSON.parse(content) as unknown) : null,
-        };
       },
     },
   };
 }
 
-function classifyAnthropicError(err: unknown, signal?: AbortSignal): string {
+type CircuitTrip =
+  | { kind: 'rate_limit'; retryAfterMs?: number }
+  | { kind: 'auth_or_config' };
+
+function extractCircuitTrip(err: unknown): CircuitTrip | null {
+  if (err instanceof GeminiError) {
+    if (err.status === 429 || err.reason === 'rate_limit') {
+      return { kind: 'rate_limit', retryAfterMs: err.retryAfterMs };
+    }
+    if (err.status === 401 || err.status === 403 || err.status === 404) {
+      return { kind: 'auth_or_config' };
+    }
+    return null;
+  }
+  if (err instanceof Anthropic.RateLimitError) {
+    return {
+      kind: 'rate_limit',
+      retryAfterMs: parseRetryAfterMs(err.headers?.get?.('retry-after')),
+    };
+  }
+  if (
+    err instanceof Anthropic.AuthenticationError ||
+    err instanceof Anthropic.PermissionDeniedError ||
+    err instanceof Anthropic.NotFoundError ||
+    err instanceof Anthropic.CredentialsError
+  ) {
+    return { kind: 'auth_or_config' };
+  }
+  if (err instanceof Anthropic.APIError) {
+    if (err.status === 429) {
+      return {
+        kind: 'rate_limit',
+        retryAfterMs: parseRetryAfterMs(err.headers?.get?.('retry-after')),
+      };
+    }
+    if (err.status === 401 || err.status === 403 || err.status === 404) {
+      return { kind: 'auth_or_config' };
+    }
+  }
+  return null;
+}
+
+function classifyAnthropicError(
+  err: unknown,
+  callerSignal?: AbortSignal,
+  timeoutSignal?: AbortSignal,
+): string {
   if (err instanceof GeminiError) {
     return err.reason;
+  }
+  if (timeoutSignal?.aborted && !callerSignal?.aborted) {
+    return 'timeout';
   }
   if (err instanceof Error && err.name === 'TimeoutError') {
     return 'timeout';
@@ -1928,7 +2299,7 @@ function classifyAnthropicError(err: unknown, signal?: AbortSignal): string {
   if (err instanceof Anthropic.AnthropicError) {
     return 'anthropic_error';
   }
-  if (signal?.aborted) {
+  if (callerSignal?.aborted) {
     return 'aborted';
   }
   return 'unexpected_error';
@@ -1939,16 +2310,21 @@ export class BotBrain {
   private readonly model: string;
   private readonly timeoutMs: number;
   private readonly maxAiCallsPerRoom: number;
+  private readonly maxAiCallsPerHour: number;
   private readonly client: BotAnthropicClient | null;
   private readonly rng: RngFn;
   private readonly logger: (line: string) => void;
   private readonly aiCallsByRoom = new Map<string, number>();
+  private readonly recentGlobalCallTimestamps: number[] = [];
+  private readonly semaphore: ConcurrencySemaphore;
+  private circuitOpenUntil = 0;
+  private consecutiveRateLimits = 0;
 
   constructor(options: BotBrainOptions) {
     this.descriptions = options.descriptions;
     const anthropicKey = options.apiKey?.trim();
     const geminiKey = options.geminiApiKey?.trim();
-    const useGemini = !options.client && !anthropicKey && Boolean(geminiKey);
+    const useGemini = !options.client && Boolean(geminiKey);
     this.model = useGemini
       ? options.geminiModel?.trim() || DEFAULT_GEMINI_MODEL
       : options.model?.trim() || DEFAULT_BOT_AI_MODEL;
@@ -1956,6 +2332,13 @@ export class BotBrain {
     this.maxAiCallsPerRoom = Math.max(
       0,
       options.maxAiCallsPerRoom ?? DEFAULT_BOT_AI_MAX_CALLS_PER_ROOM,
+    );
+    this.maxAiCallsPerHour = Math.max(
+      0,
+      options.maxAiCallsPerHour ?? DEFAULT_BOT_AI_MAX_CALLS_PER_HOUR,
+    );
+    this.semaphore = new ConcurrencySemaphore(
+      Math.max(1, options.maxConcurrentAiCalls ?? DEFAULT_BOT_AI_MAX_CONCURRENT),
     );
     this.rng = options.rng ?? defaultRng;
     this.logger = options.logger ?? ((line) => console.log(line));
@@ -1965,13 +2348,13 @@ export class BotBrain {
       this.client = null;
     } else if (options.client) {
       this.client = options.client;
+    } else if (useGemini && geminiKey) {
+      this.client = createGeminiClient(geminiKey, fetch, this.rng);
     } else if (anthropicKey) {
       this.client = new Anthropic({
         apiKey: anthropicKey,
         maxRetries: AI_MAX_RETRIES,
       });
-    } else if (useGemini && geminiKey) {
-      this.client = createGeminiClient(geminiKey);
     } else {
       this.client = null;
     }
@@ -1993,6 +2376,15 @@ export class BotBrain {
     return this.aiCallsByRoom.get(roomId) ?? 0;
   }
 
+  public getGlobalHourlyAiCallCount(): number {
+    this.pruneGlobalBudget(Date.now());
+    return this.recentGlobalCallTimestamps.length;
+  }
+
+  public isCircuitOpen(): boolean {
+    return Date.now() < this.circuitOpenUntil;
+  }
+
   public clearRoom(roomId: string): void {
     this.aiCallsByRoom.delete(roomId);
   }
@@ -2009,12 +2401,21 @@ export class BotBrain {
     );
   }
 
-  public chooseClueFallback(hand: readonly string[], usedClues: readonly string[]): BotClueChoice {
-    return chooseClueHeuristic(hand, this.descriptions, usedClues, this.rng);
+  public chooseClueFallback(
+    hand: readonly string[],
+    usedClues: readonly string[],
+    difficulty: BotDifficulty = 'normal',
+  ): BotClueChoice {
+    return chooseClueHeuristic(hand, this.descriptions, usedClues, this.rng, difficulty);
   }
 
-  public chooseDecoysFallback(hand: readonly string[], clue: string, count: number): string[] {
-    return chooseDecoysHeuristic(hand, clue, count, this.descriptions, this.rng);
+  public chooseDecoysFallback(
+    hand: readonly string[],
+    clue: string,
+    count: number,
+    difficulty: BotDifficulty = 'normal',
+  ): string[] {
+    return chooseDecoysHeuristic(hand, clue, count, this.descriptions, this.rng, difficulty);
   }
 
   public chooseVoteFallback(
@@ -2025,21 +2426,57 @@ export class BotBrain {
     return chooseVoteHeuristic(candidates, clue, this.descriptions, this.rng, difficulty);
   }
 
-  private tryConsumeRoomQuota(
-    roomId: string | undefined,
-    botName: string | undefined,
-    decision: BotDecisionType,
-  ): boolean {
-    if (!roomId) {
-      return this.maxAiCallsPerRoom > 0;
+  private pruneGlobalBudget(now: number): void {
+    const cutoff = now - GLOBAL_BUDGET_WINDOW_MS;
+    let firstValid = 0;
+    while (
+      firstValid < this.recentGlobalCallTimestamps.length &&
+      this.recentGlobalCallTimestamps[firstValid]! <= cutoff
+    ) {
+      firstValid += 1;
     }
-    const used = this.aiCallsByRoom.get(roomId) ?? 0;
-    if (used >= this.maxAiCallsPerRoom) {
-      this.logDecision(botName, decision, 0, 'fallback:room_cap');
-      return false;
+    if (firstValid > 0) {
+      this.recentGlobalCallTimestamps.splice(0, firstValid);
     }
-    this.aiCallsByRoom.set(roomId, used + 1);
-    return true;
+  }
+
+  private checkQuota(roomId: string | undefined, now: number): 'ok' | 'global_cap' | 'room_cap' {
+    this.pruneGlobalBudget(now);
+    if (this.recentGlobalCallTimestamps.length >= this.maxAiCallsPerHour) {
+      return 'global_cap';
+    }
+    if (roomId) {
+      const used = this.aiCallsByRoom.get(roomId) ?? 0;
+      if (used >= this.maxAiCallsPerRoom) {
+        return 'room_cap';
+      }
+    } else if (this.maxAiCallsPerRoom <= 0) {
+      return 'room_cap';
+    }
+    return 'ok';
+  }
+
+  private consumeQuota(roomId: string | undefined, now: number): void {
+    this.recentGlobalCallTimestamps.push(now);
+    if (roomId) {
+      this.aiCallsByRoom.set(roomId, (this.aiCallsByRoom.get(roomId) ?? 0) + 1);
+    }
+  }
+
+  private tripCircuit(trip: CircuitTrip, now: number): void {
+    if (trip.kind === 'rate_limit') {
+      const idx = Math.min(this.consecutiveRateLimits, CIRCUIT_RATE_LIMIT_BACKOFF_MS.length - 1);
+      const stepMs = CIRCUIT_RATE_LIMIT_BACKOFF_MS[idx]!;
+      this.consecutiveRateLimits += 1;
+      const retryAfterMs =
+        trip.retryAfterMs !== undefined
+          ? Math.min(trip.retryAfterMs, CIRCUIT_MAX_RETRY_AFTER_MS)
+          : 0;
+      const cooldownMs = Math.max(stepMs, retryAfterMs);
+      this.circuitOpenUntil = Math.max(this.circuitOpenUntil, now + cooldownMs);
+      return;
+    }
+    this.circuitOpenUntil = Math.max(this.circuitOpenUntil, now + CIRCUIT_AUTH_COOLDOWN_MS);
   }
 
   private async runStructuredCall<T>(args: {
@@ -2057,10 +2494,47 @@ export class BotBrain {
       return { ok: false, reason: 'disabled', elapsedMs: 0 };
     }
 
-    const startedAt = Date.now();
-    const requestTimeout = Math.max(100, args.timeoutMs ?? this.timeoutMs);
+    const now = Date.now();
+    if (now < this.circuitOpenUntil) {
+      return { ok: false, reason: 'circuit_open', elapsedMs: 0 };
+    }
+    const preQuota = this.checkQuota(args.roomId, now);
+    if (preQuota !== 'ok') {
+      return { ok: false, reason: preQuota, elapsedMs: 0 };
+    }
 
+    const startedAt = now;
+    const requestTimeout =
+      args.timeoutMs !== undefined ? Math.max(1, args.timeoutMs) : this.timeoutMs;
+    const timeout = createTimeoutAbortSignal(requestTimeout);
+    const combinedSignal = args.signal
+      ? AbortSignal.any([timeout.signal, args.signal])
+      : timeout.signal;
+
+    let release: (() => void) | null = null;
     try {
+      release = await this.semaphore.acquire(combinedSignal);
+
+      const postAcquireNow = Date.now();
+      if (postAcquireNow < this.circuitOpenUntil) {
+        return { ok: false, reason: 'circuit_open', elapsedMs: postAcquireNow - startedAt };
+      }
+
+      const remainingTimeout = requestTimeout - (postAcquireNow - startedAt);
+      if (remainingTimeout <= 0 || combinedSignal.aborted) {
+        return {
+          ok: false,
+          reason: args.signal?.aborted ? 'aborted' : 'timeout',
+          elapsedMs: postAcquireNow - startedAt,
+        };
+      }
+
+      const postQuota = this.checkQuota(args.roomId, postAcquireNow);
+      if (postQuota !== 'ok') {
+        return { ok: false, reason: postQuota, elapsedMs: postAcquireNow - startedAt };
+      }
+      this.consumeQuota(args.roomId, postAcquireNow);
+
       const response = await this.client.messages.parse(
         {
           model: this.model,
@@ -2073,12 +2547,13 @@ export class BotBrain {
           },
         },
         {
-          timeout: requestTimeout,
+          timeout: remainingTimeout,
           maxRetries: AI_MAX_RETRIES,
-          ...(args.signal ? { signal: args.signal } : {}),
+          signal: combinedSignal,
         },
       );
 
+      this.consecutiveRateLimits = 0;
       const elapsedMs = Date.now() - startedAt;
 
       if (response.stop_reason === 'refusal') {
@@ -2096,12 +2571,19 @@ export class BotBrain {
 
       return { ok: true, data: validated.data, elapsedMs };
     } catch (err) {
-      const elapsedMs = Date.now() - startedAt;
+      const errNow = Date.now();
+      const trip = extractCircuitTrip(err);
+      if (trip) {
+        this.tripCircuit(trip, errNow);
+      }
       return {
         ok: false,
-        reason: classifyAnthropicError(err, args.signal),
-        elapsedMs,
+        reason: classifyAnthropicError(err, args.signal, timeout.signal),
+        elapsedMs: errNow - startedAt,
       };
+    } finally {
+      timeout.clear();
+      release?.();
     }
   }
 
@@ -2112,20 +2594,17 @@ export class BotBrain {
     }
 
     if (!this.client || !hasAnyDescription(hand, this.descriptions)) {
-      return this.chooseClueFallback(hand, usedClues);
+      return this.chooseClueFallback(hand, usedClues, difficulty);
     }
 
-    if (!this.tryConsumeRoomQuota(roomId, botName, 'clue')) {
-      return this.chooseClueFallback(hand, usedClues);
-    }
-
+    const { entries, aliasToCardId } = buildCardAliases(hand, this.rng, false);
     const userPrompt = [
       'Decision: STORYTELLER CLUE',
       'Choose 1 card from your hand and write one evocative Dixit clue for it.',
       difficultyGuidanceLine('clue', difficulty),
       '',
       'Your hand (allowed cardId values):',
-      formatCardsForPrompt(hand, this.descriptions),
+      formatCardsForPrompt(entries, this.descriptions),
       '',
       'Clues already used in this room (do NOT repeat or closely duplicate any of these):',
       formatUsedCluesForPrompt(usedClues),
@@ -2147,30 +2626,30 @@ export class BotBrain {
       if (!signal?.aborted) {
         this.logDecision(botName, 'clue', result.elapsedMs, `fallback:${result.reason}`);
       }
-      return this.chooseClueFallback(hand, usedClues);
+      return this.chooseClueFallback(hand, usedClues, difficulty);
     }
 
-    const allowedHand = new Set(hand);
-    if (!allowedHand.has(result.data.cardId)) {
+    const mappedCardId = aliasToCardId.get(result.data.cardId.trim());
+    if (!mappedCardId) {
       this.logDecision(botName, 'clue', result.elapsedMs, 'fallback:invalid_card_id');
-      return this.chooseClueFallback(hand, usedClues);
+      return this.chooseClueFallback(hand, usedClues, difficulty);
     }
 
     const cleanedClue = cleanAiClue(result.data.clue);
     if (cleanedClue.length === 0 || cleanedClue.length > CLUE_MAX_LENGTH) {
       this.logDecision(botName, 'clue', result.elapsedMs, 'fallback:invalid_clue');
-      return this.chooseClueFallback(hand, usedClues);
+      return this.chooseClueFallback(hand, usedClues, difficulty);
     }
 
     const usedSet = normalizeUsedClues(usedClues);
-    if (usedSet.has(cleanedClue.toLowerCase())) {
+    if (usedSet.has(normalizeClueForDedup(cleanedClue))) {
       this.logDecision(botName, 'clue', result.elapsedMs, 'fallback:duplicate_clue');
-      return this.chooseClueFallback(hand, usedClues);
+      return this.chooseClueFallback(hand, usedClues, difficulty);
     }
 
     this.logDecision(botName, 'clue', result.elapsedMs, 'ok');
     return {
-      cardId: result.data.cardId,
+      cardId: mappedCardId,
       clue: cleanedClue,
     };
   }
@@ -2180,7 +2659,6 @@ export class BotBrain {
       hand,
       clue,
       count,
-      usedClues,
       difficulty = 'normal',
       botName,
       roomId,
@@ -2195,13 +2673,10 @@ export class BotBrain {
     const needed = Math.min(count, uniqueHand.length);
 
     if (!this.client || !hasAnyDescription(uniqueHand, this.descriptions)) {
-      return this.chooseDecoysFallback(uniqueHand, clue, needed);
+      return this.chooseDecoysFallback(uniqueHand, clue, needed, difficulty);
     }
 
-    if (!this.tryConsumeRoomQuota(roomId, botName, 'decoy')) {
-      return this.chooseDecoysFallback(uniqueHand, clue, needed);
-    }
-
+    const { entries, aliasToCardId } = buildCardAliases(uniqueHand, this.rng, true);
     const userPrompt = [
       'Decision: CHOOSE DECOY CARDS',
       `The Storyteller's clue is: "${sanitizeText(clue)}"`,
@@ -2209,10 +2684,7 @@ export class BotBrain {
       difficultyGuidanceLine('decoy', difficulty),
       '',
       'Your hand (allowed cardId values):',
-      formatCardsForPrompt(uniqueHand, this.descriptions),
-      ...(usedClues && usedClues.length > 0
-        ? ['', 'Past clues in this room (for context):', formatUsedCluesForPrompt(usedClues)]
-        : []),
+      formatCardsForPrompt(entries, this.descriptions),
     ].join('\n');
 
     const result = await this.runStructuredCall({
@@ -2231,30 +2703,30 @@ export class BotBrain {
       if (!signal?.aborted) {
         this.logDecision(botName, 'decoy', result.elapsedMs, `fallback:${result.reason}`);
       }
-      return this.chooseDecoysFallback(uniqueHand, clue, needed);
+      return this.chooseDecoysFallback(uniqueHand, clue, needed, difficulty);
     }
 
-    const allowedHand = new Set(uniqueHand);
-    const chosen = result.data.cardIds;
+    const mapped = result.data.cardIds
+      .map((alias) => aliasToCardId.get(alias.trim()))
+      .filter((id): id is string => id !== undefined);
     const isValid =
-      chosen.length === needed &&
-      new Set(chosen).size === needed &&
-      chosen.every((id) => allowedHand.has(id));
+      result.data.cardIds.length === needed &&
+      mapped.length === needed &&
+      new Set(mapped).size === needed;
 
     if (!isValid) {
       this.logDecision(botName, 'decoy', result.elapsedMs, 'fallback:invalid_card_ids');
-      return this.chooseDecoysFallback(uniqueHand, clue, needed);
+      return this.chooseDecoysFallback(uniqueHand, clue, needed, difficulty);
     }
 
     this.logDecision(botName, 'decoy', result.elapsedMs, 'ok');
-    return [...chosen];
+    return mapped;
   }
 
   public async chooseVote(input: ChooseVoteInput): Promise<string> {
     const {
       candidates,
       clue,
-      usedClues,
       difficulty = 'normal',
       botName,
       roomId,
@@ -2271,10 +2743,7 @@ export class BotBrain {
       return this.chooseVoteFallback(uniqueCandidates, clue, difficulty);
     }
 
-    if (!this.tryConsumeRoomQuota(roomId, botName, 'vote')) {
-      return this.chooseVoteFallback(uniqueCandidates, clue, difficulty);
-    }
-
+    const { entries, aliasToCardId } = buildCardAliases(uniqueCandidates, this.rng, true);
     const userPrompt = [
       "Decision: VOTE FOR THE STORYTELLER'S CARD",
       `The Storyteller's clue is: "${sanitizeText(clue)}"`,
@@ -2282,10 +2751,7 @@ export class BotBrain {
       difficultyGuidanceLine('vote', difficulty),
       '',
       'Eligible revealed cards (allowed cardId values; your own submissions are excluded):',
-      formatCardsForPrompt(uniqueCandidates, this.descriptions),
-      ...(usedClues && usedClues.length > 0
-        ? ['', 'Past clues in this room (for context):', formatUsedCluesForPrompt(usedClues)]
-        : []),
+      formatCardsForPrompt(entries, this.descriptions),
     ].join('\n');
 
     const result = await this.runStructuredCall({
@@ -2307,13 +2773,13 @@ export class BotBrain {
       return this.chooseVoteFallback(uniqueCandidates, clue, difficulty);
     }
 
-    const allowedCandidates = new Set(uniqueCandidates);
-    if (!allowedCandidates.has(result.data.cardId)) {
+    const mappedCardId = aliasToCardId.get(result.data.cardId.trim());
+    if (!mappedCardId) {
       this.logDecision(botName, 'vote', result.elapsedMs, 'fallback:invalid_card_id');
       return this.chooseVoteFallback(uniqueCandidates, clue, difficulty);
     }
 
     this.logDecision(botName, 'vote', result.elapsedMs, 'ok');
-    return result.data.cardId;
+    return mappedCardId;
   }
 }

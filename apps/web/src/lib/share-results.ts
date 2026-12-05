@@ -999,16 +999,29 @@ function downloadBlob(blob: Blob, filename: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function isAbortError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  return (err as { name?: unknown }).name === 'AbortError';
+}
+
+export interface ShareOrDownloadDeps {
+  renderImage?: (input: ShareResultsInput) => Promise<Blob>;
+  download?: (blob: Blob, filename: string) => void;
+}
+
 /**
  * Generates the 1080x1350 PNG and shares it via the Web Share API when file sharing
- * is supported, falling back to a direct PNG download.
+ * is supported, falling back to a direct PNG download on any non-AbortError failure.
  * Returns `'cancelled'` silently when the user dismisses the native share sheet (`AbortError`).
  */
 export async function shareOrDownloadGameResults(
   input: ShareResultsInput,
+  deps: ShareOrDownloadDeps = {},
 ): Promise<ShareResultsOutcome> {
   const model = buildShareResultsModel(input);
-  const blob = await renderShareResultsImage(input);
+  const render = deps.renderImage ?? renderShareResultsImage;
+  const download = deps.download ?? downloadBlob;
+  const blob = await render(input);
 
   const supportsFileShare =
     typeof navigator !== 'undefined' &&
@@ -1034,14 +1047,14 @@ export async function shareOrDownloadGameResults(
         });
         return 'shared';
       } catch (err) {
-        if (err instanceof Error && err.name === 'AbortError') {
+        if (isAbortError(err)) {
           return 'cancelled';
         }
-        throw err;
+        // Any non-user-cancellation share error falls through to direct PNG download.
       }
     }
   }
 
-  downloadBlob(blob, SHARE_CARD_FILENAME);
+  download(blob, SHARE_CARD_FILENAME);
   return 'downloaded';
 }

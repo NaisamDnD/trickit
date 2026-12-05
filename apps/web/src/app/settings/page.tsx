@@ -37,11 +37,11 @@ export default function SettingsPage() {
   return (
     <PageTurnShell
       chapterKey="settings"
-      className="relative min-h-[calc(100dvh-4rem)] overflow-x-hidden"
+      className="relative min-h-viewport-main overflow-x-hidden"
     >
       {/* Floating Starlit Observatory Fantasy Environment */}
-      <RealmBackdrop environment="sanctuary" fixed />
-      <AmbientFireflies count={10} className="fixed" />
+      <RealmBackdrop environment="sanctuary" fixed priority />
+      <AmbientFireflies count={6} className="fixed" />
 
       <div className="relative z-10 mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-6">
         {/* Starlit Sanctuary Header */}

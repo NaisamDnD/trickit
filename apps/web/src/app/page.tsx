@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { motion, useReducedMotion } from 'framer-motion';
+import { LazyMotion, domAnimation, m } from 'framer-motion';
 import {
   ArrowRight,
   BookOpen,
@@ -36,11 +36,17 @@ import {
   AmbientFireflies,
   RealmBackdrop,
   VesperGuide,
+  useAppReducedMotion,
 } from '@/components/FantasyAtmosphere';
 import { HowToPlayModal } from '@/components/HowToPlayModal';
 import { WakingRealmNotice } from '@/components/WakingRealmNotice';
 import { playSound } from '@/lib/sound';
-import { getCardUrls } from '@/lib/cards';
+import {
+  CARD_THUMBNAIL_HEIGHT,
+  CARD_THUMBNAIL_WIDTH,
+  getCardThumbnailUrl,
+} from '@/lib/cards';
+import { getLocalCardFallbackUrl } from '@/lib/card-fallback';
 import { wakeServer } from '@/lib/server-wake';
 
 const SHOWCASE_CARDS = [
@@ -97,7 +103,7 @@ const SCRIM_FEATHER =
 
 export default function HomePage() {
   const router = useRouter();
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = useAppReducedMotion();
   const {
     identity,
     identityLoaded,
@@ -257,13 +263,14 @@ export default function HomePage() {
         </div>
       )}
 
+      <LazyMotion features={domAnimation}>
       <PageTurnShell chapterKey="home" className="overflow-x-hidden">
         {/* ============================================================
             REALM I — THE ENCHANTED KINGDOM PORTAL (Full Fantasy Hero)
            ============================================================ */}
-        <section className="relative min-h-[calc(100dvh-4rem)] flex flex-col justify-between overflow-hidden border-b border-[#D4BA82]/40">
-          <RealmBackdrop environment="kingdom" breathe />
-          <AmbientFireflies count={14} leaves />
+        <section className="relative min-h-viewport-main flex flex-col justify-between overflow-hidden border-b border-[#D4BA82]/40">
+          <RealmBackdrop environment="kingdom" priority />
+          <AmbientFireflies count={8} leaves />
 
           {/* Main Hero Stage: World Title + Play Crest + Vesper Mascot */}
           <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 lg:pt-14 pb-4">
@@ -375,19 +382,16 @@ export default function HomePage() {
                 <div className="relative flex items-end justify-center">
                   {SHOWCASE_CARDS.map((card, idx) => {
                     const offsetIndex = idx - 2;
+                    const thumbSrc = getCardThumbnailUrl(card.id);
+                    const localFallbackSrc = getLocalCardFallbackUrl(card.id, 'thumbnail');
                     return (
-                      <motion.div
+                      <m.div
                         key={card.id}
-                        initial={
-                          prefersReducedMotion
-                            ? { opacity: 1, y: card.y, rotate: card.rotate }
-                            : { opacity: 0, y: card.y + 36, rotate: 0 }
-                        }
+                        initial={false}
                         animate={
                           prefersReducedMotion
-                            ? { opacity: 1, y: card.y, rotate: card.rotate }
+                            ? { y: card.y, rotate: card.rotate }
                             : {
-                                opacity: 1,
                                 y: [card.y, card.y - 6, card.y],
                                 rotate: card.rotate,
                               }
@@ -401,12 +405,6 @@ export default function HomePage() {
                           prefersReducedMotion
                             ? { duration: 0.01 }
                             : {
-                                opacity: { duration: 0.55, delay: idx * 0.08 },
-                                rotate: {
-                                  duration: 0.65,
-                                  delay: idx * 0.08,
-                                  ease: [0.22, 1, 0.36, 1],
-                                },
                                 y: {
                                   duration: 5.2,
                                   delay: card.floatDelay,
@@ -418,14 +416,26 @@ export default function HomePage() {
                         style={{
                           zIndex: card.z,
                           marginLeft: idx === 0 ? 0 : undefined,
+                          transform: `translateY(${card.y}px) rotate(${card.rotate}deg)`,
                         }}
                         className={`relative -mx-5 sm:-mx-4 w-24 sm:w-36 md:w-40 aspect-[2/3] shrink-0 rounded-[15px] sm:rounded-[18px] overflow-hidden border-2 border-[#EBD191]/85 bg-[#131A2F] shadow-[0_20px_40px_-8px_rgba(4,10,16,0.92),0_0_22px_rgba(235,209,145,0.22)] cursor-pointer transition-shadow hover:border-[#FFF8E8] ${
                           Math.abs(offsetIndex) === 2 ? 'opacity-92 sm:opacity-100' : ''
                         }`}
                       >
                         <img
-                          src={getCardUrls(card.id).thumbnailUrl}
+                          src={thumbSrc}
                           alt={`LICK IT illustrated card ${card.id}`}
+                          width={CARD_THUMBNAIL_WIDTH}
+                          height={CARD_THUMBNAIL_HEIGHT}
+                          decoding="async"
+                          onError={(e) => {
+                            const img = e.currentTarget;
+                            if (img.dataset.fallbackApplied === '1') return;
+                            if (thumbSrc !== localFallbackSrc) {
+                              img.dataset.fallbackApplied = '1';
+                              img.src = localFallbackSrc;
+                            }
+                          }}
                           className="h-full w-full object-cover"
                           draggable={false}
                         />
@@ -434,11 +444,14 @@ export default function HomePage() {
                             src="/assets/card-frames/ornate-frame-gold.svg"
                             alt=""
                             aria-hidden="true"
+                            width={CARD_THUMBNAIL_WIDTH}
+                            height={CARD_THUMBNAIL_HEIGHT}
+                            decoding="async"
                             className="pointer-events-none absolute inset-0 h-full w-full object-fill opacity-85"
                             draggable={false}
                           />
                         )}
-                      </motion.div>
+                      </m.div>
                     );
                   })}
                 </div>
@@ -454,6 +467,9 @@ export default function HomePage() {
                   src="/assets/decorations/storybook-open-tome.webp"
                   alt=""
                   aria-hidden="true"
+                  width={1100}
+                  height={578}
+                  decoding="async"
                   className="relative z-10 w-full h-auto drop-shadow-[0_24px_34px_rgba(4,10,14,0.88)]"
                   draggable={false}
                 />
@@ -467,10 +483,9 @@ export default function HomePage() {
            ============================================================ */}
         <section
           id="adventure-gateway"
-          className="relative overflow-hidden border-b border-[#D4BA82]/35 px-4 sm:px-6 lg:px-8 py-14 sm:py-20"
+          className="below-fold-section relative overflow-hidden border-b border-[#D4BA82]/35 px-4 sm:px-6 lg:px-8 py-14 sm:py-20"
         >
           <RealmBackdrop environment="library" />
-          <AmbientFireflies count={8} />
 
           <div className="relative z-10 mx-auto max-w-5xl">
             <div className="mb-8 text-center">
@@ -535,7 +550,7 @@ export default function HomePage() {
                         value={displayName}
                         onChange={(e) => setDisplayName(e.target.value)}
                         placeholder="Inscribe your name (up to 24 characters)"
-                        className={`mt-2 w-full rounded-xl border border-[#B69A62]/75 bg-[#FFFBF2] px-4 py-3 font-sans text-base font-semibold text-[#2E221A] placeholder:font-normal placeholder:text-[#5F4D3E]/55 focus:border-[#713D46] ${FOCUS_RING}`}
+                        className={`mt-2 w-full rounded-xl border border-[#B69A62]/75 bg-[#FFFBF2] px-4 py-3 font-sans text-base font-semibold text-[#2E221A] placeholder:font-normal placeholder:text-[#5F4D3E] focus:border-[#713D46] ${FOCUS_RING}`}
                       />
                     </div>
 
@@ -780,7 +795,7 @@ export default function HomePage() {
                               setRoomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))
                             }
                             placeholder="e.g. LICK42"
-                            className={`mt-1.5 w-full rounded-xl border border-[#B69A62]/80 bg-[#FFFBF2] px-4 py-3.5 text-center font-code text-2xl font-bold tracking-widest text-[#172B27] placeholder:font-sans placeholder:text-base placeholder:tracking-normal placeholder:font-normal placeholder:text-[#5F4D3E]/55 focus:border-[#713D46] ${FOCUS_RING}`}
+                            className={`mt-1.5 w-full rounded-xl border border-[#B69A62]/80 bg-[#FFFBF2] px-4 py-3.5 text-center font-code text-2xl font-bold tracking-widest text-[#172B27] placeholder:font-sans placeholder:text-base placeholder:tracking-normal placeholder:font-normal placeholder:text-[#5F4D3E] focus:border-[#713D46] ${FOCUS_RING}`}
                           />
                           <p className="mt-2 font-sans text-sm text-[#5F4D3E]">
                             Ask your host for the 6-character code or open their invite link.
@@ -828,8 +843,7 @@ export default function HomePage() {
         {/* ============================================================
             REALM III — ILLUSTRATED CHAPTERS & THE 250-CARD TREASURY
            ============================================================ */}
-        <section className="surface-forest relative overflow-hidden px-4 sm:px-6 lg:px-8 py-16 sm:py-22">
-          <AmbientFireflies count={8} />
+        <section className="below-fold-section surface-forest relative overflow-hidden px-4 sm:px-6 lg:px-8 py-16 sm:py-22">
 
           <div className="relative z-10 mx-auto max-w-6xl">
             <div className="text-center">
@@ -854,7 +868,10 @@ export default function HomePage() {
                     <img
                       src={step.image}
                       alt={step.realmTag}
+                      width={1600}
+                      height={900}
                       loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                       draggable={false}
                     />
@@ -906,29 +923,48 @@ export default function HomePage() {
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-                {GALLERY_PLATES.map((plate) => (
-                  <figure key={plate.id} className="group flex flex-col items-center">
-                    <div className="relative w-full aspect-[2/3] overflow-hidden rounded-[16px] border border-[#D4BA82]/55 bg-[#131A2F] shadow-card transition-all duration-300 group-hover:-translate-y-1.5 group-hover:border-[#F2DC9F] group-hover:shadow-card-hover">
-                      <img
-                        src={getCardUrls(plate.id).thumbnailUrl}
-                        alt={`Storybook gallery ${plate.caption}`}
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                        draggable={false}
-                      />
-                      <img
-                        src="/assets/card-frames/ornate-frame-gold.svg"
-                        alt=""
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 h-full w-full object-fill opacity-0 group-hover:opacity-85 transition-opacity duration-300"
-                        draggable={false}
-                      />
-                    </div>
-                    <figcaption className="mt-2 font-fantasy text-xs tracking-[0.12em] text-[#EBD191]/90">
-                      {plate.caption}
-                    </figcaption>
-                  </figure>
-                ))}
+                {GALLERY_PLATES.map((plate) => {
+                  const thumbSrc = getCardThumbnailUrl(plate.id);
+                  const localFallbackSrc = getLocalCardFallbackUrl(plate.id, 'thumbnail');
+                  return (
+                    <figure key={plate.id} className="group flex flex-col items-center">
+                      <div className="relative w-full aspect-[2/3] overflow-hidden rounded-[16px] border border-[#D4BA82]/55 bg-[#131A2F] shadow-card transition-all duration-300 group-hover:-translate-y-1.5 group-hover:border-[#F2DC9F] group-hover:shadow-card-hover">
+                        <img
+                          src={thumbSrc}
+                          alt={`Storybook gallery ${plate.caption}`}
+                          width={CARD_THUMBNAIL_WIDTH}
+                          height={CARD_THUMBNAIL_HEIGHT}
+                          loading="lazy"
+                          decoding="async"
+                          onError={(e) => {
+                            const img = e.currentTarget;
+                            if (img.dataset.fallbackApplied === '1') return;
+                            if (thumbSrc !== localFallbackSrc) {
+                              img.dataset.fallbackApplied = '1';
+                              img.src = localFallbackSrc;
+                            }
+                          }}
+                          className="h-full w-full object-cover"
+                          draggable={false}
+                        />
+                        <img
+                          src="/assets/card-frames/ornate-frame-gold.svg"
+                          alt=""
+                          aria-hidden="true"
+                          width={CARD_THUMBNAIL_WIDTH}
+                          height={CARD_THUMBNAIL_HEIGHT}
+                          loading="lazy"
+                          decoding="async"
+                          className="pointer-events-none absolute inset-0 h-full w-full object-fill opacity-0 group-hover:opacity-85 transition-opacity duration-300"
+                          draggable={false}
+                        />
+                      </div>
+                      <figcaption className="mt-2 font-fantasy text-xs tracking-[0.12em] text-[#EBD191]/90">
+                        {plate.caption}
+                      </figcaption>
+                    </figure>
+                  );
+                })}
               </div>
 
               {/* Painted Card Back + Vesper Closing Invitation Banner */}
@@ -940,6 +976,10 @@ export default function HomePage() {
                   <img
                     src="/assets/card-backs/card-back-painted.webp"
                     alt="LICK IT painted celestial card back"
+                    width={800}
+                    height={1200}
+                    loading="lazy"
+                    decoding="async"
                     className="h-28 sm:h-32 w-auto rounded-xl border border-[#EBD191]/60 shadow-card shrink-0 -rotate-3"
                     draggable={false}
                   />
@@ -979,6 +1019,7 @@ export default function HomePage() {
           </div>
         </section>
       </PageTurnShell>
+      </LazyMotion>
 
       <HowToPlayModal open={howToOpen} onClose={() => setHowToOpen(false)} />
     </>

@@ -1,8 +1,7 @@
-import { timingSafeEqual } from 'node:crypto';
 import { createServer as createHttpServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import cors from 'cors';
-import express, { type Express } from 'express';
+import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { Server as SocketIOServer } from 'socket.io';
 import type {
@@ -21,14 +20,23 @@ import {
   RATE_LIMIT_RULES,
   SlidingWindowRateLimiter,
   createHttpRateLimitMiddleware,
+  getClientIpFromHeaders,
+  timingSafeTokenMatch,
 } from './rate-limiter.js';
 import { RoomManager, type TypedIO } from './room-manager.js';
+import { setupSentryExpressErrorHandler } from './sentry.js';
 import {
   createAccessTokenVerifier,
   createGamePersistence,
   type AccessTokenVerifier,
   type GamePersistence,
 } from './supabase.js';
+
+const MAX_HTTP_BUFFER_SIZE_BYTES = 16 * 1024;
+const MAX_ACCESS_TOKEN_LENGTH = 4096;
+const JWT_SHAPE_REGEX = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+const DEFAULT_VERIFY_ACCESS_TOKEN_TIMEOUT_MS = 5_000;
+const SHUTDOWN_PERSISTENCE_DRAIN_MS = 5_000;
 
 export interface CreateServerOptions {
   config?: Partial<ServerConfig>;
@@ -38,6 +46,7 @@ export interface CreateServerOptions {
   anthropicClient?: BotAnthropicClient;
   persistence?: GamePersistence;
   verifyAccessToken?: AccessTokenVerifier;
+  verifyAccessTokenTimeoutMs?: number;
   botDelayMs?: { min: number; max: number };
 }
 
@@ -54,13 +63,12 @@ export interface ServerInstance {
   stop: () => Promise<void>;
 }
 
-function timingSafeTokenMatch(expected: string, provided: string): boolean {
-  const expectedBuf = Buffer.from(expected, 'utf8');
-  const providedBuf = Buffer.from(provided, 'utf8');
-  if (expectedBuf.length !== providedBuf.length) {
-    return false;
-  }
-  return timingSafeEqual(expectedBuf, providedBuf);
+function isJwtShaped(token: string): boolean {
+  return (
+    token.length > 0 &&
+    token.length <= MAX_ACCESS_TOKEN_LENGTH &&
+    JWT_SHAPE_REGEX.test(token)
+  );
 }
 
 export function createServer(options: CreateServerOptions = {}): ServerInstance {
@@ -113,15 +121,21 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
   app.disable('x-powered-by');
   app.use(helmet());
 
-  const corsOriginOption =
-    config.corsOrigins.includes('*') ? true : config.corsOrigins;
+  // The app uses no cookies; never enable credentials alongside wildcard or reflected origins.
+  const corsOriginOption = config.corsOrigins.includes('*') ? '*' : config.corsOrigins;
+  const corsMiddleware = cors({
+    origin: corsOriginOption,
+    credentials: false,
+  });
 
-  app.use(
-    cors({
-      origin: corsOriginOption,
-      credentials: true,
-    }),
-  );
+  // Never send CORS headers on /ops endpoints.
+  app.use((req, res, next) => {
+    if (req.path === '/ops' || req.path.startsWith('/ops/')) {
+      next();
+      return;
+    }
+    corsMiddleware(req, res, next);
+  });
   app.use(express.json({ limit: '64kb' }));
 
   const httpServer = createHttpServer(app);
@@ -130,8 +144,9 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
     {
       cors: {
         origin: corsOriginOption,
-        credentials: true,
+        credentials: false,
       },
+      maxHttpBufferSize: MAX_HTTP_BUFFER_SIZE_BYTES,
       pingInterval: 25_000,
       pingTimeout: 20_000,
     },
@@ -147,20 +162,80 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
   });
 
   const verifyAccessToken = options.verifyAccessToken ?? createAccessTokenVerifier(config);
-  // A signed-in player proves who they are with their Supabase access token; a bad token just plays as a guest.
+  const verifyTimeoutMs = Math.max(
+    1,
+    options.verifyAccessTokenTimeoutMs ?? DEFAULT_VERIFY_ACCESS_TOKEN_TIMEOUT_MS,
+  );
+  const activeSocketsByIp = new Map<string, number>();
+
   io.use((socket, next) => {
+    const ip = getClientIpFromHeaders(
+      socket.handshake.headers,
+      socket.handshake.address,
+      socket.id,
+    );
+
+    const connectRate = rateLimiter.consume(
+      `socket_connect:${ip}`,
+      RATE_LIMIT_RULES.socketConnect.limit,
+      RATE_LIMIT_RULES.socketConnect.windowMs,
+    );
+    if (!connectRate.allowed) {
+      next(new Error('RATE_LIMITED'));
+      return;
+    }
+
+    const activeCount = activeSocketsByIp.get(ip) ?? 0;
+    if (activeCount >= config.maxConcurrentSocketsPerIp) {
+      next(new Error('TOO_MANY_CONNECTIONS'));
+      return;
+    }
+
+    activeSocketsByIp.set(ip, activeCount + 1);
+    let released = false;
+    const releaseIpSlot = () => {
+      if (released) {
+        return;
+      }
+      released = true;
+      const current = activeSocketsByIp.get(ip) ?? 0;
+      if (current <= 1) {
+        activeSocketsByIp.delete(ip);
+      } else {
+        activeSocketsByIp.set(ip, current - 1);
+      }
+    };
+    socket.once('disconnect', releaseIpSlot);
+    socket.conn.once('close', releaseIpSlot);
+
+    // A signed-in player proves who they are with their Supabase JWT; malformed or bad tokens play as a guest.
     const accessToken = (socket.handshake.auth as Record<string, unknown> | undefined)?.accessToken;
-    if (typeof accessToken !== 'string' || accessToken.length === 0) {
+    if (typeof accessToken !== 'string' || !isJwtShaped(accessToken)) {
       next();
       return;
     }
-    verifyAccessToken(accessToken).then(
-      (userId) => {
-        socket.data.userId = userId;
+
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const timeoutPromise = new Promise<undefined>((resolve) => {
+      timeoutId = setTimeout(() => resolve(undefined), verifyTimeoutMs);
+      timeoutId.unref();
+    });
+
+    Promise.race([verifyAccessToken(accessToken), timeoutPromise])
+      .then(
+        (userId) => {
+          socket.data.userId = userId;
+        },
+        () => {
+          socket.data.userId = undefined;
+        },
+      )
+      .finally(() => {
+        if (timeoutId) {
+          clearTimeout(timeoutId);
+        }
         next();
-      },
-      () => next(),
-    );
+      });
   });
 
   io.on('connection', (socket) => {
@@ -189,21 +264,64 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
   });
 
   app.get('/ops/stats', httpRateLimit, (req, res) => {
-    if (config.opsAdminToken) {
-      const provided = req.header('x-ops-token') ?? '';
-      if (!timingSafeTokenMatch(config.opsAdminToken, provided)) {
-        res.status(401).json({
-          error: 'Unauthorized: invalid or missing x-ops-token header.',
-          code: 'UNAUTHORIZED',
-        });
-        return;
-      }
+    if (!config.opsAdminToken) {
+      res.status(404).json({
+        error: 'Not found.',
+        code: 'NOT_FOUND',
+      });
+      return;
+    }
+
+    const provided = req.header('x-ops-token') ?? '';
+    if (!timingSafeTokenMatch(config.opsAdminToken, provided)) {
+      res.status(401).json({
+        error: 'Unauthorized: invalid or missing x-ops-token header.',
+        code: 'UNAUTHORIZED',
+      });
+      return;
     }
 
     res.json({
       ...roomManager.getOpsStats(),
       cardsLoaded: cards.length,
       supabaseEnabled: persistence.isEnabled(),
+    });
+  });
+
+  setupSentryExpressErrorHandler(app);
+
+  // Return clean JSON error responses with no stack traces.
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const errObj = err as { status?: unknown; statusCode?: unknown; type?: unknown } | null;
+    const status =
+      typeof errObj?.status === 'number'
+        ? errObj.status
+        : typeof errObj?.statusCode === 'number'
+          ? errObj.statusCode
+          : 500;
+
+    if (status >= 400 && status < 500) {
+      const errType = typeof errObj?.type === 'string' ? errObj.type : '';
+      const code =
+        errType === 'entity.parse.failed'
+          ? 'INVALID_JSON'
+          : errType === 'entity.too.large'
+            ? 'PAYLOAD_TOO_LARGE'
+            : 'BAD_REQUEST';
+      const error =
+        code === 'INVALID_JSON'
+          ? 'Invalid JSON request body.'
+          : code === 'PAYLOAD_TOO_LARGE'
+            ? 'Request payload too large.'
+            : 'Bad request.';
+      res.status(status).json({ error, code });
+      return;
+    }
+
+    console.error('[server] Unhandled HTTP error:', err);
+    res.status(500).json({
+      error: 'An unexpected server error occurred.',
+      code: 'INTERNAL_ERROR',
     });
   });
 
@@ -231,7 +349,15 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
   };
 
   const stop = async (): Promise<void> => {
+    const hadConnectedPlayers = roomManager.getConnectedPlayerCount() > 0;
+    roomManager.notifyServerRestarting();
+    if (hadConnectedPlayers) {
+      // Allow outgoing SERVER_RESTARTING frames to flush before sockets are torn down.
+      await new Promise<void>((resolve) => setTimeout(resolve, 25));
+    }
+    await roomManager.drainPersistence(SHUTDOWN_PERSISTENCE_DRAIN_MS);
     roomManager.destroy();
+    activeSocketsByIp.clear();
 
     await new Promise<void>((resolve) => {
       io.close(() => resolve());

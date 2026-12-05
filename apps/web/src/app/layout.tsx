@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import Link from 'next/link';
 import { Cinzel, Fraunces, Manrope } from 'next/font/google';
 import './globals.css';
 import { GameProvider } from '@/lib/game-store';
@@ -27,8 +28,13 @@ const manrope = Manrope({
   display: 'swap',
 });
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+  process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+  'https://lick-it.vercel.app';
+
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://lick-it.vercel.app'),
+  metadataBase: new URL(siteUrl),
   title: {
     default: 'LICK IT — Realm of Whispered Tales',
     template: '%s | LICK IT',
@@ -51,7 +57,14 @@ export const metadata: Metadata = {
     title: 'LICK IT — Realm of Whispered Tales',
     description:
       'Play LICK IT online with friends. 250 hand-illustrated fairytale cards, 3–12 players, real-time multiplayer.',
-    images: [{ url: '/assets/backgrounds/hero-enchanted-kingdom.webp', width: 1920, height: 1080, alt: 'LICK IT — Realm of Whispered Tales' }],
+    images: [
+      {
+        url: '/og-image.png',
+        width: 1200,
+        height: 630,
+        alt: 'LICK IT — Realm of Whispered Tales',
+      },
+    ],
     type: 'website',
   },
   twitter: {
@@ -59,7 +72,7 @@ export const metadata: Metadata = {
     title: 'LICK IT — Realm of Whispered Tales',
     description:
       'Play LICK IT online with friends. 250 hand-illustrated fairytale cards, 3–12 players, real-time multiplayer.',
-    images: ['/assets/backgrounds/hero-enchanted-kingdom.webp'],
+    images: ['/og-image.png'],
   },
 };
 
@@ -80,10 +93,37 @@ export default function RootLayout({
       lang="en"
       className={`${cinzel.variable} ${fraunces.variable} ${manrope.variable}`}
     >
-      <body className="antialiased min-h-dvh flex flex-col bg-[#0D1B18] text-[#F0E5CF]">
+      <body className="antialiased min-h-viewport flex flex-col bg-[#0D1B18] text-[#F0E5CF]">
         <GameProvider>
           <Navbar />
           <main className="flex-1 flex flex-col">{children}</main>
+          <footer className="relative z-10 border-t border-[#D4BA82]/20 bg-[#0A1513]/92 px-safe-inset">
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4 text-xs text-[#D8C5A5] sm:px-6 lg:px-8">
+              <span className="font-fantasy tracking-[0.14em] uppercase text-[#EBD191]">
+                LICK IT · Realm of Whispered Tales
+              </span>
+              <nav aria-label="Footer" className="flex items-center gap-4">
+                <Link
+                  href="/rooms"
+                  className="hover:text-[#FFF8E8] transition-colors underline-offset-4 hover:underline"
+                >
+                  Public Rooms
+                </Link>
+                <Link
+                  href="/settings"
+                  className="hover:text-[#FFF8E8] transition-colors underline-offset-4 hover:underline"
+                >
+                  Settings
+                </Link>
+                <Link
+                  href="/privacy"
+                  className="hover:text-[#FFF8E8] transition-colors underline-offset-4 hover:underline"
+                >
+                  Privacy
+                </Link>
+              </nav>
+            </div>
+          </footer>
         </GameProvider>
         {/* The analytics script is only served on Vercel deployments. */}
         {process.env.VERCEL && <Analytics />}

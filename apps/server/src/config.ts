@@ -13,7 +13,7 @@ const REPO_ROOT = resolve(__dirname, '..', '..', '..');
 dotenv.config({ path: resolve(REPO_ROOT, '.env') });
 dotenv.config({ path: resolve(__dirname, '..', '.env') });
 
-export const DEFAULT_BOT_AI_MODEL = 'claude-opus-5-5';
+export const DEFAULT_BOT_AI_MODEL = 'claude-haiku-5-5';
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
 export const DEFAULT_BOT_AI_TIMEOUT_MS = 25_000;
 export const DEFAULT_BOT_AI_MAX_CALLS_PER_ROOM = 300;
@@ -24,6 +24,10 @@ export const DEFAULT_BOT_DECOY_DELAY_MAX_MS = 15_000;
 export const DEFAULT_BOT_VOTE_DELAY_MIN_MS = 5_000;
 export const DEFAULT_BOT_VOTE_DELAY_MAX_MS = 12_000;
 export const DEFAULT_BOT_DEADLINE_BUFFER_MS = 5_000;
+export const DEFAULT_HOST_GRACE_MS = 15_000;
+export const DEFAULT_MAX_ACTIVE_ROOMS = 200;
+export const DEFAULT_MAX_ACTIVE_ROOMS_PER_IP = 5;
+export const DEFAULT_MAX_CONCURRENT_SOCKETS_PER_IP = 30;
 
 export interface ServerConfig {
   port: number;
@@ -33,8 +37,12 @@ export interface ServerConfig {
   cardManifestPath: string;
   cardDescriptionsPath: string;
   reconnectGraceMs: number;
+  hostGraceMs: number;
   viewKey?: string;
   inactiveRoomTtlMs: number;
+  maxActiveRooms: number;
+  maxActiveRoomsPerIp: number;
+  maxConcurrentSocketsPerIp: number;
   turnAfkTimeoutMs: number;
   cardRevealDelayMs: number;
   botDelayMinMs: number;
@@ -191,8 +199,20 @@ export function loadConfig(overrides: Partial<ServerConfig> = {}): ServerConfig 
     cardManifestPath: resolvedManifestPath,
     cardDescriptionsPath: resolvedDescriptionsPath,
     reconnectGraceMs: parseIntEnv(process.env.RECONNECT_GRACE_MS, 90_000, 50),
+    hostGraceMs: parseIntEnv(process.env.HOST_GRACE_MS, DEFAULT_HOST_GRACE_MS, 0),
     viewKey: parseOptionalString(process.env.VIEW_KEY),
     inactiveRoomTtlMs: parseIntEnv(process.env.INACTIVE_ROOM_TTL_MS, 1_800_000, 1_000),
+    maxActiveRooms: parseIntEnv(process.env.MAX_ACTIVE_ROOMS, DEFAULT_MAX_ACTIVE_ROOMS, 1),
+    maxActiveRoomsPerIp: parseIntEnv(
+      process.env.MAX_ACTIVE_ROOMS_PER_IP,
+      DEFAULT_MAX_ACTIVE_ROOMS_PER_IP,
+      1,
+    ),
+    maxConcurrentSocketsPerIp: parseIntEnv(
+      process.env.MAX_CONCURRENT_SOCKETS_PER_IP,
+      DEFAULT_MAX_CONCURRENT_SOCKETS_PER_IP,
+      1,
+    ),
     turnAfkTimeoutMs: parseIntEnv(process.env.TURN_AFK_TIMEOUT_MS, 120_000, 50),
     cardRevealDelayMs: parseIntEnv(process.env.CARD_REVEAL_DELAY_MS, 2_500, 0),
     botDelayMinMs: globalMin ?? DEFAULT_BOT_VOTE_DELAY_MIN_MS,
@@ -266,5 +286,9 @@ export function loadConfig(overrides: Partial<ServerConfig> = {}): ServerConfig 
   merged.botDeadlineBufferMs = Math.max(0, merged.botDeadlineBufferMs);
   merged.botAiTimeoutMs = Math.max(100, merged.botAiTimeoutMs);
   merged.botAiMaxCallsPerRoom = Math.max(0, merged.botAiMaxCallsPerRoom);
+  merged.hostGraceMs = Math.max(0, merged.hostGraceMs);
+  merged.maxActiveRooms = Math.max(1, merged.maxActiveRooms);
+  merged.maxActiveRoomsPerIp = Math.max(1, merged.maxActiveRoomsPerIp);
+  merged.maxConcurrentSocketsPerIp = Math.max(1, merged.maxConcurrentSocketsPerIp);
   return merged;
 }

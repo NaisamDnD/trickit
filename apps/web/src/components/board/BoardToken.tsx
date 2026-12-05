@@ -85,13 +85,13 @@ export function PawnCreatureArt({ avatarId }: { avatarId: string }) {
           <circle cx="30" cy="31" r="17" fill="#F5CE78" opacity="0.16" />
           {/* Sculpted golden crescent */}
           <path
-            d="M37 12 A19 19 0 1 0 37 50 A13.8 13.8 0 1 1 37 12 Z"
+            d="M39 13.8 A19 19 0 1 0 39 48.2 A17.5 17.5 0 0 1 39 13.8 Z"
             fill="#F2D180"
             stroke="#8B6B30"
             strokeWidth="1.2"
           />
           <path
-            d="M27 17 C20 23 20 39 27 45"
+            d="M25 17 C18 23 18 39 25 45"
             stroke="#FFF8E8"
             strokeWidth="1.4"
             strokeLinecap="round"
@@ -506,10 +506,10 @@ export function BoardToken({
   const seatColor = getSeatColor(player.seatIndex);
   const preset = getAvatarPreset(player.avatar);
 
-  // Size tuned so 12 tokens fit cleanly at 280px sidebar width AND shine at 440px featured width
+  // Size tuned so 12 tokens fit cleanly at 280px sidebar width AND hit 44px touch targets on featured mobile
   const sizeClass =
     size === 'featured'
-      ? 'w-9 h-11 sm:w-10 sm:h-12'
+      ? 'w-11 h-12 sm:w-10 sm:h-12'
       : 'w-7 h-9 sm:w-8 sm:h-10';
 
   const arcHeight = size === 'featured' ? -18 : -13;
@@ -535,15 +535,14 @@ export function BoardToken({
     .filter(Boolean)
     .join(', ');
 
+  // Outer inset-0 wrapper lets Framer Motion animate GPU transform (x%/y% of board) instead of left/top.
   return (
     <motion.div
-      data-board-token={player.id}
-      data-player-name={player.name}
-      className="absolute -translate-x-1/2 -translate-y-[74%] pointer-events-auto"
+      className="pointer-events-none absolute inset-0"
       initial={false}
       animate={{
-        left: `${xPct}%`,
-        top: `${yPct}%`,
+        x: `${xPct}%`,
+        y: `${yPct}%`,
       }}
       transition={
         reducedMotion
@@ -555,6 +554,11 @@ export function BoardToken({
       }
       style={{ zIndex: isActiveTooltip ? 60 : isHopping ? 52 : zIndex }}
     >
+      <div
+        data-board-token={player.id}
+        data-player-name={player.name}
+        className="pointer-events-auto absolute left-0 top-0 -translate-x-1/2 -translate-y-[74%]"
+      >
       {/* Winner celebratory sparkles & radiant aura */}
       {isWinner && !reducedMotion && (
         <div
@@ -697,11 +701,6 @@ export function BoardToken({
           ) : null}
 
           {/* Lap badge (+30, +60) when looping past space 30 */}
-          {isThinking && (
-            <div className="mt-0.5 font-display text-[10px] font-semibold text-[#EBD191]">
-              Thinking…
-            </div>
-          )}
           {lapBadge && (
             <span
               aria-hidden="true"
@@ -752,6 +751,7 @@ export function BoardToken({
           )}
         </div>
       )}
+      </div>
     </motion.div>
   );
 }

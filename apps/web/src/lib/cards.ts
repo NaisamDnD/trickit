@@ -17,11 +17,14 @@ export interface CardUrlEntry {
 }
 
 export const CARD_DECK_VERSION = 'v3';
+export const CARD_THUMBNAIL_WIDTH = 320;
+export const CARD_THUMBNAIL_HEIGHT = 480;
 
 const LOCAL_CARD_BASE_PATH = '/cards';
 
 let manifestPromise: Promise<Map<string, CardUrlEntry>> | null = null;
 let cachedMap: Map<string, CardUrlEntry> | null = null;
+let forceLocalFallback = false;
 const preloadedUrls = new Set<string>();
 
 /**
@@ -29,9 +32,10 @@ const preloadedUrls = new Set<string>();
  * When NEXT_PUBLIC_CARD_BASE_URL is set (e.g.
  * https://<project>.supabase.co/storage/v1/object/public/cards), trailing
  * slashes are stripped and card URLs resolve against that base.
- * When unset, defaults to the local `/cards` public directory.
+ * When unset—or after a remote manifest failure (L8)—defaults to `/cards`.
  */
 export function getCardBaseUrl(): string {
+  if (forceLocalFallback) return LOCAL_CARD_BASE_PATH;
   const configured = process.env.NEXT_PUBLIC_CARD_BASE_URL?.trim();
   if (!configured) return LOCAL_CARD_BASE_PATH;
   return configured.replace(/\/+$/, '');
@@ -40,10 +44,17 @@ export function getCardBaseUrl(): string {
 /**
  * Resolves a card asset path (e.g. `/cards/optimized/card_001.webp` or
  * `thumbnails/card_001.webp`) against the configured card base URL.
- * Absolute http(s) URLs are returned unchanged.
+ * Absolute http(s) URLs are returned unchanged unless forced to local fallback.
  */
-export function resolveCardAssetUrl(assetPath: string): string {
+export function resolveCardAssetUrl(assetPath: string, useLocal = false): string {
+  const localOnly = useLocal || forceLocalFallback;
   if (/^https?:\/\//i.test(assetPath)) {
+    if (!localOnly) return assetPath;
+    // Strip remote host/prefix to recover the local /cards relative path when falling back.
+    const match = assetPath.match(/\/((?:optimized|thumbnails)\/[^?#]+)$/i);
+    if (match) {
+      return `${LOCAL_CARD_BASE_PATH}/${match[1]}`;
+    }
     return assetPath;
   }
 
@@ -56,7 +67,7 @@ export function resolveCardAssetUrl(assetPath: string): string {
     relative = relative.replace(/^\/+/, '');
   }
 
-  const base = getCardBaseUrl();
+  const base = localOnly ? LOCAL_CARD_BASE_PATH : getCardBaseUrl();
   return relative ? `${base}/${relative}` : base;
 }
 
@@ -64,43 +75,50 @@ function withVersion(url: string, version: string): string {
   return url.includes('?') ? url : `${url}?v=${version}`;
 }
 
-async function fetchManifestData(): Promise<CardManifest> {
+interface ManifestFetchResult {
+  manifest: CardManifest;
+  usedLocalFallback: boolean;
+}
+
+async function fetchManifestData(): Promise<ManifestFetchResult> {
   const primaryUrl = withVersion(resolveCardAssetUrl('manifest.json'), CARD_DECK_VERSION);
   const localUrl = withVersion(`${LOCAL_CARD_BASE_PATH}/manifest.json`, CARD_DECK_VERSION);
+  const isRemotePrimary = primaryUrl !== localUrl;
 
   try {
     const res = await fetch(primaryUrl);
     if (res.ok) {
-      return (await res.json()) as CardManifest;
+      return { manifest: (await res.json()) as CardManifest, usedLocalFallback: forceLocalFallback };
     }
-    if (primaryUrl === localUrl) {
+    if (!isRemotePrimary) {
       throw new Error(`Failed to load card manifest (${res.status})`);
     }
   } catch (err) {
-    if (primaryUrl === localUrl) {
+    if (!isRemotePrimary) {
       throw err;
     }
   }
 
-  // Fallback to local /cards/manifest.json if the remote base does not serve it
+  // Remote manifest failed: pin all subsequent card URLs to local /cards assets (L8).
+  forceLocalFallback = true;
   const fallbackRes = await fetch(localUrl);
   if (!fallbackRes.ok) {
     throw new Error(`Failed to load card manifest (${fallbackRes.status})`);
   }
-  return (await fallbackRes.json()) as CardManifest;
+  return { manifest: (await fallbackRes.json()) as CardManifest, usedLocalFallback: true };
 }
 
 export async function loadCardManifest(): Promise<Map<string, CardUrlEntry>> {
   if (cachedMap) return cachedMap;
   if (!manifestPromise) {
     manifestPromise = fetchManifestData()
-      .then((data) => {
+      .then(({ manifest, usedLocalFallback }) => {
         const map = new Map<string, CardUrlEntry>();
-        for (const card of data.cards) {
+        for (const card of manifest.cards) {
           const v = card.sha256 ? card.sha256.slice(0, 8) : CARD_DECK_VERSION;
           map.set(card.id, {
-            optimizedUrl: withVersion(resolveCardAssetUrl(card.optimizedUrl), v),
-            thumbnailUrl: withVersion(resolveCardAssetUrl(card.thumbnailUrl), v),
+            optimizedUrl: withVersion(resolveCardAssetUrl(card.optimizedUrl, usedLocalFallback), v),
+            thumbnailUrl: withVersion(resolveCardAssetUrl(card.thumbnailUrl, usedLocalFallback), v),
             width: card.width,
             height: card.height,
           });
@@ -117,6 +135,13 @@ export async function loadCardManifest(): Promise<Map<string, CardUrlEntry>> {
 }
 
 /**
+ * Returns whether remote card fetches have fallen back to local `/cards` URLs.
+ */
+export function isUsingLocalCardFallback(): boolean {
+  return forceLocalFallback;
+}
+
+/**
  * Synchronous URL resolver with deterministic fallback matching the canonical card pipeline.
  */
 export function getCardUrls(cardId: string): CardUrlEntry {
@@ -130,6 +155,21 @@ export function getCardUrls(cardId: string): CardUrlEntry {
     width: 800,
     height: 1200,
   };
+}
+
+/**
+ * Helper for thumbnail-sized showcase/gallery artwork using the canonical cards pipeline.
+ */
+export function getCardThumbnailUrl(cardId: string): string {
+  return getCardUrls(cardId).thumbnailUrl;
+}
+
+/** Test-only reset for module-level manifest cache and fallback flag. */
+export function __resetCardManifestForTests(): void {
+  manifestPromise = null;
+  cachedMap = null;
+  forceLocalFallback = false;
+  preloadedUrls.clear();
 }
 
 /**

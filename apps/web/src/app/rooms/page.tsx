@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { AVATAR_PRESETS, type PublicRoomSummary } from '@lick-it/shared';
 import { useGame } from '@/lib/game-store';
+import { useDialogFocus } from '@/lib/use-dialog-focus';
 import { EmptyState } from '@/components/EmptyState';
 import { AvatarBadge } from '@/components/AvatarBadge';
 import { WakingRealmNotice } from '@/components/WakingRealmNotice';
@@ -54,6 +56,14 @@ export default function PublicRoomsPage() {
   const [guestName, setGuestName] = useState(identity.displayName || '');
   const [guestAvatar, setGuestAvatar] = useState(identity.avatarId || 'fox');
   const [joinError, setJoinError] = useState<string | null>(null);
+  const guestModalRef = useRef<HTMLDivElement | null>(null);
+  const closeGuestModal = useCallback(() => setGuestNameModalRoom(null), []);
+
+  useDialogFocus({
+    open: Boolean(guestNameModalRoom),
+    onClose: closeGuestModal,
+    containerRef: guestModalRef,
+  });
 
   useEffect(() => {
     if (connectionStatus === 'connected') {
@@ -79,8 +89,11 @@ export default function PublicRoomsPage() {
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    await refreshPublicRooms();
-    setTimeout(() => setRefreshing(false), 350);
+    try {
+      await refreshPublicRooms();
+    } finally {
+      setTimeout(() => setRefreshing(false), 350);
+    }
   };
 
   const handleJoinClick = async (room: PublicRoomSummary) => {
@@ -91,13 +104,16 @@ export default function PublicRoomsPage() {
     }
 
     setJoiningCode(room.roomCode);
-    const res = await joinRoom(room.roomCode);
-    setJoiningCode(null);
-    if (!res.ok) {
-      setJoinError(res.error);
-      return;
+    try {
+      const res = await joinRoom(room.roomCode);
+      if (!res.ok) {
+        setJoinError(res.error);
+        return;
+      }
+      router.push(`/room/${res.data.roomCode}`);
+    } finally {
+      setJoiningCode(null);
     }
-    router.push(`/room/${res.data.roomCode}`);
   };
 
   const handleGuestModalSubmit = async (e: React.FormEvent) => {
@@ -106,20 +122,23 @@ export default function PublicRoomsPage() {
     const trimmed = guestName.trim();
     if (!trimmed) return;
 
-    await updateIdentity({ displayName: trimmed, avatarId: guestAvatar });
     setJoiningCode(guestNameModalRoom.roomCode);
-    const res = await joinRoom(guestNameModalRoom.roomCode, {
-      playerName: trimmed,
-      avatar: guestAvatar,
-    });
-    setJoiningCode(null);
+    try {
+      await updateIdentity({ displayName: trimmed, avatarId: guestAvatar });
+      const res = await joinRoom(guestNameModalRoom.roomCode, {
+        playerName: trimmed,
+        avatar: guestAvatar,
+      });
 
-    if (!res.ok) {
-      setJoinError(res.error);
-      return;
+      if (!res.ok) {
+        setJoinError(res.error);
+        return;
+      }
+      setGuestNameModalRoom(null);
+      router.push(`/room/${res.data.roomCode}`);
+    } finally {
+      setJoiningCode(null);
     }
-    setGuestNameModalRoom(null);
-    router.push(`/room/${res.data.roomCode}`);
   };
 
   return (
@@ -157,7 +176,7 @@ export default function PublicRoomsPage() {
                   type="button"
                   onClick={handleRefresh}
                   disabled={refreshing}
-                  className="realm-pill-btn inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold cursor-pointer disabled:opacity-60"
+                  className="realm-pill-btn inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold cursor-pointer disabled:opacity-75"
                 >
                   <RefreshCw className={`h-4 w-4 text-[#EBD191] ${refreshing ? 'animate-spin' : ''}`} />
                   Refresh
@@ -174,14 +193,18 @@ export default function PublicRoomsPage() {
 
             {/* Search Scroll Input */}
             <div className="mt-6 max-w-lg">
+              <label htmlFor="rooms-search-input" className="sr-only">
+                Search public rooms
+              </label>
               <div className="relative">
                 <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5F4D3E]" />
                 <input
+                  id="rooms-search-input"
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search by room name, host, or code..."
-                  className="w-full rounded-full border border-[#D4BA82]/80 bg-[#FFFBF2] pl-11 pr-4 py-3 text-sm font-semibold text-[#2E221A] placeholder:font-display placeholder:text-[#5F4D3E]/65 shadow-panel focus:border-[#EBD191] focus:outline-none"
+                  className="w-full rounded-full border border-[#D4BA82]/80 bg-[#FFFBF2] pl-11 pr-4 py-3 text-base sm:text-sm font-semibold text-[#2E221A] placeholder:font-display placeholder:text-[#5F4D3E] shadow-panel focus:border-[#EBD191] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
                 />
               </div>
             </div>
@@ -305,8 +328,8 @@ export default function PublicRoomsPage() {
                     onClick={() => handleJoinClick(room)}
                     className={`mt-5 w-full inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition cursor-pointer disabled:cursor-not-allowed ${
                       canJoin
-                        ? 'wax-seal-btn'
-                        : 'border border-[#D8C5A5] bg-[#D8C5A5]/60 text-[#5F4D3E] opacity-75'
+                        ? 'wax-seal-btn disabled:opacity-75 disabled:saturate-50'
+                        : 'border border-[#B69A62]/75 bg-[#E5D5B8] text-[#3B2E23]'
                     }`}
                   >
                     {joiningCode === room.roomCode
@@ -326,93 +349,118 @@ export default function PublicRoomsPage() {
       </section>
 
       {/* Instant Parchment Guest Modal if user hasn't set a nickname yet */}
-      {guestNameModalRoom && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#080F18]/82 backdrop-blur-xs p-4"
-          onClick={() => setGuestNameModalRoom(null)}
-        >
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md">
-            <ParchmentSheet ornate className="p-6 sm:p-7">
-              <form onSubmit={handleGuestModalSubmit} className="space-y-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="font-fantasy text-xs font-bold uppercase tracking-[0.2em] text-[#713D46]">
-                      Sign the Guest Book
-                    </p>
-                    <h2 className="mt-1 font-display text-2xl font-bold text-[#172B27]">
-                      Join {guestNameModalRoom.roomName}
-                    </h2>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setGuestNameModalRoom(null)}
-                    aria-label="Close modal"
-                    className="flex h-9 w-9 items-center justify-center rounded-full border border-[#D8C5A5] bg-[#FFFBF2] text-[#5F4D3E] hover:text-[#172B27] cursor-pointer"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <p className="font-display text-base text-[#5F4D3E]">
-                  Inscribe your name and choose an illustrated portrait crest before sitting down.
-                </p>
-
-                <input
-                  type="text"
-                  maxLength={24}
-                  required
-                  autoFocus
-                  value={guestName}
-                  onChange={(e) => setGuestName(e.target.value)}
-                  placeholder="Your nickname..."
-                  className="w-full rounded-xl border border-[#B69A62]/70 bg-[#FFFBF2] px-4 py-3 text-base font-semibold text-[#2E221A] focus:border-[#713D46] focus:outline-none"
-                />
-
-                <div className="grid grid-cols-6 gap-2">
-                  {AVATAR_PRESETS.map((preset) => {
-                    const selected = guestAvatar === preset.id;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => {
-                          setGuestAvatar(preset.id);
-                          playSound('cardSelect');
-                        }}
-                        title={preset.name}
-                        aria-label={preset.name}
-                        className={`flex items-center justify-center rounded-full p-0.5 transition-transform cursor-pointer ${
-                          selected
-                            ? 'scale-110 ring-2 ring-[#713D46] ring-offset-2 ring-offset-[#F0E5CF]'
-                            : 'opacity-85 hover:opacity-100 hover:scale-105'
-                        }`}
+      {guestNameModalRoom &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-[#080F18]/82 backdrop-blur-xs p-4"
+            onClick={closeGuestModal}
+          >
+            <div
+              ref={guestModalRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="rooms-guest-modal-title"
+              tabIndex={-1}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md focus:outline-none"
+            >
+              <ParchmentSheet ornate className="p-6 sm:p-7">
+                <form onSubmit={handleGuestModalSubmit} className="space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-fantasy text-xs font-bold uppercase tracking-[0.2em] text-[#713D46]">
+                        Sign the Guest Book
+                      </p>
+                      <h2
+                        id="rooms-guest-modal-title"
+                        className="mt-1 font-display text-2xl font-bold text-[#172B27]"
                       >
-                        <AvatarBadge avatarId={preset.id} name={preset.name} size="sm" />
-                      </button>
-                    );
-                  })}
-                </div>
+                        Join {guestNameModalRoom.roomName}
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={closeGuestModal}
+                      aria-label="Close modal"
+                      className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-[#D8C5A5] bg-[#FFFBF2] text-[#5F4D3E] hover:text-[#172B27] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#713D46]"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
 
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setGuestNameModalRoom(null)}
-                    className="min-h-[44px] rounded-full border border-[#B69A62]/65 bg-[#FFFBF2] px-4 py-2 text-sm font-semibold text-[#5F4D3E] hover:text-[#172B27] cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="wax-seal-btn min-h-[44px] rounded-full px-6 py-2 text-sm font-bold cursor-pointer"
-                  >
-                    Join Room
-                  </button>
-                </div>
-              </form>
-            </ParchmentSheet>
-          </div>
-        </div>
-      )}
+                  <p className="font-display text-base text-[#5F4D3E]">
+                    Inscribe your name and choose an illustrated portrait crest before sitting down.
+                  </p>
+
+                  <div>
+                    <label
+                      htmlFor="rooms-guest-nickname"
+                      className="block font-fantasy text-xs font-bold uppercase tracking-[0.14em] text-[#5F4D3E]"
+                    >
+                      Display Name
+                    </label>
+                    <input
+                      id="rooms-guest-nickname"
+                      type="text"
+                      maxLength={24}
+                      required
+                      autoFocus
+                      value={guestName}
+                      onChange={(e) => setGuestName(e.target.value)}
+                      placeholder="Your nickname..."
+                      className="mt-1.5 w-full rounded-xl border border-[#B69A62]/70 bg-[#FFFBF2] px-4 py-3 text-base font-semibold text-[#2E221A] placeholder:text-[#5F4D3E] focus:border-[#713D46] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#713D46]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-6 gap-2">
+                    {AVATAR_PRESETS.map((preset) => {
+                      const selected = guestAvatar === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => {
+                            setGuestAvatar(preset.id);
+                            playSound('cardSelect');
+                          }}
+                          title={preset.name}
+                          aria-label={`Choose ${preset.name} portrait`}
+                          aria-pressed={selected}
+                          className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full p-0.5 transition-transform cursor-pointer ${
+                            selected
+                              ? 'scale-110 ring-2 ring-[#713D46] ring-offset-2 ring-offset-[#F0E5CF]'
+                              : 'opacity-85 hover:opacity-100 hover:scale-105'
+                          }`}
+                        >
+                          <AvatarBadge avatarId={preset.id} name={preset.name} size="sm" />
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={closeGuestModal}
+                      className="min-h-[44px] rounded-full border border-[#B69A62]/65 bg-[#FFFBF2] px-4 py-2 text-sm font-semibold text-[#5F4D3E] hover:text-[#172B27] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={joiningCode === guestNameModalRoom.roomCode}
+                      className="wax-seal-btn min-h-[44px] rounded-full px-6 py-2 text-sm font-bold disabled:opacity-75 disabled:saturate-50 cursor-pointer"
+                    >
+                      {joiningCode === guestNameModalRoom.roomCode ? 'Joining...' : 'Join Room'}
+                    </button>
+                  </div>
+                </form>
+              </ParchmentSheet>
+            </div>
+          </div>,
+          document.body,
+        )}
     </PageTurnShell>
   );
 }

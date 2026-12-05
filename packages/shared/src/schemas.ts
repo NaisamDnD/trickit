@@ -2,20 +2,25 @@ import { z } from 'zod';
 import { AVATAR_PRESETS, MAX_PLAYERS, MIN_PLAYERS } from './types.js';
 
 /**
- * Strips ASCII control characters (except spaces), collapses repeated whitespace, and trims.
+ * Strips ASCII control characters (except spaces) and invisible/bidi formatting characters,
+ * collapses repeated whitespace, and trims.
  */
 export function sanitizeText(input: string): string {
   return input
     .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ')
+    .replace(/[\u034F\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
 const VALID_AVATAR_IDS = new Set<string>(AVATAR_PRESETS.map((preset) => preset.id));
 
-const sanitizedString = (min: number, max: number, label: string) =>
-  z
+const sanitizedString = (min: number, max: number, label: string) => {
+  // Enforce a raw length cap before regex sanitization to prevent oversized whitespace/unicode payloads.
+  const rawMax = Math.max(max * 4, 64);
+  return z
     .string()
+    .max(rawMax, { message: `${label} is too long.` })
     .transform((val) => sanitizeText(val))
     .refine((val) => val.length >= min, {
       message: `${label} must be at least ${min} character${min === 1 ? '' : 's'}.`,
@@ -23,11 +28,13 @@ const sanitizedString = (min: number, max: number, label: string) =>
     .refine((val) => val.length <= max, {
       message: `${label} must be at most ${max} characters.`,
     });
+};
 
 export const playerNameSchema = sanitizedString(1, 24, 'Display name');
 
 export const avatarSchema = z
   .string()
+  .max(64, { message: 'Avatar must be a valid preset id.' })
   .transform((val) => sanitizeText(val))
   .refine((val) => val.length >= 1 && val.length <= 32, {
     message: 'Avatar must be a valid preset id.',
@@ -38,6 +45,7 @@ export const avatarSchema = z
 
 export const roomCodeSchema = z
   .string()
+  .max(32, { message: 'Room code must be 4-8 alphanumeric characters.' })
   .transform((val) => sanitizeText(val).toUpperCase())
   .refine((val) => /^[A-Z0-9]{4,8}$/.test(val), {
     message: 'Room code must be 4-8 alphanumeric characters.',
@@ -66,7 +74,7 @@ export const joinRoomSchema = z.object({
   roomCode: roomCodeSchema,
   playerName: playerNameSchema,
   avatar: avatarSchema.default('fox'),
-  reconnectToken: z.string().trim().min(8).max(128).optional(),
+  reconnectToken: z.string().max(256).trim().min(8).max(128).optional(),
 });
 
 export const updateSettingsSchema = roomSettingsPartialSchema;
@@ -76,13 +84,13 @@ export const readySchema = z.object({
 });
 
 export const submitClueSchema = z.object({
-  cardId: z.string().trim().min(1, 'Card id is required.').max(128),
+  cardId: z.string().max(256).trim().min(1, 'Card id is required.').max(128),
   clue: sanitizedString(1, 140, 'Clue'),
 });
 
 export const submitCardsSchema = z.object({
   cardIds: z
-    .array(z.string().trim().min(1).max(128))
+    .array(z.string().max(256).trim().min(1).max(128))
     .min(1, 'At least one card must be selected.')
     .max(2, 'At most two cards can be selected.')
     .refine((ids) => new Set(ids).size === ids.length, {
@@ -91,25 +99,25 @@ export const submitCardsSchema = z.object({
 });
 
 export const castVoteSchema = z.object({
-  submissionId: z.string().trim().min(1, 'Submission id is required.').max(64),
+  submissionId: z.string().max(128).trim().min(1, 'Submission id is required.').max(64),
 });
 
 export const kickPlayerSchema = z.object({
-  targetPlayerId: z.string().trim().min(1, 'Target player id is required.').max(128),
+  targetPlayerId: z.string().max(256).trim().min(1, 'Target player id is required.').max(128),
 });
 
 export const addBotSchema = z.object({});
 
 export const removeBotSchema = z.object({
-  playerId: z.string().trim().min(1, 'Bot player id is required.').max(128),
+  playerId: z.string().max(256).trim().min(1, 'Bot player id is required.').max(128),
 });
 
 export const nextRoundSchema = z.object({
-  roomId: z.string().trim().min(1).max(128).optional(),
+  roomId: z.string().max(256).trim().min(1).max(128).optional(),
 });
 
 export const playAgainSchema = z.object({
-  roomId: z.string().trim().min(1).max(128).optional(),
+  roomId: z.string().max(256).trim().min(1).max(128).optional(),
 });
 
 export const chatMessageSchema = z.object({

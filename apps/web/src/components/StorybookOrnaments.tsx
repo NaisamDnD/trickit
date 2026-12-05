@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 
 export interface BotanicalCornerProps {
   position: 'tl' | 'tr' | 'bl' | 'br';
@@ -81,6 +80,10 @@ export function ChapterDivider({
         <img
           src="/assets/card-frames/ornate-divider.svg"
           alt=""
+          width={320}
+          height={24}
+          loading="lazy"
+          decoding="async"
           className={`h-6 w-full max-w-[320px] object-contain ${isLight ? 'opacity-80 brightness-75' : 'opacity-90'}`}
           draggable={false}
         />
@@ -229,22 +232,11 @@ export function PageTurnShell({
   chapterKey,
   className = '',
 }: PageTurnShellProps) {
-  const prefersReducedMotion = useReducedMotion();
-
-  if (prefersReducedMotion) {
-    return <div className={className}>{children}</div>;
-  }
-
+  // Render visible immediately on SSR/first paint (no opacity:0 gate delaying LCP).
   return (
-    <motion.div
-      key={chapterKey}
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.44, ease: [0.22, 1, 0.36, 1] }}
-      className={className}
-    >
+    <div data-chapter={chapterKey} className={className}>
       {children}
-    </motion.div>
+    </div>
   );
 }
 

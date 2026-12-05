@@ -1,19 +1,31 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   Award,
   Check,
   History,
+  KeyRound,
   LogIn,
   LogOut,
+  Mail,
   Save,
   Sparkles,
   UserPlus,
 } from 'lucide-react';
 import { AVATAR_PRESETS } from '@lick-it/shared';
 import { useGame } from '@/lib/game-store';
-import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
+import {
+  clearLocalIdentityOnSignOut,
+  normalizeProfileUsername,
+  sanitizeProfileUsername,
+} from '@/lib/identity';
+import {
+  getSupabaseClient,
+  isSupabaseConfigured,
+  parseAuthCallbackParams,
+} from '@/lib/supabase';
 import { AvatarBadge, getAvatarPreset } from '@/components/AvatarBadge';
 import {
   ChapterDivider,
@@ -27,10 +39,36 @@ import { playSound } from '@/lib/sound';
 
 interface MatchRecord {
   id: string;
-  room_code?: string;
+  room_code?: string | null;
   final_score?: number;
   placement?: number;
   created_at?: string;
+}
+
+interface RawGamePlayerRow {
+  id: string;
+  final_score?: number | null;
+  placement?: number | null;
+  created_at?: string | null;
+  games?: { room_code?: string | null } | Array<{ room_code?: string | null }> | null;
+}
+
+interface PlayerStats {
+  games_played: number;
+  games_won: number;
+  total_points: number;
+  correct_guesses: number;
+  decoy_votes_received: number;
+}
+
+const DEFAULT_AVATAR_ID = AVATAR_PRESETS[0]?.id ?? 'fox';
+
+function extractRoomCode(games: RawGamePlayerRow['games']): string | null {
+  if (!games) return null;
+  if (Array.isArray(games)) {
+    return games[0]?.room_code ?? null;
+  }
+  return games.room_code ?? null;
 }
 
 export default function AccountPage() {
@@ -39,53 +77,209 @@ export default function AccountPage() {
 
   const [displayName, setDisplayName] = useState(identity.displayName);
   const [avatarId, setAvatarId] = useState(identity.avatarId);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
 
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'signup' | 'reset'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authMessage, setAuthMessage] = useState<string | null>(null);
+  const [pendingConfirmationEmail, setPendingConfirmationEmail] = useState<string | null>(null);
+
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
+  const [stats, setStats] = useState<PlayerStats | null>(null);
   const [matches, setMatches] = useState<MatchRecord[]>([]);
+  const [ledgerError, setLedgerError] = useState<string | null>(null);
 
   useEffect(() => {
     setDisplayName(identity.displayName);
     setAvatarId(identity.avatarId);
   }, [identity.displayName, identity.avatarId]);
 
+  // Surface URL-hash / query auth callback errors (e.g. otp_expired) and detect password recovery.
   useEffect(() => {
-    if (!supabaseEnabled || !identity.supabaseUserId) return;
+    if (typeof window === 'undefined') return;
+
+    const parsed = parseAuthCallbackParams(window.location.hash, window.location.search);
+    if (parsed.error) {
+      const friendlyError =
+        parsed.errorCode === 'otp_expired'
+          ? 'That email link has expired or was already used. Request a new confirmation or password reset email below.'
+          : parsed.error;
+      setAuthError(friendlyError);
+      setAuthMessage(null);
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+
+    if (parsed.isRecovery) {
+      setRecoveryMode(true);
+      setAuthError(null);
+      setAuthMessage('Choose a new password for your account.');
+    }
+
     const supabase = getSupabaseClient();
     if (!supabase) return;
 
-    void supabase
-      .from('game_players')
-      .select('id, final_score, placement, created_at')
-      .eq('player_id', identity.supabaseUserId)
-      .order('created_at', { ascending: false })
-      .limit(10)
-      .then(({ data }) => {
-        if (Array.isArray(data)) {
-          setMatches(data as MatchRecord[]);
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryMode(true);
+        setAuthError(null);
+        setAuthMessage('Choose a new password for your account.');
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  // Load lifetime stats from public.player_statistics and last 10 matches from public.game_players.
+  useEffect(() => {
+    if (!supabaseEnabled || !identity.supabaseUserId) {
+      setStats(null);
+      setMatches([]);
+      setLedgerError(null);
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setStats(null);
+      setMatches([]);
+      setLedgerError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setLedgerError(null);
+
+    void Promise.all([
+      supabase
+        .from('player_statistics')
+        .select('games_played, games_won, total_points, correct_guesses, decoy_votes_received')
+        .eq('player_id', identity.supabaseUserId)
+        .maybeSingle(),
+      supabase
+        .from('game_players')
+        .select('id, final_score, placement, created_at, games(room_code)')
+        .eq('player_id', identity.supabaseUserId)
+        .order('created_at', { ascending: false })
+        .limit(10),
+    ])
+      .then(([statsRes, matchesRes]) => {
+        if (cancelled) return;
+
+        const errors: string[] = [];
+        if (statsRes.error) {
+          errors.push(`Statistics: ${statsRes.error.message}`);
+          setStats(null);
+        } else {
+          setStats((statsRes.data as PlayerStats | null) ?? null);
         }
+
+        if (matchesRes.error) {
+          errors.push(`Match history: ${matchesRes.error.message}`);
+          setMatches([]);
+        } else if (Array.isArray(matchesRes.data)) {
+          const rows = (matchesRes.data as RawGamePlayerRow[]).map((row) => ({
+            id: row.id,
+            room_code: extractRoomCode(row.games),
+            final_score: row.final_score ?? undefined,
+            placement: row.placement ?? undefined,
+            created_at: row.created_at ?? undefined,
+          }));
+          setMatches(rows);
+        } else {
+          setMatches([]);
+        }
+
+        setLedgerError(errors.length > 0 ? errors.join(' · ') : null);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setStats(null);
+        setMatches([]);
+        setLedgerError(
+          err instanceof Error ? err.message : 'Unable to load your chronicle right now.',
+        );
       });
+
+    return () => {
+      cancelled = true;
+    };
   }, [supabaseEnabled, identity.supabaseUserId]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = displayName.trim();
-    if (!trimmed) return;
+    setProfileError(null);
+    setSavedNotice(false);
 
-    await updateIdentity({ displayName: trimmed, avatarId });
+    const sanitized = sanitizeProfileUsername(displayName);
+    if (!sanitized) {
+      setProfileError('Please enter a display name.');
+      return;
+    }
 
     const supabase = getSupabaseClient();
     if (supabase && identity.supabaseUserId) {
-      await supabase.auth.updateUser({
-        data: { display_name: trimmed, avatar_id: avatarId },
-      });
+      if (sanitized.length < 2) {
+        setProfileError('Display name must be at least 2 characters for a cloud account.');
+        return;
+      }
+
+      const normalizedUsername = normalizeProfileUsername(sanitized);
+      setProfileSaving(true);
+      try {
+        const { error: dbError } = await supabase
+          .from('profiles')
+          .update({
+            username: normalizedUsername,
+            avatar_url: avatarId,
+          })
+          .eq('id', identity.supabaseUserId);
+
+        if (dbError) {
+          const message =
+            dbError.code === '23505'
+              ? 'That display name is already taken. Please choose another.'
+              : dbError.message;
+          setProfileError(message);
+          pushToast(message, 'error');
+          return;
+        }
+
+        const { error: authUpdateError } = await supabase.auth.updateUser({
+          data: { display_name: normalizedUsername, avatar_id: avatarId },
+        });
+
+        if (authUpdateError) {
+          setProfileError(authUpdateError.message);
+          pushToast(authUpdateError.message, 'error');
+          return;
+        }
+
+        await updateIdentity({ displayName: normalizedUsername, avatarId });
+        setDisplayName(normalizedUsername);
+        setSavedNotice(true);
+        pushToast('Profile saved', 'success');
+        setTimeout(() => setSavedNotice(false), 2200);
+      } finally {
+        setProfileSaving(false);
+      }
+      return;
     }
 
+    await updateIdentity({ displayName: sanitized, avatarId });
+    setDisplayName(sanitized);
     setSavedNotice(true);
     pushToast('Profile saved', 'success');
     setTimeout(() => setSavedNotice(false), 2200);
@@ -98,36 +292,152 @@ export default function AccountPage() {
     const supabase = getSupabaseClient();
     if (!supabase) return;
 
+    const trimmedEmail = email.trim();
+    const accountRedirectUrl =
+      typeof window !== 'undefined' ? `${window.location.origin}/account` : undefined;
+
     setAuthLoading(true);
     try {
+      if (authMode === 'reset') {
+        const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
+          redirectTo: accountRedirectUrl,
+        });
+        if (error) {
+          setAuthError(error.message);
+        } else {
+          setAuthMessage(
+            'If an account exists for that email, a password reset link has been sent.',
+          );
+        }
+        return;
+      }
+
       if (authMode === 'signup') {
-        const { error } = await supabase.auth.signUp({
-          email: email.trim(),
+        const initialName = normalizeProfileUsername(
+          displayName || trimmedEmail.split('@')[0] || 'player',
+        );
+        const { data, error } = await supabase.auth.signUp({
+          email: trimmedEmail,
           password,
           options: {
+            emailRedirectTo: accountRedirectUrl,
             data: {
-              display_name: displayName.trim() || email.split('@')[0],
+              display_name: initialName,
               avatar_id: avatarId,
             },
           },
         });
         if (error) {
           setAuthError(error.message);
+        } else if (
+          data.user &&
+          Array.isArray(data.user.identities) &&
+          data.user.identities.length === 0
+        ) {
+          // Supabase returns an obfuscated user with empty identities when email already exists.
+          setPendingConfirmationEmail(null);
+          setAuthError(
+            'An account with this email already exists. Try signing in or resetting your password.',
+          );
+        } else if (data.session) {
+          setPendingConfirmationEmail(null);
+          setAuthMessage('Account created and signed in.');
+          await refreshIdentityFromAuth();
+          pushToast('Account created', 'success');
         } else {
-          setAuthMessage('Account created. Check your email if confirmation is enabled.');
+          setPendingConfirmationEmail(trimmedEmail);
+          setAuthMessage(
+            'Account created. Check your email for the confirmation link before signing in.',
+          );
           await refreshIdentityFromAuth();
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
+          email: trimmedEmail,
           password,
         });
         if (error) {
           setAuthError(error.message);
+          if (/confirm/i.test(error.message)) {
+            setPendingConfirmationEmail(trimmedEmail);
+          }
         } else {
+          setPendingConfirmationEmail(null);
           await refreshIdentityFromAuth();
           pushToast('Signed in', 'success');
         }
+      }
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    const targetEmail = (pendingConfirmationEmail || email).trim();
+    if (!targetEmail) {
+      setAuthError('Enter your email address first to resend confirmation.');
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    setAuthError(null);
+    setAuthMessage(null);
+    setResendLoading(true);
+    try {
+      const accountRedirectUrl =
+        typeof window !== 'undefined' ? `${window.location.origin}/account` : undefined;
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: targetEmail,
+        options: {
+          emailRedirectTo: accountRedirectUrl,
+        },
+      });
+      if (error) {
+        setAuthError(error.message);
+      } else {
+        setPendingConfirmationEmail(targetEmail);
+        setAuthMessage(`Confirmation email resent to ${targetEmail}. Check your inbox.`);
+      }
+    } finally {
+      setResendLoading(false);
+    }
+  };
+
+  const handleUpdatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthMessage(null);
+
+    if (newPassword.length < 6) {
+      setAuthError('New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setAuthError('Passwords do not match.');
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    setAuthLoading(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        setAuthError(error.message);
+      } else {
+        setNewPassword('');
+        setConfirmPassword('');
+        setRecoveryMode(false);
+        if (typeof window !== 'undefined' && (window.location.hash || window.location.search)) {
+          window.history.replaceState(null, '', window.location.pathname);
+        }
+        await refreshIdentityFromAuth();
+        setAuthMessage('Your password has been updated.');
+        pushToast('Password updated', 'success');
       }
     } finally {
       setAuthLoading(false);
@@ -138,14 +448,28 @@ export default function AccountPage() {
     const supabase = getSupabaseClient();
     if (!supabase) return;
     await supabase.auth.signOut();
+    clearLocalIdentityOnSignOut();
     await refreshIdentityFromAuth();
+    setDisplayName('');
+    setAvatarId(DEFAULT_AVATAR_ID);
+    setEmail('');
+    setPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setRecoveryMode(false);
+    setPendingConfirmationEmail(null);
+    setAuthError(null);
+    setAuthMessage(null);
+    setProfileError(null);
+    setStats(null);
     setMatches([]);
+    setLedgerError(null);
     pushToast('Signed out. Playing in guest mode.', 'info');
   };
 
-  const gamesPlayed = matches.length;
-  const wins = matches.filter((m) => m.placement === 1).length;
-  const totalPoints = matches.reduce((sum, m) => sum + (m.final_score ?? 0), 0);
+  const gamesPlayed = stats?.games_played ?? 0;
+  const wins = stats?.games_won ?? 0;
+  const totalPoints = stats?.total_points ?? 0;
   const winRate = gamesPlayed > 0 ? Math.round((wins / gamesPlayed) * 100) : 0;
   const selectedPreset = getAvatarPreset(avatarId);
 
@@ -219,6 +543,15 @@ export default function AccountPage() {
                 )}
               </div>
 
+              {profileError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[#713D46]/45 bg-[#713D46]/10 px-3.5 py-2.5 text-xs font-semibold text-[#50242D]"
+                >
+                  {profileError}
+                </div>
+              )}
+
               <div>
                 <label
                   htmlFor="account-nickname"
@@ -229,10 +562,14 @@ export default function AccountPage() {
                 <input
                   id="account-nickname"
                   type="text"
+                  minLength={identity.supabaseUserId ? 2 : 1}
                   maxLength={24}
                   required
                   value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
+                  onChange={(e) => {
+                    setDisplayName(e.target.value);
+                    setProfileError(null);
+                  }}
                   placeholder="Your tabletop name"
                   className="mt-1.5 w-full rounded-xl border border-[#B69A62]/75 bg-[#FFFBF2] px-4 py-3 text-base font-semibold text-[#2E221A] focus:border-[#713D46] focus:outline-none"
                 />
@@ -285,14 +622,19 @@ export default function AccountPage() {
               <div className="pt-1">
                 <button
                   type="submit"
-                  className="wax-seal-btn inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold cursor-pointer"
+                  disabled={profileSaving}
+                  className="wax-seal-btn inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold disabled:opacity-55 cursor-pointer"
                 >
                   {savedNotice ? (
                     <Check className="h-4 w-4 text-[#EBD191]" />
                   ) : (
                     <Save className="h-4 w-4 text-[#EBD191]" />
                   )}
-                  {savedNotice ? 'Profile inscribed' : 'Save Profile'}
+                  {profileSaving
+                    ? 'Inscribing...'
+                    : savedNotice
+                      ? 'Profile inscribed'
+                      : 'Save Profile'}
                 </button>
               </div>
             </form>
@@ -307,11 +649,64 @@ export default function AccountPage() {
                   </span>
                 </div>
                 <h2 className="mt-1 font-display text-2xl font-bold text-[#172B27]">
-                  {identity.supabaseUserId ? 'Synced Ledger Active' : 'Optional Cloud Account'}
+                  {recoveryMode
+                    ? 'Set New Password'
+                    : identity.supabaseUserId
+                      ? 'Synced Ledger Active'
+                      : 'Optional Cloud Account'}
                 </h2>
 
-                {identity.supabaseUserId ? (
+                {recoveryMode && supabaseEnabled ? (
+                  <form onSubmit={handleUpdatePassword} className="mt-4 space-y-3.5">
+                    {authError && (
+                      <div
+                        role="alert"
+                        className="rounded-xl border border-[#713D46]/45 bg-[#713D46]/10 px-3.5 py-2.5 text-xs font-semibold text-[#50242D]"
+                      >
+                        {authError}
+                      </div>
+                    )}
+                    {authMessage && (
+                      <div className="rounded-xl border border-[#172B27]/35 bg-[#172B27]/10 px-3.5 py-2.5 text-xs font-semibold text-[#172B27]">
+                        {authMessage}
+                      </div>
+                    )}
+
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="New password (min 6 characters)"
+                      className="w-full rounded-xl border border-[#B69A62]/70 bg-[#FFFBF2] px-4 py-2.5 text-sm font-medium text-[#2E221A] focus:border-[#713D46] focus:outline-none"
+                    />
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Confirm new password"
+                      className="w-full rounded-xl border border-[#B69A62]/70 bg-[#FFFBF2] px-4 py-2.5 text-sm font-medium text-[#2E221A] focus:border-[#713D46] focus:outline-none"
+                    />
+
+                    <button
+                      type="submit"
+                      disabled={authLoading}
+                      className="wax-seal-btn w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-bold disabled:opacity-55 cursor-pointer"
+                    >
+                      <KeyRound className="h-4 w-4 text-[#EBD191]" />
+                      {authLoading ? 'Updating Password...' : 'Update Password'}
+                    </button>
+                  </form>
+                ) : identity.supabaseUserId ? (
                   <div className="mt-4 space-y-4">
+                    {authMessage && (
+                      <div className="rounded-xl border border-[#172B27]/35 bg-[#172B27]/10 px-3.5 py-2.5 text-xs font-semibold text-[#172B27]">
+                        {authMessage}
+                      </div>
+                    )}
                     <p className="font-display text-base leading-relaxed text-[#5F4D3E]">
                       Your Chronicler identity and match records are safely preserved across
                       devices.
@@ -341,6 +736,7 @@ export default function AccountPage() {
                         onClick={() => {
                           setAuthMode('login');
                           setAuthError(null);
+                          setAuthMessage(null);
                         }}
                         className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold cursor-pointer transition ${
                           authMode === 'login'
@@ -356,6 +752,7 @@ export default function AccountPage() {
                         onClick={() => {
                           setAuthMode('signup');
                           setAuthError(null);
+                          setAuthMessage(null);
                         }}
                         className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold cursor-pointer transition ${
                           authMode === 'signup'
@@ -369,7 +766,10 @@ export default function AccountPage() {
                     </div>
 
                     {authError && (
-                      <div className="rounded-xl border border-[#713D46]/45 bg-[#713D46]/10 px-3.5 py-2.5 text-xs font-semibold text-[#50242D]">
+                      <div
+                        role="alert"
+                        className="rounded-xl border border-[#713D46]/45 bg-[#713D46]/10 px-3.5 py-2.5 text-xs font-semibold text-[#50242D]"
+                      >
                         {authError}
                       </div>
                     )}
@@ -387,15 +787,18 @@ export default function AccountPage() {
                       placeholder="Email address"
                       className="w-full rounded-xl border border-[#B69A62]/70 bg-[#FFFBF2] px-4 py-2.5 text-sm font-medium text-[#2E221A] focus:border-[#713D46] focus:outline-none"
                     />
-                    <input
-                      type="password"
-                      required
-                      minLength={6}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Password (min 6 characters)"
-                      className="w-full rounded-xl border border-[#B69A62]/70 bg-[#FFFBF2] px-4 py-2.5 text-sm font-medium text-[#2E221A] focus:border-[#713D46] focus:outline-none"
-                    />
+
+                    {authMode !== 'reset' && (
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Password (min 6 characters)"
+                        className="w-full rounded-xl border border-[#B69A62]/70 bg-[#FFFBF2] px-4 py-2.5 text-sm font-medium text-[#2E221A] focus:border-[#713D46] focus:outline-none"
+                      />
+                    )}
 
                     <button
                       type="submit"
@@ -406,15 +809,76 @@ export default function AccountPage() {
                         ? 'Consulting Archive...'
                         : authMode === 'login'
                           ? 'Sign In'
-                          : 'Create Account'}
+                          : authMode === 'signup'
+                            ? 'Create Account'
+                            : 'Send Reset Link'}
                     </button>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">
+                      {authMode === 'reset' ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthMode('login');
+                            setAuthError(null);
+                            setAuthMessage(null);
+                          }}
+                          className="font-semibold text-[#713D46] hover:text-[#172B27] underline cursor-pointer"
+                        >
+                          Back to Sign In
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthMode('reset');
+                            setAuthError(null);
+                            setAuthMessage(null);
+                          }}
+                          className="font-semibold text-[#713D46] hover:text-[#172B27] underline cursor-pointer"
+                        >
+                          Forgot password?
+                        </button>
+                      )}
+
+                      {(pendingConfirmationEmail || authMode === 'signup' || authError) && (
+                        <button
+                          type="button"
+                          onClick={handleResendConfirmation}
+                          disabled={resendLoading}
+                          className="inline-flex items-center gap-1 font-semibold text-[#172B27] hover:text-[#713D46] underline disabled:opacity-55 cursor-pointer"
+                        >
+                          <Mail className="h-3 w-3" />
+                          {resendLoading ? 'Resending...' : 'Resend confirmation'}
+                        </button>
+                      )}
+                    </div>
+
+                    {authMode === 'signup' && (
+                      <p className="font-display text-xs text-[#5F4D3E]">
+                        By creating an account, you agree to our{' '}
+                        <Link
+                          href="/privacy"
+                          className="font-semibold text-[#713D46] underline hover:text-[#172B27]"
+                        >
+                          Privacy Policy
+                        </Link>
+                        .
+                      </p>
+                    )}
                   </form>
                 )}
               </div>
 
               <p className="mt-6 font-display text-xs text-[#5F4D3E] border-t border-[#C6A76C]/50 pt-3">
                 Accounts are always optional — you can host or join any table immediately as a
-                guest.
+                guest.{' '}
+                <Link
+                  href="/privacy"
+                  className="font-semibold text-[#713D46] underline hover:text-[#172B27]"
+                >
+                  Privacy Policy
+                </Link>
               </p>
             </div>
           </div>
@@ -451,6 +915,15 @@ export default function AccountPage() {
             <span className="font-display text-xs text-[#5F4D3E]">Last 10 Chapters</span>
           </div>
 
+          {ledgerError && (
+            <div
+              role="alert"
+              className="mb-4 rounded-xl border border-[#713D46]/45 bg-[#713D46]/10 px-4 py-3 text-xs font-semibold text-[#50242D]"
+            >
+              Could not load your cloud archive: {ledgerError}
+            </div>
+          )}
+
           {matches.length === 0 ? (
             <div className="flex items-center gap-3.5 rounded-2xl border border-[#C6A76C]/60 bg-[#FFFBF2]/90 p-5">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#B69A62]/65 bg-[#202A46] text-[#EBD191]">
@@ -477,11 +950,14 @@ export default function AccountPage() {
                       <p className="font-display font-bold text-[#172B27]">
                         {m.placement === 1 ? 'Chapter Victor' : `Finished #${m.placement ?? '—'}`}
                       </p>
-                      {m.created_at && (
-                        <p className="font-display text-xs text-[#5F4D3E]">
-                          {new Date(m.created_at).toLocaleDateString()}
-                        </p>
-                      )}
+                      <p className="font-display text-xs text-[#5F4D3E]">
+                        {[
+                          m.room_code ? `Table ${m.room_code}` : null,
+                          m.created_at ? new Date(m.created_at).toLocaleDateString() : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
                     </div>
                   </div>
                   <span className="font-code text-sm font-bold text-[#713D46]">

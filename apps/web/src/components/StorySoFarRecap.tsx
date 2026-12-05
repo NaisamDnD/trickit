@@ -73,6 +73,7 @@ export function StorySoFarRecap({
                 <div className="w-[82px] sm:w-24 shrink-0">
                   <CardTile
                     cardId={entry.storytellerCardId}
+                    cardLabel={`Chapter ${entry.roundNumber} Storyteller card`}
                     variant="thumbnail"
                     interactive={false}
                     featuredFrame

@@ -9,6 +9,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { MotionConfig } from 'framer-motion';
 import { io, type Socket } from 'socket.io-client';
 import type {
   AckResponse,
@@ -30,6 +31,7 @@ import {
   loadLocalIdentity,
   saveLocalIdentity,
   saveRoomReconnectToken,
+  syncIdentityForAuthChange,
   syncIdentityWithSupabase,
   type PlayerIdentity,
 } from './identity';
@@ -42,6 +44,15 @@ import {
   stopBackgroundMusic,
   syncBackgroundMusic,
 } from './music';
+import { safeLocalStorageGet, safeLocalStorageSet } from './storage';
+import { ACK_TIMEOUT_MS, CONNECTION_LOST_ERROR, emitWithAck } from './socket-ack';
+import {
+  resolveRoomGoneFromAutoRejoinFailure,
+  resolveRoomGoneFromError,
+  resolveRoomGoneFromKick,
+  type RoomGoneResolution,
+  type RoomTerminalState,
+} from './room-terminal';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
@@ -75,6 +86,9 @@ interface GameContextValue {
   preferences: UserPreferences;
   lastError: string | null;
   toasts: ToastNotice[];
+  roomTerminalState: RoomTerminalState | null;
+  clearRoomTerminalState: () => void;
+  takeOverRoom: (roomCode: string) => Promise<AckResponse<SessionJoinResult>>;
   kickedReason: string | null;
   clearKickedReason: () => void;
   dismissError: () => void;
@@ -125,7 +139,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const [identityLoaded, setIdentityLoaded] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
-  const [kickedReason, setKickedReason] = useState<string | null>(null);
+  const [roomTerminalState, setRoomTerminalState] = useState<RoomTerminalState | null>(null);
 
   const [preferences, setPreferences] = useState<UserPreferences>({
     muted: false,
@@ -144,16 +158,35 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     }, 3600);
   }, []);
 
+  /**
+   * Single central handler whenever the active room session ends or cannot be recovered
+   * (auto-rejoin failure, ROOM_NOT_FOUND, ROOM_EXPIRED, SERVER_RESTARTING, SESSION_SUPERSEDED, kicked).
+   */
+  const handleRoomGone = useCallback(
+    (resolution: RoomGoneResolution, toastMessage?: string) => {
+      const codeToClear = resolution.terminal.roomCode ?? activeRoomCodeRef.current;
+      if (resolution.clearReconnectToken && codeToClear) {
+        clearRoomReconnectToken(codeToClear);
+      }
+      activeRoomCodeRef.current = null;
+      prevPhaseRef.current = null;
+      prevPlayerCountRef.current = 0;
+      setGameState(null);
+      setChatMessages([]);
+      setRoomTerminalState(resolution.terminal);
+      if (toastMessage) {
+        pushToast(toastMessage, 'error');
+      }
+    },
+    [pushToast],
+  );
+
   // Load persisted preferences, card manifest, and Supabase identity on mount
   useEffect(() => {
     const sound = getSoundSettings();
     const music = getMusicSettings();
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      window.localStorage.getItem(STORAGE_KEY_REDUCED_MOTION) === 'true';
-    const highContrast =
-      typeof window !== 'undefined' &&
-      window.localStorage.getItem(STORAGE_KEY_HIGH_CONTRAST) === 'true';
+    const reducedMotion = safeLocalStorageGet(STORAGE_KEY_REDUCED_MOTION) === 'true';
+    const highContrast = safeLocalStorageGet(STORAGE_KEY_HIGH_CONTRAST) === 'true';
 
     setPreferences({
       muted: sound.muted,
@@ -171,17 +204,26 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       document.documentElement.dataset.highContrast = String(highContrast);
     }
 
-    void loadCardManifest().catch(() => {});
-
+    let active = true;
     void syncIdentityWithSupabase().then((synced) => {
+      if (!active) return;
       setIdentity(synced);
       setIdentityLoaded(true);
     });
 
     return () => {
+      active = false;
       stopBackgroundMusic();
     };
   }, []);
+
+  // Defer card manifest fetch until a room session is active (F10).
+  const hasActiveRoom = gameState !== null;
+  useEffect(() => {
+    if (hasActiveRoom) {
+      void loadCardManifest().catch(() => {});
+    }
+  }, [hasActiveRoom]);
 
   const updatePreferences = useCallback((updates: Partial<UserPreferences>) => {
     setPreferences((prev) => {
@@ -189,10 +231,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       setSoundSettings({ muted: next.muted, volume: next.volume });
       setMusicSettings({ enabled: next.musicEnabled, volume: next.musicVolume });
       syncBackgroundMusic({ enabled: next.musicEnabled, volume: next.musicVolume });
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(STORAGE_KEY_REDUCED_MOTION, String(next.reducedMotion));
-        window.localStorage.setItem(STORAGE_KEY_HIGH_CONTRAST, String(next.highContrast));
-      }
+      safeLocalStorageSet(STORAGE_KEY_REDUCED_MOTION, String(next.reducedMotion));
+      safeLocalStorageSet(STORAGE_KEY_HIGH_CONTRAST, String(next.highContrast));
       if (typeof document !== 'undefined') {
         document.documentElement.dataset.reducedMotion = String(next.reducedMotion);
         document.documentElement.dataset.highContrast = String(next.highContrast);
@@ -203,8 +243,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   // Initialize single Socket.IO connection
   useEffect(() => {
+    let active = true;
     const socketUrl = getServerUrl();
-    const localId = loadLocalIdentity();
 
     const socket: TypedSocket = io(socketUrl, {
       transports: ['websocket', 'polling'],
@@ -214,15 +254,17 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       reconnectionDelay: 800,
       reconnectionDelayMax: 5000,
       // Read on every (re)connect so the server always verifies the current, unexpired sign-in.
+      // Read per (re)connect: sign-out rotates the player token and the session can change.
       auth: (cb) => {
+        const playerToken = loadLocalIdentity().playerToken;
         const supabase = getSupabaseClient();
         if (!supabase) {
-          cb({ playerToken: localId.playerToken });
+          cb({ playerToken });
           return;
         }
         void supabase.auth.getSession().then(
-          ({ data }) => cb({ playerToken: localId.playerToken, accessToken: data.session?.access_token }),
-          () => cb({ playerToken: localId.playerToken }),
+          ({ data }) => cb({ playerToken, accessToken: data.session?.access_token }),
+          () => cb({ playerToken }),
         );
       },
     });
@@ -230,12 +272,13 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     socketRef.current = socket;
 
     socket.on('connect', () => {
+      if (!active) return;
       setConnectionStatus('connected');
       setLastError(null);
 
       // Refresh public room list on connect
-      socket.emit('room:list_public', (res) => {
-        if (res.ok) setPublicRooms(res.data);
+      void emitWithAck<PublicRoomSummary[]>(socket, 'room:list_public').then((res) => {
+        if (active && res.ok) setPublicRooms(res.data);
       });
 
       // Attempt automatic rejoin if we were in a room before disconnect
@@ -243,44 +286,63 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       if (currentRoomCode) {
         const reconnectToken = getRoomReconnectToken(currentRoomCode);
         const idNow = loadLocalIdentity();
-        if (reconnectToken && idNow.displayName) {
-          socket.emit(
-            'room:join',
-            {
-              roomCode: currentRoomCode,
-              playerName: idNow.displayName,
-              avatar: idNow.avatarId,
-              reconnectToken,
-            },
-            (res) => {
-              if (res.ok) {
-                saveRoomReconnectToken(res.data.roomCode, res.data.reconnectToken);
-                setGameState(res.data.state);
-              }
-            },
+        if (!reconnectToken || !idNow.displayName) {
+          handleRoomGone(
+            resolveRoomGoneFromAutoRejoinFailure(
+              undefined,
+              'Your table session expired. Please rejoin the table.',
+              currentRoomCode,
+            ),
           );
+          return;
         }
+
+        void emitWithAck<SessionJoinResult>(socket, 'room:join', {
+          roomCode: currentRoomCode,
+          playerName: idNow.displayName,
+          avatar: idNow.avatarId,
+          reconnectToken,
+        }).then((res) => {
+          if (!active) return;
+          if (res.ok) {
+            saveRoomReconnectToken(res.data.roomCode, res.data.reconnectToken);
+            activeRoomCodeRef.current = res.data.roomCode;
+            setRoomTerminalState(null);
+            setGameState(res.data.state);
+          } else {
+            handleRoomGone(
+              resolveRoomGoneFromAutoRejoinFailure(res.code, res.error, currentRoomCode),
+              res.error,
+            );
+          }
+        });
       }
     });
 
     socket.on('disconnect', () => {
+      if (!active) return;
       setConnectionStatus('disconnected');
     });
 
     socket.io.on('reconnect_attempt', () => {
+      if (!active) return;
       setConnectionStatus('reconnecting');
     });
 
     socket.io.on('reconnect_error', () => {
+      if (!active) return;
       setConnectionStatus('reconnecting');
     });
 
     socket.on('connect_error', () => {
+      if (!active) return;
       setConnectionStatus('reconnecting');
     });
 
     socket.on('game:state', (state) => {
+      if (!active) return;
       activeRoomCodeRef.current = state.roomCode;
+      setRoomTerminalState(null);
 
       // Play contextual tabletop sounds on meaningful transitions
       const prevPhase = prevPhaseRef.current;
@@ -311,14 +373,14 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       }
       prevPlayerCountRef.current = state.players.length;
 
-      // Preload hand & revealed card artwork
+      // Preload hand & revealed card artwork using thumbnails for grids
       if (state.myHand.length > 0) {
-        preloadCards(state.myHand, 'optimized');
+        preloadCards(state.myHand, 'thumbnail');
       }
       if (state.revealedSubmissions.length > 0) {
         preloadCards(
           state.revealedSubmissions.map((s) => s.cardId),
-          'optimized',
+          'thumbnail',
         );
       }
 
@@ -326,57 +388,76 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     });
 
     socket.on('room:public_list', (rooms) => {
+      if (!active) return;
       setPublicRooms(rooms);
     });
 
+    // Server rotates reconnectToken on every reattach; always persist the latest token.
     socket.on('player:session', (payload) => {
+      if (!active) return;
       saveRoomReconnectToken(payload.roomCode, payload.reconnectToken);
       activeRoomCodeRef.current = payload.roomCode;
     });
 
     socket.on('chat:message', (message) => {
+      if (!active) return;
       setChatMessages((prev) => [...prev.slice(-149), message]);
     });
 
     socket.on('room:kicked', (payload) => {
-      if (activeRoomCodeRef.current) {
-        clearRoomReconnectToken(activeRoomCodeRef.current);
-      }
-      activeRoomCodeRef.current = null;
-      setGameState(null);
-      setChatMessages([]);
-      setKickedReason(payload.reason || 'You were removed from the room by the host.');
-      pushToast(payload.reason || 'Removed from room', 'error');
+      if (!active) return;
+      handleRoomGone(
+        resolveRoomGoneFromKick(payload.reason, activeRoomCodeRef.current),
+        payload.reason || 'Removed from room',
+      );
     });
 
     socket.on('room:error', (payload) => {
+      if (!active) return;
+      const roomGone = resolveRoomGoneFromError(
+        payload.code,
+        payload.message,
+        activeRoomCodeRef.current,
+      );
+      if (roomGone && (activeRoomCodeRef.current || payload.code === 'SESSION_SUPERSEDED')) {
+        handleRoomGone(roomGone, payload.message);
+        return;
+      }
       setLastError(payload.message);
       pushToast(payload.message, 'error');
     });
 
-    // Reconnect when the signed-in user changes so the server picks up the new identity. Supabase
-    // re-emits SIGNED_IN on tab focus, so compare user ids rather than reacting to events.
+    // Re-sync identity and reconnect when the signed-in Supabase user changes.
+    // Supabase re-emits SIGNED_IN on tab focus, so compare user ids rather than reacting to events.
     let authUserId: string | null | undefined;
-    const authListener = getSupabaseClient()?.auth.onAuthStateChange((_event, session) => {
+    const authListener = getSupabaseClient()?.auth.onAuthStateChange((event, session) => {
       const nextUserId = session?.user.id ?? null;
-      if (authUserId !== undefined && nextUserId !== authUserId) {
+      const userChanged = authUserId !== undefined && nextUserId !== authUserId;
+      if (userChanged || event === 'USER_UPDATED') {
+        void syncIdentityForAuthChange(event, nextUserId).then((synced) => {
+          if (active) setIdentity(synced);
+        });
+      }
+      if (userChanged) {
         socket.disconnect().connect();
       }
       authUserId = nextUserId;
     });
 
     return () => {
+      active = false;
       authListener?.data.subscription.unsubscribe();
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [pushToast]);
+  }, [handleRoomGone, pushToast]);
 
   // Flag slow connections (e.g. Render free-tier cold start) once disconnected/connecting exceeds ~3s.
-  // Depends only on `isConnected` so connecting -> reconnecting transitions do not reset the timer.
+  // Suppressed while a terminal room state is active (e.g. SESSION_SUPERSEDED after server disconnect).
   const isConnected = connectionStatus === 'connected';
+  const hasTerminalRoomState = roomTerminalState !== null;
   useEffect(() => {
-    if (isConnected) {
+    if (isConnected || hasTerminalRoomState) {
       setIsSlowConnecting(false);
       return;
     }
@@ -388,7 +469,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     return () => {
       window.clearTimeout(timer);
     };
-  }, [isConnected]);
+  }, [isConnected, hasTerminalRoomState]);
 
   const waitForConnection = useCallback((signal?: AbortSignal): Promise<boolean> => {
     const socket = socketRef.current;
@@ -429,7 +510,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       // If currently in a room, sync profile over socket too
       const socket = socketRef.current;
       if (socket && socket.connected && activeRoomCodeRef.current) {
-        socket.emit('player:update_profile', {
+        void emitWithAck<void>(socket, 'player:update_profile', {
           playerName: updates.displayName,
           avatar: updates.avatarId,
         });
@@ -446,7 +527,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const ensureSocket = useCallback((): TypedSocket | null => {
     const s = socketRef.current;
     if (!s || !s.connected) {
-      setLastError('Not connected to game server. Reconnecting...');
+      setLastError(CONNECTION_LOST_ERROR);
       return null;
     }
     return s;
@@ -458,7 +539,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       overrides?: { playerName?: string; avatar?: string },
     ): Promise<AckResponse<SessionJoinResult>> => {
       const socket = ensureSocket();
-      if (!socket) return { ok: false, error: 'Not connected to game server.' };
+      if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
 
       const playerName = (overrides?.playerName ?? identity.displayName).trim();
       const avatar = overrides?.avatar ?? identity.avatarId;
@@ -469,23 +550,26 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       saveLocalIdentity({ displayName: playerName, avatarId: avatar });
       setIdentity((prev) => ({ ...prev, displayName: playerName, avatarId: avatar }));
 
-      return new Promise((resolve) => {
-        socket.emit('room:create', { playerName, avatar, settings }, (res) => {
-          if (res.ok) {
-            saveRoomReconnectToken(res.data.roomCode, res.data.reconnectToken);
-            activeRoomCodeRef.current = res.data.roomCode;
-            prevPhaseRef.current = res.data.state.phase;
-            prevPlayerCountRef.current = res.data.state.players.length;
-            setChatMessages([]);
-            setGameState(res.data.state);
-            setLastError(null);
-            playSound('playerJoin');
-          } else {
-            setLastError(res.error);
-          }
-          resolve(res);
-        });
+      const res = await emitWithAck<SessionJoinResult>(socket, 'room:create', {
+        playerName,
+        avatar,
+        settings,
       });
+
+      if (res.ok) {
+        saveRoomReconnectToken(res.data.roomCode, res.data.reconnectToken);
+        activeRoomCodeRef.current = res.data.roomCode;
+        prevPhaseRef.current = res.data.state.phase;
+        prevPlayerCountRef.current = res.data.state.players.length;
+        setChatMessages([]);
+        setRoomTerminalState(null);
+        setGameState(res.data.state);
+        setLastError(null);
+        playSound('playerJoin');
+      } else {
+        setLastError(res.error);
+      }
+      return res;
     },
     [ensureSocket, identity.avatarId, identity.displayName],
   );
@@ -496,7 +580,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       overrides?: { playerName?: string; avatar?: string },
     ): Promise<AckResponse<SessionJoinResult>> => {
       const socket = ensureSocket();
-      if (!socket) return { ok: false, error: 'Not connected to game server.' };
+      if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
 
       const normalizedCode = roomCode.trim().toUpperCase();
       const playerName = (overrides?.playerName ?? identity.displayName).trim();
@@ -510,34 +594,61 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
       const reconnectToken = getRoomReconnectToken(normalizedCode);
 
-      return new Promise((resolve) => {
-        socket.emit(
-          'room:join',
-          {
-            roomCode: normalizedCode,
-            playerName,
-            avatar,
-            reconnectToken,
-          },
-          (res) => {
-            if (res.ok) {
-              saveRoomReconnectToken(res.data.roomCode, res.data.reconnectToken);
-              activeRoomCodeRef.current = res.data.roomCode;
-              prevPhaseRef.current = res.data.state.phase;
-              prevPlayerCountRef.current = res.data.state.players.length;
-              setChatMessages([]);
-              setGameState(res.data.state);
-              setLastError(null);
-              playSound('playerJoin');
-            } else {
-              setLastError(res.error);
-            }
-            resolve(res);
-          },
-        );
+      const res = await emitWithAck<SessionJoinResult>(socket, 'room:join', {
+        roomCode: normalizedCode,
+        playerName,
+        avatar,
+        reconnectToken,
       });
+
+      if (res.ok) {
+        saveRoomReconnectToken(res.data.roomCode, res.data.reconnectToken);
+        activeRoomCodeRef.current = res.data.roomCode;
+        prevPhaseRef.current = res.data.state.phase;
+        prevPlayerCountRef.current = res.data.state.players.length;
+        setChatMessages([]);
+        setRoomTerminalState(null);
+        setGameState(res.data.state);
+        setLastError(null);
+        playSound('playerJoin');
+      } else {
+        setLastError(res.error);
+      }
+      return res;
     },
     [ensureSocket, identity.avatarId, identity.displayName],
+  );
+
+  const takeOverRoom = useCallback(
+    async (roomCode: string): Promise<AckResponse<SessionJoinResult>> => {
+      const socket = socketRef.current;
+      if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
+
+      setRoomTerminalState(null);
+
+      // Server-initiated disconnect on SESSION_SUPERSEDED does not auto-reconnect; reconnect explicitly.
+      if (!socket.connected) {
+        setConnectionStatus('connecting');
+        socket.connect();
+        const ac = new AbortController();
+        const timer = window.setTimeout(() => ac.abort(), ACK_TIMEOUT_MS);
+        const connected = await waitForConnection(ac.signal);
+        window.clearTimeout(timer);
+        if (!connected) {
+          return { ok: false, error: CONNECTION_LOST_ERROR };
+        }
+      }
+
+      const res = await joinRoom(roomCode);
+      if (!res.ok) {
+        handleRoomGone(
+          resolveRoomGoneFromAutoRejoinFailure(res.code, res.error, roomCode),
+          res.error,
+        );
+      }
+      return res;
+    },
+    [handleRoomGone, joinRoom, waitForConnection],
   );
 
   const leaveRoom = useCallback(async (): Promise<AckResponse<void>> => {
@@ -547,91 +658,76 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     activeRoomCodeRef.current = null;
     prevPhaseRef.current = null;
     prevPlayerCountRef.current = 0;
+    setRoomTerminalState(null);
     setGameState(null);
     setChatMessages([]);
 
     if (!socket || !socket.connected) {
       return { ok: true, data: undefined };
     }
-    return new Promise((resolve) => {
-      socket.emit('room:leave', (res) => {
-        resolve(res ?? { ok: true, data: undefined });
-      });
-    });
+    return emitWithAck<void>(socket, 'room:leave');
   }, []);
 
   const refreshPublicRooms = useCallback(async (): Promise<PublicRoomSummary[]> => {
     const socket = socketRef.current;
     if (!socket || !socket.connected) return publicRooms;
-    return new Promise((resolve) => {
-      socket.emit('room:list_public', (res) => {
-        if (res.ok) {
-          setPublicRooms(res.data);
-          resolve(res.data);
-        } else {
-          resolve(publicRooms);
-        }
-      });
-    });
+    const res = await emitWithAck<PublicRoomSummary[]>(socket, 'room:list_public');
+    if (res.ok) {
+      setPublicRooms(res.data);
+      return res.data;
+    }
+    return publicRooms;
   }, [publicRooms]);
 
   const setReady = useCallback(
     async (isReady: boolean): Promise<AckResponse<void>> => {
       const socket = ensureSocket();
-      if (!socket) return { ok: false, error: 'Not connected.' };
-      return new Promise((resolve) => {
-        socket.emit('room:ready', { isReady }, (res) => {
-          if (res?.ok) playSound('cardSelect');
-          resolve(res ?? { ok: true, data: undefined });
-        });
-      });
+      if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
+      const res = await emitWithAck<void>(socket, 'room:ready', { isReady });
+      if (res.ok) {
+        playSound('cardSelect');
+      } else {
+        pushToast(res.error, 'error');
+      }
+      return res;
     },
-    [ensureSocket],
+    [ensureSocket, pushToast],
   );
 
   const updateSettings = useCallback(
     async (settings: UpdateSettingsPayload): Promise<AckResponse<void>> => {
       const socket = ensureSocket();
-      if (!socket) return { ok: false, error: 'Not connected.' };
-      return new Promise((resolve) => {
-        socket.emit('room:update_settings', settings, (res) => {
-          if (res && !res.ok) pushToast(res.error, 'error');
-          resolve(res ?? { ok: true, data: undefined });
-        });
-      });
+      if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
+      const res = await emitWithAck<void>(socket, 'room:update_settings', settings);
+      if (!res.ok) pushToast(res.error, 'error');
+      return res;
     },
     [ensureSocket, pushToast],
   );
 
   const startGame = useCallback(async (): Promise<AckResponse<void>> => {
     const socket = ensureSocket();
-    if (!socket) return { ok: false, error: 'Not connected.' };
-    return new Promise((resolve) => {
-      socket.emit('room:start_game', (res) => {
-        if (res?.ok) {
-          playSound('cardReveal');
-        } else if (res && !res.ok) {
-          pushToast(res.error, 'error');
-        }
-        resolve(res ?? { ok: true, data: undefined });
-      });
-    });
+    if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
+    const res = await emitWithAck<void>(socket, 'room:start_game');
+    if (res.ok) {
+      playSound('cardReveal');
+    } else {
+      pushToast(res.error, 'error');
+    }
+    return res;
   }, [ensureSocket, pushToast]);
 
   const submitClue = useCallback(
     async (cardId: string, clue: string): Promise<AckResponse<void>> => {
       const socket = ensureSocket();
-      if (!socket) return { ok: false, error: 'Not connected.' };
-      return new Promise((resolve) => {
-        socket.emit('game:submit_clue', { cardId, clue }, (res) => {
-          if (res?.ok) {
-            playSound('cardSubmit');
-          } else if (res && !res.ok) {
-            pushToast(res.error, 'error');
-          }
-          resolve(res ?? { ok: true, data: undefined });
-        });
-      });
+      if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
+      const res = await emitWithAck<void>(socket, 'game:submit_clue', { cardId, clue });
+      if (res.ok) {
+        playSound('cardSubmit');
+      } else {
+        pushToast(res.error, 'error');
+      }
+      return res;
     },
     [ensureSocket, pushToast],
   );
@@ -639,17 +735,14 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const submitCards = useCallback(
     async (cardIds: string[]): Promise<AckResponse<void>> => {
       const socket = ensureSocket();
-      if (!socket) return { ok: false, error: 'Not connected.' };
-      return new Promise((resolve) => {
-        socket.emit('game:submit_cards', { cardIds }, (res) => {
-          if (res?.ok) {
-            playSound('cardSubmit');
-          } else if (res && !res.ok) {
-            pushToast(res.error, 'error');
-          }
-          resolve(res ?? { ok: true, data: undefined });
-        });
-      });
+      if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
+      const res = await emitWithAck<void>(socket, 'game:submit_cards', { cardIds });
+      if (res.ok) {
+        playSound('cardSubmit');
+      } else {
+        pushToast(res.error, 'error');
+      }
+      return res;
     },
     [ensureSocket, pushToast],
   );
@@ -657,94 +750,76 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const castVote = useCallback(
     async (submissionId: string): Promise<AckResponse<void>> => {
       const socket = ensureSocket();
-      if (!socket) return { ok: false, error: 'Not connected.' };
-      return new Promise((resolve) => {
-        socket.emit('game:cast_vote', { submissionId }, (res) => {
-          if (res?.ok) {
-            playSound('vote');
-          } else if (res && !res.ok) {
-            pushToast(res.error, 'error');
-          }
-          resolve(res ?? { ok: true, data: undefined });
-        });
-      });
+      if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
+      const res = await emitWithAck<void>(socket, 'game:cast_vote', { submissionId });
+      if (res.ok) {
+        playSound('vote');
+      } else {
+        pushToast(res.error, 'error');
+      }
+      return res;
     },
     [ensureSocket, pushToast],
   );
 
   const nextRound = useCallback(async (): Promise<AckResponse<void>> => {
     const socket = ensureSocket();
-    if (!socket) return { ok: false, error: 'Not connected.' };
-    return new Promise((resolve) => {
-      socket.emit('game:next_round', { roomId: gameState?.roomId }, (res) => {
-        if (res?.ok) {
-          playSound('cardSelect');
-        } else if (res && !res.ok) {
-          pushToast(res.error, 'error');
-        }
-        resolve(res ?? { ok: true, data: undefined });
-      });
-    });
+    if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
+    const res = await emitWithAck<void>(socket, 'game:next_round', { roomId: gameState?.roomId });
+    if (res.ok) {
+      playSound('cardSelect');
+    } else {
+      pushToast(res.error, 'error');
+    }
+    return res;
   }, [ensureSocket, gameState?.roomId, pushToast]);
 
   const playAgain = useCallback(async (): Promise<AckResponse<void>> => {
     const socket = ensureSocket();
-    if (!socket) return { ok: false, error: 'Not connected.' };
-    return new Promise((resolve) => {
-      socket.emit('game:play_again', { roomId: gameState?.roomId }, (res) => {
-        if (res?.ok) {
-          playSound('cardReveal');
-        } else if (res && !res.ok) {
-          pushToast(res.error, 'error');
-        }
-        resolve(res ?? { ok: true, data: undefined });
-      });
-    });
+    if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
+    const res = await emitWithAck<void>(socket, 'game:play_again', { roomId: gameState?.roomId });
+    if (res.ok) {
+      playSound('cardReveal');
+    } else {
+      pushToast(res.error, 'error');
+    }
+    return res;
   }, [ensureSocket, gameState?.roomId, pushToast]);
 
   const kickPlayer = useCallback(
     async (targetPlayerId: string): Promise<AckResponse<void>> => {
       const socket = ensureSocket();
-      if (!socket) return { ok: false, error: 'Not connected.' };
-      return new Promise((resolve) => {
-        socket.emit('room:kick', { targetPlayerId }, (res) => {
-          if (res?.ok) {
-            pushToast('Player removed from room.', 'info');
-          } else if (res && !res.ok) {
-            pushToast(res.error, 'error');
-          }
-          resolve(res ?? { ok: true, data: undefined });
-        });
-      });
+      if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
+      const res = await emitWithAck<void>(socket, 'room:kick', { targetPlayerId });
+      if (res.ok) {
+        pushToast('Player removed from room.', 'info');
+      } else {
+        pushToast(res.error, 'error');
+      }
+      return res;
     },
     [ensureSocket, pushToast],
   );
 
   const addBot = useCallback(async (): Promise<AckResponse<void>> => {
     const socket = ensureSocket();
-    if (!socket) return { ok: false, error: 'Not connected.' };
-    return new Promise((resolve) => {
-      socket.emit('host:add_bot', {}, (res) => {
-        if (res && !res.ok) {
-          pushToast(res.error, 'error');
-        }
-        resolve(res ?? { ok: true, data: undefined });
-      });
-    });
+    if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
+    const res = await emitWithAck<void>(socket, 'host:add_bot', {});
+    if (!res.ok) {
+      pushToast(res.error, 'error');
+    }
+    return res;
   }, [ensureSocket, pushToast]);
 
   const removeBot = useCallback(
     async (playerId: string): Promise<AckResponse<void>> => {
       const socket = ensureSocket();
-      if (!socket) return { ok: false, error: 'Not connected.' };
-      return new Promise((resolve) => {
-        socket.emit('host:remove_bot', { playerId }, (res) => {
-          if (res && !res.ok) {
-            pushToast(res.error, 'error');
-          }
-          resolve(res ?? { ok: true, data: undefined });
-        });
-      });
+      if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
+      const res = await emitWithAck<void>(socket, 'host:remove_bot', { playerId });
+      if (!res.ok) {
+        pushToast(res.error, 'error');
+      }
+      return res;
     },
     [ensureSocket, pushToast],
   );
@@ -752,19 +827,17 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const sendChat = useCallback(
     async (text: string): Promise<AckResponse<void>> => {
       const socket = ensureSocket();
-      if (!socket) return { ok: false, error: 'Not connected.' };
-      return new Promise((resolve) => {
-        socket.emit('chat:send', { text }, (res) => {
-          if (res && !res.ok) pushToast(res.error, 'error');
-          resolve(res ?? { ok: true, data: undefined });
-        });
-      });
+      if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
+      const res = await emitWithAck<void>(socket, 'chat:send', { text });
+      if (!res.ok) pushToast(res.error, 'error');
+      return res;
     },
     [ensureSocket, pushToast],
   );
 
   const dismissError = useCallback(() => setLastError(null), []);
-  const clearKickedReason = useCallback(() => setKickedReason(null), []);
+  const clearRoomTerminalState = useCallback(() => setRoomTerminalState(null), []);
+  const kickedReason = roomTerminalState?.kind === 'kicked' ? roomTerminalState.message : null;
 
   const value = useMemo<GameContextValue>(
     () => ({
@@ -779,8 +852,11 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       preferences,
       lastError,
       toasts,
+      roomTerminalState,
+      clearRoomTerminalState,
+      takeOverRoom,
       kickedReason,
-      clearKickedReason,
+      clearKickedReason: clearRoomTerminalState,
       dismissError,
       pushToast,
       updateIdentity,
@@ -815,8 +891,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       preferences,
       lastError,
       toasts,
+      roomTerminalState,
+      clearRoomTerminalState,
+      takeOverRoom,
       kickedReason,
-      clearKickedReason,
       dismissError,
       pushToast,
       updateIdentity,
@@ -843,33 +921,35 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <GameContext.Provider value={value}>
-      {children}
+      <MotionConfig reducedMotion={preferences.reducedMotion ? 'always' : 'user'}>
+        {children}
 
-      {/* Toast Stack */}
-      {toasts.length > 0 && (
-        <div
-          className="fixed z-50 flex flex-col gap-2 max-w-xs sm:max-w-sm pointer-events-none"
-          style={{
-            bottom: 'calc(1.25rem + env(safe-area-inset-bottom))',
-            right: 'calc(1rem + env(safe-area-inset-right))',
-          }}
-        >
-          {toasts.map((toast) => (
-            <div
-              key={toast.id}
-              className={`pointer-events-auto rounded-2xl border px-4 py-2.5 text-sm font-medium shadow-panel backdrop-blur-sm ${
-                toast.tone === 'error'
-                  ? 'border-coral/40 bg-[#FFF2EF] text-ink'
-                  : toast.tone === 'success'
-                    ? 'border-teal/40 bg-[#EDF8F6] text-ink'
-                    : 'border-sand bg-surface text-ink'
-              }`}
-            >
-              {toast.message}
-            </div>
-          ))}
-        </div>
-      )}
+        {/* Toast Stack */}
+        {toasts.length > 0 && (
+          <div
+            className="fixed z-[80] flex flex-col gap-2 max-w-xs sm:max-w-sm pointer-events-none"
+            style={{
+              bottom: 'calc(1.25rem + env(safe-area-inset-bottom))',
+              right: 'calc(1rem + env(safe-area-inset-right))',
+            }}
+          >
+            {toasts.map((toast) => (
+              <div
+                key={toast.id}
+                className={`pointer-events-auto rounded-2xl border px-4 py-2.5 text-sm font-medium shadow-panel backdrop-blur-sm ${
+                  toast.tone === 'error'
+                    ? 'border-coral/40 bg-[#FFF2EF] text-ink'
+                    : toast.tone === 'success'
+                      ? 'border-teal/40 bg-[#EDF8F6] text-ink'
+                      : 'border-sand bg-surface text-ink'
+                }`}
+              >
+                {toast.message}
+              </div>
+            ))}
+          </div>
+        )}
+      </MotionConfig>
     </GameContext.Provider>
   );
 }

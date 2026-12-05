@@ -4,8 +4,10 @@ import {
   addPlayer,
   beginVoting,
   castVote,
+  checkGameEndCondition,
   createGameState,
   GameError,
+  getActivePlayers,
   getPlayerView,
   handleTimeoutAction,
   kickPlayer,
@@ -519,9 +521,13 @@ describe('LICK IT Game Engine', () => {
       // Storyteller submits clue
       state = submitClue(state, 'p1', p1Card, 'Secret garden');
 
-      // The engine view carries the storyteller's card; the server decides who receives it.
+      // Fail-closed: storytellerCardId is null unless explicitly requested via options.
       const p2ViewSubmit = getPlayerView(state, 'p2');
-      expect(p2ViewSubmit.storytellerCardId).toBe(p1Card);
+      expect(p2ViewSubmit.storytellerCardId).toBeNull();
+      expect(getPlayerView(state, 'p1').storytellerCardId).toBeNull();
+      expect(getPlayerView(state, 'p2', { includeStorytellerCard: true }).storytellerCardId).toBe(
+        p1Card,
+      );
       expect(p2ViewSubmit.revealedSubmissions).toEqual([]);
 
       // All non-storytellers submit
@@ -767,13 +773,254 @@ describe('A seated player leaving mid-round', () => {
     expect(next.storytellerId).toBe(seats[(tellerSeat + 1) % seats.length]);
   });
 
-  it('ends the game when fewer than 3 players remain', () => {
-    const state = inCardSubmission(3);
-    const leaver = state.players.find((p) => p.id !== state.storytellerId)!;
+  it('ends the game when fewer than 3 players remain and clears aborted round fields (E5)', () => {
+    let state = startGame(setupLobby(3, 60), 'p1', { rng });
+    state = submitClue(state, 'p1', state.players[0]!.hand[0]!, 'Aborted clue', { rng });
+    state = submitCards(state, 'p2', [state.players[1]!.hand[0]!, state.players[1]!.hand[1]!], {
+      rng,
+    });
+    state = submitCards(state, 'p3', [state.players[2]!.hand[0]!, state.players[2]!.hand[1]!], {
+      rng,
+    });
+    const p1Sub = state.revealedSubmissions.find((s) => s.isStoryteller)!;
+    state = castVote(state, 'p2', p1Sub.submissionId);
 
-    const next = removePlayer(state, leaver.id);
+    const next = removePlayer(state, 'p1');
 
     expect(next.phase).toBe('GAME_RESULTS');
     expect(next.gameEndReason).toBe('NOT_ENOUGH_PLAYERS');
+    expect(next.storytellerId).toBeNull();
+    expect(next.clue).toBeNull();
+    expect(next.storytellerCardId).toBeNull();
+    expect(next.submissions).toEqual({});
+    expect(next.revealedSubmissions).toEqual([]);
+    expect(next.votes).toEqual({});
+
+    const p2View = getPlayerView(next, 'p2');
+    expect(p2View.storytellerId).toBeNull();
+    expect(p2View.clue).toBeNull();
+    expect(p2View.revealedSubmissions).toEqual([]);
+    expect(p2View.myVotedSubmissionId).toBeNull();
+    expect(p2View.players.every((p) => !p.hasVoted && !p.hasSubmitted)).toBe(true);
+  });
+
+  it('tops hands up to 7 on 4->3 mid-round replay and ends with DECK_EXHAUSTED if impossible (E6)', () => {
+    // Enough cards in deck: 24 dealt + 6 in deck -> topping up 3 remaining players draws 3 cards.
+    const rngTopUp = createSeededRng(50);
+    let state = startGame(setupLobby(4, 30, { winningScore: 50 }), 'p1', { rng: rngTopUp });
+    expect(state.deck).toHaveLength(6);
+    state = removePlayer(state, 'p4', { rng: rngTopUp, now: 5_000 });
+    expect(state.phase).toBe('CLUE_SUBMISSION');
+    expect(state.players.map((p) => p.hand.length)).toEqual([7, 7, 7]);
+    expect(state.deck).toHaveLength(3);
+    const totalCards =
+      state.deck.length +
+      state.discardPile.length +
+      state.players.reduce((sum, p) => sum + p.hand.length, 0);
+    expect(totalCards).toBe(30);
+
+    // Not enough cards in deck (only 2 left, reshuffleDiscards false) -> DECK_EXHAUSTED with clean round fields.
+    const rngExhaust = createSeededRng(51);
+    let tight = startGame(setupLobby(4, 26, { winningScore: 50 }), 'p1', { rng: rngExhaust });
+    tight = submitClue(tight, 'p1', tight.players[0]!.hand[0]!, 'Tight deck', { rng: rngExhaust });
+    const ended = removePlayer(tight, 'p4', { rng: rngExhaust });
+    expect(ended.phase).toBe('GAME_RESULTS');
+    expect(ended.gameEndReason).toBe('DECK_EXHAUSTED');
+    expect(ended.clue).toBeNull();
+    expect(ended.storytellerId).toBeNull();
+    expect(ended.storytellerCardId).toBeNull();
+    expect(ended.submissions).toEqual({});
+
+    // With reshuffleDiscards: true, discards from the departed player can cover the 3 cards.
+    const reshuffled = removePlayer(tight, 'p4', {
+      rng: rngExhaust,
+      now: 9_000,
+      reshuffleDiscards: true,
+    });
+    expect(reshuffled.phase).toBe('CLUE_SUBMISSION');
+    expect(reshuffled.players.map((p) => p.hand.length)).toEqual([7, 7, 7]);
+  });
+
+  it('uses options.now for phaseDeadlineAt in removePlayer and kickPlayer (E10)', () => {
+    const rngNow = createSeededRng(70);
+    const state = startGame(setupLobby(4, 60), 'p1', { rng: rngNow, now: 1_000_000 });
+    const expectedDeadline = 2_500_000 + state.settings.turnTimeoutSeconds * 1000;
+
+    const afterRemove = removePlayer(state, 'p4', { rng: rngNow, now: 2_500_000 });
+    expect(afterRemove.phaseDeadlineAt).toBe(expectedDeadline);
+
+    const afterKick = kickPlayer(state, 'p1', 'p4', { rng: rngNow, now: 2_500_000 });
+    expect(afterKick.phaseDeadlineAt).toBe(expectedDeadline);
+  });
+});
+
+describe('Audit Regression Tests (E1, E2, E4, E7, E8, E9)', () => {
+  function playRoundToResults(state: GameState, rng: RngFn): GameState {
+    let s = handleTimeoutAction(state, { rng, now: 1000 });
+    s = handleTimeoutAction(s, { rng, now: 2000 });
+    s = handleTimeoutAction(s, { rng, now: 3000 });
+    expect(s.phase).toBe('ROUND_RESULTS');
+    return s;
+  }
+
+  it('E1: leaving during ROUND_RESULTS never double-discards scored submissions', () => {
+    const rng = createSeededRng(1);
+    let state = startGame(setupLobby(4, 24, { winningScore: 50 }), 'p1', { rng });
+    state = playRoundToResults(state, rng);
+    expect(state.submissions).toEqual({});
+    expect(state.discardPile).toHaveLength(4);
+
+    // p4 had 5 cards left in hand; 4 already discarded + 5 from p4 = 9 unique cards.
+    state = removePlayer(state, 'p4', { rng });
+    expect(state.discardPile).toHaveLength(9);
+    expect(new Set(state.discardPile).size).toBe(9);
+
+    state = nextRound(state, 'p1', { rng, reshuffleDiscards: true });
+    const allLive = [...state.players.flatMap((p) => p.hand), ...state.deck, ...state.discardPile];
+    expect(allLive).toHaveLength(24);
+    expect(new Set(allLive).size).toBe(24);
+  });
+
+  it('E2: leaving during ROUND_RESULTS preserves clockwise storyteller rotation across single and multiple leaves', () => {
+    const rng = createSeededRng(10);
+
+    // Case A: storyteller (seat 0) leaves -> seat 1 (p2) tells next.
+    let s1 = startGame(setupLobby(4, 80), 'p1', { rng });
+    s1 = playRoundToResults(s1, rng);
+    s1 = removePlayer(s1, 'p1');
+    s1 = nextRound(s1, 'p2', { rng });
+    expect(s1.storytellerId).toBe('p2');
+
+    // Case B: player before storyteller leaves -> next player after storyteller tells next.
+    let s2 = startGame(setupLobby(4, 80), 'p1', { rng });
+    s2 = playRoundToResults(s2, rng);
+    s2 = nextRound(s2, 'p1', { rng });
+    expect(s2.storytellerId).toBe('p2');
+    s2 = playRoundToResults(s2, rng);
+    s2 = removePlayer(s2, 'p1');
+    s2 = nextRound(s2, 'p2', { rng });
+    expect(s2.storytellerId).toBe('p3');
+
+    // Case C: last-seat storyteller leaves -> wraps to seat 0 (p1).
+    let s3 = startGame(setupLobby(4, 80), 'p1', { rng });
+    for (let r = 1; r <= 3; r += 1) {
+      s3 = playRoundToResults(s3, rng);
+      s3 = nextRound(s3, 'p1', { rng });
+    }
+    expect(s3.storytellerId).toBe('p4');
+    s3 = playRoundToResults(s3, rng);
+    s3 = removePlayer(s3, 'p4');
+    s3 = nextRound(s3, 'p1', { rng });
+    expect(s3.storytellerId).toBe('p1');
+
+    // Case D: multiple leaves in ROUND_RESULTS (storyteller p1 and next seat p2 both leave -> p3 tells next).
+    let s4 = startGame(setupLobby(5, 80), 'p1', { rng });
+    s4 = playRoundToResults(s4, rng);
+    s4 = removePlayer(s4, 'p1');
+    s4 = removePlayer(s4, 'p2');
+    s4 = nextRound(s4, 'p3', { rng });
+    expect(s4.storytellerId).toBe('p3');
+  });
+
+  it('E4: caps late-join spectators at maxPlayers and promotes spectators only up to maxPlayers', () => {
+    const rng = createSeededRng(30);
+    let state = setupLobby(4, 80, { maxPlayers: 4, allowLateJoin: true, maxRounds: 1 });
+    state = startGame(state, 'p1', { rng });
+
+    // Room is already at maxPlayers=4 -> late-join spectator rejected with ROOM_FULL.
+    expect(() => addPlayer(state, { id: 's1', name: 'Spec1', avatar: 'cat' })).toThrowError(
+      expect.objectContaining({ code: 'ROOM_FULL' }),
+    );
+
+    // Room with 3 seated + 1 spectator in maxPlayers=4: host lowers maxPlayers to 3 in GAME_RESULTS.
+    let state2 = setupLobby(3, 80, { maxPlayers: 4, allowLateJoin: true, maxRounds: 1 });
+    state2 = startGame(state2, 'p1', { rng });
+    state2 = addPlayer(state2, { id: 's1', name: 'Spec1', avatar: 'cat' });
+    expect(state2.players.find((p) => p.id === 's1')?.isSpectator).toBe(true);
+    expect(() => addPlayer(state2, { id: 's2', name: 'Spec2', avatar: 'dog' })).toThrowError(
+      expect.objectContaining({ code: 'ROOM_FULL' }),
+    );
+
+    state2 = playRoundToResults(state2, rng);
+    state2 = nextRound(state2, 'p1', { rng });
+    expect(state2.phase).toBe('GAME_RESULTS');
+
+    state2 = updateRoomSettings(state2, 'p1', { maxPlayers: 3 });
+    state2 = playAgain(state2, 'p1');
+    expect(getActivePlayers(state2)).toHaveLength(3);
+    expect(state2.players.find((p) => p.id === 's1')?.isSpectator).toBe(true);
+
+    // startGame also respects maxPlayers and does not brick the room.
+    const started = startGame(state2, 'p1', { rng });
+    expect(started.phase).toBe('CLUE_SUBMISSION');
+    expect(getActivePlayers(started)).toHaveLength(3);
+    expect(started.players.find((p) => p.id === 's1')?.isSpectator).toBe(true);
+  });
+
+  it('E7: checkGameEndCondition returns NOT_ENOUGH_PLAYERS for 1-2 active players instead of throwing', () => {
+    const rng = createSeededRng(60);
+    let state = startGame(setupLobby(3, 60), 'p1', { rng });
+    state = removePlayer(state, 'p3');
+    expect(getActivePlayers(state)).toHaveLength(2);
+    expect(checkGameEndCondition(state)).toBe('NOT_ENOUGH_PLAYERS');
+
+    state = removePlayer(state, 'p2');
+    expect(getActivePlayers(state)).toHaveLength(1);
+    expect(checkGameEndCondition(state)).toBe('NOT_ENOUGH_PLAYERS');
+  });
+
+  it('E8: addPlayer promotes an incoming human to host when the room has no host', () => {
+    let state = createGameState({
+      roomId: 'r_hostless',
+      roomCode: 'HOST01',
+      host: { id: 'h1', name: 'Human1', avatar: 'fox' },
+      deckCardIds: makeDeck(60),
+    });
+    state = addBot(state, 'h1', { id: 'b1', name: 'Bot1', avatar: 'owl' });
+    state = addBot(state, 'h1', { id: 'b2', name: 'Bot2', avatar: 'cat' });
+    state = removePlayer(state, 'h1');
+    expect(state.players.some((p) => p.isHost)).toBe(false);
+
+    state = addPlayer(state, { id: 'h2', name: 'Human2', avatar: 'moon' });
+    const h2 = state.players.find((p) => p.id === 'h2');
+    expect(h2?.isHost).toBe(true);
+    expect(h2?.isReady).toBe(true);
+    expect(state.players.filter((p) => p.isHost)).toHaveLength(1);
+  });
+
+  it('E9: validates settings in both createGameState and updateRoomSettings', () => {
+    const invalidCases: Array<Partial<GameState['settings']>> = [
+      { maxPlayers: 2 },
+      { maxPlayers: 13 },
+      { maxPlayers: 4.5 },
+      { maxPlayers: Number.NaN },
+      { winningScore: 0 },
+      { winningScore: -5 },
+      { winningScore: 10.5 },
+      { maxRounds: 0 },
+      { maxRounds: -1 },
+      { maxRounds: 2.5 },
+      { turnTimeoutSeconds: 0 },
+      { turnTimeoutSeconds: -10 },
+      { turnTimeoutSeconds: Number.NaN },
+      { turnTimeoutSeconds: Number.POSITIVE_INFINITY },
+    ];
+
+    const lobby = setupLobby(3);
+    for (const bad of invalidCases) {
+      expect(() =>
+        createGameState({
+          roomId: 'r_bad',
+          roomCode: 'BAD001',
+          host: { id: 'p1', name: 'P1', avatar: 'fox' },
+          settings: bad,
+          deckCardIds: makeDeck(60),
+        }),
+      ).toThrowError(expect.objectContaining({ code: 'INVALID_SETTINGS' }));
+
+      expect(() => updateRoomSettings(lobby, 'p1', bad)).toThrowError(
+        expect.objectContaining({ code: 'INVALID_SETTINGS' }),
+      );
+    }
   });
 });
