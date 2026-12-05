@@ -10,6 +10,8 @@ import {
   type SessionJoinResult,
 } from '@lick-it/shared';
 import { createServer, type ServerInstance } from './app.js';
+import type { BotAnthropicClient } from './bot-brain.js';
+import type { CardDescriptionsCatalog } from './cards.js';
 import type { GamePersistence, PersistCompletedGameInput } from './supabase.js';
 
 type ClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -86,6 +88,8 @@ describe('LICK IT Multiplayer Server Integration', () => {
         opsAdminToken: 'test-ops-secret',
         supabaseUrl: undefined,
         supabaseServiceRoleKey: undefined,
+        anthropicApiKey: undefined,
+        botAiEnabled: false,
       },
     });
     const started = await server.start(0);
@@ -853,6 +857,8 @@ describe('LICK IT Server-Driven Bots Integration', () => {
         turnAfkTimeoutMs: 60_000,
         supabaseUrl: undefined,
         supabaseServiceRoleKey: undefined,
+        anthropicApiKey: undefined,
+        botAiEnabled: false,
       },
       botDelayMs: { min: 15, max: 40 },
       persistence: mockPersistence,
@@ -1144,5 +1150,218 @@ describe('LICK IT Server-Driven Bots Integration', () => {
     const leaveRes = await emitWithAck<void>((ack) => soloHost.emit('room:leave', ack));
     expect(leaveRes.ok).toBe(true);
     expect(server.roomManager.getActiveRoomCount()).toBe(roomsBeforeLeave - 1);
+  });
+});
+
+describe('LICK IT Bot AI Timing & Deadline Guards', () => {
+  const buildFullDescriptions = (cardIds: readonly string[]): CardDescriptionsCatalog => {
+    const entries: Record<
+      string,
+      { description: string; mood: string; keywords: string[]; themes: string[] }
+    > = {};
+    for (const id of cardIds) {
+      entries[id] = {
+        description: `Dreamlike painted illustration for ${id} under a lantern sky.`,
+        mood: 'quiet wonder',
+        keywords: ['lantern', 'sky', id],
+        themes: ['nostalgia', 'voyage', 'solitude'],
+      };
+    }
+    return entries;
+  };
+
+  it('aborts a hanging AI call before the phase deadline and submits via heuristic fallback', async () => {
+    const decoySignals: AbortSignal[] = [];
+    const hangingClient: BotAnthropicClient = {
+      messages: {
+        parse: (params, options) =>
+          new Promise((_resolve, reject) => {
+            const signal = options?.signal;
+            const content =
+              typeof params.messages[0]?.content === 'string' ? params.messages[0].content : '';
+            if (signal && content.includes('CHOOSE DECOY CARDS')) {
+              decoySignals.push(signal);
+            }
+            if (signal) {
+              signal.addEventListener('abort', () => {
+                reject(new Error('aborted by deadline'));
+              });
+            }
+          }),
+      },
+    };
+
+    const tempCardsServer = createServer({
+      config: { port: 0, botAiEnabled: false, anthropicApiKey: undefined },
+    });
+    const fullCatalog = buildFullDescriptions(tempCardsServer.cards.map((c) => c.id));
+    await tempCardsServer.stop();
+
+    const deadlineServer = createServer({
+      config: {
+        port: 0,
+        cardRevealDelayMs: 500,
+        reconnectGraceMs: 30_000,
+        turnAfkTimeoutMs: 500,
+        botDeadlineBufferMs: 250,
+        botAiEnabled: true,
+        anthropicApiKey: undefined,
+        supabaseUrl: undefined,
+        supabaseServiceRoleKey: undefined,
+      },
+      botDelayMs: { min: 40, max: 60 },
+      cardDescriptions: fullCatalog,
+      anthropicClient: hangingClient,
+    });
+
+    const { url } = await deadlineServer.start(0);
+    const host = await connectClient(url);
+
+    try {
+      const created = await emitWithAck<SessionJoinResult>((ack) =>
+        host.emit(
+          'room:create',
+          {
+            playerName: 'Alice',
+            avatar: 'fox',
+            settings: { maxPlayers: 3, maxRounds: 2, winningScore: 50 },
+          },
+          ack,
+        ),
+      );
+      expect(created.ok).toBe(true);
+
+      await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+      await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+
+      const cluePromise = waitForState(host, (st) => st.phase === 'CLUE_SUBMISSION');
+      await emitWithAck<void>((ack) => host.emit('room:start_game', ack));
+      const clueState = await cluePromise;
+      expect(clueState.isStoryteller).toBe(true);
+
+      // Human submits clue; both bots enter CARD_SUBMISSION with a hanging AI client.
+      // They should abort AI at ~250ms (turnAfkTimeoutMs 500 - buffer 250) and submit heuristics,
+      // advancing to CARD_REVEAL well before the 500ms AFK timeout.
+      const revealPromise = waitForState(host, (st) => st.phase === 'CARD_REVEAL', 2000);
+      const startedAt = Date.now();
+      const submitRes = await emitWithAck<void>((ack) =>
+        host.emit(
+          'game:submit_clue',
+          { cardId: clueState.myHand[0]!, clue: 'Lanterns over quiet water' },
+          ack,
+        ),
+      );
+      expect(submitRes.ok).toBe(true);
+
+      const revealState = await revealPromise;
+      const elapsed = Date.now() - startedAt;
+
+      expect(revealState.revealedSubmissions).toHaveLength(5);
+      expect(decoySignals).toHaveLength(2);
+      expect(decoySignals.every((s) => s.aborted)).toBe(true);
+      // Should have acted around the deadline cutoff (~250ms), not at 40ms or AFK timeout (500ms)
+      expect(elapsed).toBeGreaterThanOrEqual(180);
+      expect(elapsed).toBeLessThan(480);
+    } finally {
+      host.disconnect();
+      await deadlineServer.stop();
+    }
+  });
+
+  it('waits until max(AI finished, chosen delay) when AI resolves faster than the thinking delay', async () => {
+    let parseCalls = 0;
+    const fastClient: BotAnthropicClient = {
+      messages: {
+        parse: async (params) => {
+          parseCalls += 1;
+          // Extract first two card IDs mentioned in the prompt so AI returns valid IDs immediately
+          const content =
+            typeof params.messages[0]?.content === 'string' ? params.messages[0].content : '';
+          const matches = [...content.matchAll(/- (card_\d+):/g)].map((m) => m[1]!);
+          if (content.includes('CHOOSE DECOY CARDS')) {
+            return {
+              stop_reason: 'end_turn',
+              parsed_output: { cardIds: matches.slice(0, 2) },
+            };
+          }
+          if (content.includes('VOTE FOR THE STORYTELLER')) {
+            return {
+              stop_reason: 'end_turn',
+              parsed_output: { cardId: matches[0]! },
+            };
+          }
+          return {
+            stop_reason: 'end_turn',
+            parsed_output: { cardId: matches[0]!, clue: 'Mocked AI clue' },
+          };
+        },
+      },
+    };
+
+    const tempCardsServer = createServer({
+      config: { port: 0, botAiEnabled: false, anthropicApiKey: undefined },
+    });
+    const fullCatalog = buildFullDescriptions(tempCardsServer.cards.map((c) => c.id));
+    await tempCardsServer.stop();
+
+    const pacedServer = createServer({
+      config: {
+        port: 0,
+        cardRevealDelayMs: 500,
+        reconnectGraceMs: 30_000,
+        turnAfkTimeoutMs: 10_000,
+        botDeadlineBufferMs: 1_000,
+        botAiEnabled: true,
+        anthropicApiKey: undefined,
+        supabaseUrl: undefined,
+        supabaseServiceRoleKey: undefined,
+      },
+      botDelayMs: { min: 140, max: 160 },
+      cardDescriptions: fullCatalog,
+      anthropicClient: fastClient,
+    });
+
+    const { url } = await pacedServer.start(0);
+    const host = await connectClient(url);
+
+    try {
+      await emitWithAck<SessionJoinResult>((ack) =>
+        host.emit(
+          'room:create',
+          {
+            playerName: 'Alice',
+            avatar: 'fox',
+            settings: { maxPlayers: 3, maxRounds: 2, winningScore: 50 },
+          },
+          ack,
+        ),
+      );
+      await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+      await emitWithAck<void>((ack) => host.emit('host:add_bot', {}, ack));
+
+      const cluePromise = waitForState(host, (st) => st.phase === 'CLUE_SUBMISSION');
+      await emitWithAck<void>((ack) => host.emit('room:start_game', ack));
+      const clueState = await cluePromise;
+
+      const revealPromise = waitForState(host, (st) => st.phase === 'CARD_REVEAL', 2000);
+      const startedAt = Date.now();
+      await emitWithAck<void>((ack) =>
+        host.emit(
+          'game:submit_clue',
+          { cardId: clueState.myHand[0]!, clue: 'Distant harbor' },
+          ack,
+        ),
+      );
+
+      await revealPromise;
+      const elapsed = Date.now() - startedAt;
+
+      expect(parseCalls).toBe(2);
+      // Even though AI returned in ~1ms, bots must wait for their chosen thinking delay (>= 140ms)
+      expect(elapsed).toBeGreaterThanOrEqual(125);
+    } finally {
+      host.disconnect();
+      await pacedServer.stop();
+    }
   });
 });

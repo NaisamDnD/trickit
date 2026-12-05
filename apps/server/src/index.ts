@@ -5,7 +5,7 @@ async function main(): Promise<void> {
   const { port } = await server.start();
 
   console.log(
-    `[lick-it/server] Listening on port ${port} (${server.cards.length} cards loaded, env=${server.config.nodeEnv})`,
+    `[lick-it/server] Listening on port ${port} (${server.cards.length} cards loaded, ${server.cardDescriptionsCount} descriptions, botAI=${server.botBrain.isAiEnabled() ? server.botBrain.modelName : 'heuristic'}, env=${server.config.nodeEnv})`,
   );
 
   let shuttingDown = false;

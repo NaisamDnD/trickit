@@ -41,3 +41,12 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      # Free alternative: a Google AI Studio key (used when ANTHROPIC_API_KEY is unset)
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: BOT_AI_MODEL
+        value: claude-opus-5-5
+      - key: BOT_AI_ENABLED
+        value: "true"

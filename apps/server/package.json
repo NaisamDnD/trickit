@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@lick-it/game-engine": "workspace:*",
     "@lick-it/shared": "workspace:*",
     "@supabase/supabase-js": "^2.49.4",
@@ -20,7 +21,7 @@
     "express": "^5.1.0",
     "helmet": "^8.1.0",
     "socket.io": "^4.8.1",
-    "zod": "^3.24.2"
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",

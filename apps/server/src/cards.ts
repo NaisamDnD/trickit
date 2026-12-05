@@ -1,7 +1,16 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { CardAsset } from '@lick-it/shared';
-import { resolveCardManifestPath } from './config.js';
+import { resolveCardDescriptionsPath, resolveCardManifestPath } from './config.js';
+
+export interface CardDescription {
+  description: string;
+  mood: string;
+  keywords: string[];
+  themes: string[];
+}
+
+export type CardDescriptionsCatalog = Readonly<Record<string, CardDescription>>;
 
 const cardAssetSchema = z.object({
   id: z.string().trim().min(1),
@@ -18,6 +27,19 @@ const cardManifestSchema = z.object({
   generatedAt: z.string().optional(),
   totalCards: z.number().int().positive(),
   cards: z.array(cardAssetSchema).min(1),
+});
+
+const cardDescriptionSchema = z.object({
+  description: z.string().trim().min(1),
+  mood: z.string().trim().min(1),
+  keywords: z.array(z.string().trim().min(1)),
+  themes: z.array(z.string().trim().min(1)),
+});
+
+const cardDescriptionsFileSchema = z.object({
+  version: z.number().int().positive(),
+  generatedAt: z.string().optional(),
+  cards: z.record(z.string().trim().min(1), cardDescriptionSchema),
 });
 
 /**
@@ -55,4 +77,49 @@ export function loadCardDeck(manifestPath?: string): CardAsset[] {
   }
 
   return cards;
+}
+
+/**
+ * Loads optional card descriptions from descriptions.json alongside the card manifest.
+ * Returns null if the file does not exist or cannot be parsed so bots fall back gracefully.
+ */
+export function loadCardDescriptions(
+  manifestPath?: string,
+  descriptionsPath?: string,
+): CardDescriptionsCatalog | null {
+  const resolvedPath = resolveCardDescriptionsPath(manifestPath, descriptionsPath);
+  if (!existsSync(resolvedPath)) {
+    return null;
+  }
+
+  try {
+    const raw = readFileSync(resolvedPath, 'utf8');
+    const parsedJson: unknown = JSON.parse(raw);
+    const catalog = cardDescriptionsFileSchema.parse(parsedJson);
+
+    const entries = Object.entries(catalog.cards);
+    if (entries.length === 0) {
+      return null;
+    }
+
+    const normalized: Record<string, CardDescription> = Object.create(null) as Record<
+      string,
+      CardDescription
+    >;
+    for (const [cardId, entry] of entries) {
+      normalized[cardId] = {
+        description: entry.description,
+        mood: entry.mood,
+        keywords: [...entry.keywords],
+        themes: [...entry.themes],
+      };
+    }
+    return normalized;
+  } catch (err) {
+    console.warn(
+      `[cards] Failed to load card descriptions from ${resolvedPath}; bots will fall back to random play.`,
+      err instanceof Error ? err.message : err,
+    );
+    return null;
+  }
 }

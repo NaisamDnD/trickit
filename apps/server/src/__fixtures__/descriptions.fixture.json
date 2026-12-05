@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "generatedAt": "2026-01-01T00:00:00.000Z",
+  "cards": {
+    "card_001": {
+      "description": "A brass clockwork owl perches calmly atop a melting pocket watch in a dusty sunlit attic filled with floating gears.",
+      "mood": "wistful timeless stillness",
+      "keywords": ["owl", "brass", "clockwork", "watch", "attic", "gears", "dust", "sunbeam", "perch"],
+      "themes": ["fleeting time", "nostalgia", "patience", "hidden wisdom", "memory"]
+    },
+    "card_002": {
+      "description": "A tiny folded paper sailboat glides across a dark mirror-like ocean lit by dozens of drifting paper lanterns.",
+      "mood": "serene quiet longing",
+      "keywords": ["paper boat", "ocean", "lanterns", "night", "water", "stars", "reflection", "horizon", "sail"],
+      "themes": ["voyage", "solitude", "wanderlust", "quiet hope", "escape"]
+    },
+    "card_003": {
+      "description": "An ornate glass conservatory overgrown with glowing crimson roses and sharp silver thorns pressing against the panes.",
+      "mood": "lush perilous romance",
+      "keywords": ["greenhouse", "glass", "roses", "thorns", "crimson", "vines", "petals", "glow", "garden"],
+      "themes": ["secret love", "fragility", "temptation", "guarded heart", "beauty and danger"]
+    },
+    "card_004": {
+      "description": "A small child holding a wooden key stands before an immense arched oak door built into the trunk of an ancient tree.",
+      "mood": "hushed fairytale awe",
+      "keywords": ["child", "key", "door", "oak", "tree", "forest", "roots", "moss", "archway"],
+      "themes": ["childhood wonder", "new beginnings", "curiosity", "threshold", "courage"]
+    },
+    "card_005": {
+      "description": "A masked Venetian violinist plays alone on a flooded marble staircase as golden chandelier light shimmers on the water.",
+      "mood": "elegiac theatrical melancholy",
+      "keywords": ["violinist", "mask", "marble", "staircase", "water", "chandelier", "music", "venice", "gown"],
+      "themes": ["deception", "melancholy", "hidden identity", "performance", "sorrow"]
+    },
+    "card_006": {
+      "description": "A grand hot-air balloon stitched from book pages and brass bookshelves floats high above swirling violet storm clouds.",
+      "mood": "exhilarated boundless wonder",
+      "keywords": ["balloon", "books", "library", "clouds", "storm", "sky", "pages", "basket", "lightning"],
+      "themes": ["imagination", "escapism", "knowledge", "freedom", "adventure"]
+    },
+    "card_007": {
+      "description": "Twin silver foxes face each other across a cracked frozen lake that reflects a starry night sky beneath the ice.",
+      "mood": "crystalline tense symmetry",
+      "keywords": ["foxes", "silver", "ice", "lake", "cracks", "reflection", "winter", "snow", "stars"],
+      "themes": ["duality", "reflection", "rivalry", "inner self", "balance"]
+    },
+    "card_008": {
+      "description": "An abandoned carnival carousel with faded painted horses turns slowly by itself beneath a pale autumn crescent moon.",
+      "mood": "eerie bittersweet nostalgia",
+      "keywords": ["carousel", "horses", "carnival", "moon", "autumn", "leaves", "lights", "fog", "rust"],
+      "themes": ["faded joy", "haunting past", "ephemera", "bittersweet", "abandonment"]
+    },
+    "card_009": {
+      "description": "A colossal weathered stone hand rises from endless desert dunes, gently cradling a single glowing emerald sprout.",
+      "mood": "solemn quiet triumph",
+      "keywords": ["stone hand", "desert", "dunes", "sand", "sprout", "leaf", "statue", "sunlight", "ruin"],
+      "themes": ["resilience", "rebirth", "survival", "mercy", "hope"]
+    },
+    "card_010": {
+      "description": "A constellation of golden skeleton keys hangs from invisible silken threads inside a towering shadowy cathedral.",
+      "mood": "solemn enigmatic suspense",
+      "keywords": ["keys", "gold", "threads", "cathedral", "arches", "shadows", "constellation", "stained glass", "vault"],
+      "themes": ["destiny", "mystery", "choices", "fate", "unlocked secrets"]
+    }
+  }
+}

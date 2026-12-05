@@ -10,7 +10,12 @@ import type {
   ClientToServerEvents,
   ServerToClientEvents,
 } from '@lick-it/shared';
-import { loadCardDeck } from './cards.js';
+import { BotBrain, type BotAnthropicClient } from './bot-brain.js';
+import {
+  loadCardDeck,
+  loadCardDescriptions,
+  type CardDescriptionsCatalog,
+} from './cards.js';
 import { loadConfig, type ServerConfig } from './config.js';
 import {
   RATE_LIMIT_RULES,
@@ -23,6 +28,9 @@ import { createGamePersistence, type GamePersistence } from './supabase.js';
 export interface CreateServerOptions {
   config?: Partial<ServerConfig>;
   cards?: CardAsset[];
+  cardDescriptions?: CardDescriptionsCatalog | null;
+  botBrain?: BotBrain;
+  anthropicClient?: BotAnthropicClient;
   persistence?: GamePersistence;
   botDelayMs?: { min: number; max: number };
 }
@@ -32,8 +40,10 @@ export interface ServerInstance {
   httpServer: HttpServer;
   io: TypedIO;
   roomManager: RoomManager;
+  botBrain: BotBrain;
   config: ServerConfig;
   cards: CardAsset[];
+  cardDescriptionsCount: number;
   start: (port?: number) => Promise<{ port: number; url: string }>;
   stop: () => Promise<void>;
 }
@@ -48,17 +58,48 @@ function timingSafeTokenMatch(expected: string, provided: string): boolean {
 }
 
 export function createServer(options: CreateServerOptions = {}): ServerInstance {
+  const botDelayOverride = options.botDelayMs
+    ? {
+        min: Math.max(0, options.botDelayMs.min),
+        max: Math.max(options.botDelayMs.min, options.botDelayMs.max),
+      }
+    : undefined;
+
   const configOverrides: Partial<ServerConfig> = {
     ...options.config,
-    ...(options.botDelayMs
+    ...(botDelayOverride
       ? {
-          botDelayMinMs: Math.max(0, options.botDelayMs.min),
-          botDelayMaxMs: Math.max(options.botDelayMs.min, options.botDelayMs.max),
+          botDelayMinMs: botDelayOverride.min,
+          botDelayMaxMs: botDelayOverride.max,
+          botClueDelayMinMs: botDelayOverride.min,
+          botClueDelayMaxMs: botDelayOverride.max,
+          botDecoyDelayMinMs: botDelayOverride.min,
+          botDecoyDelayMaxMs: botDelayOverride.max,
+          botVoteDelayMinMs: botDelayOverride.min,
+          botVoteDelayMaxMs: botDelayOverride.max,
         }
       : {}),
   };
   const config = loadConfig(configOverrides);
   const cards = options.cards ?? loadCardDeck(config.cardManifestPath);
+  const cardDescriptions =
+    options.cardDescriptions !== undefined
+      ? options.cardDescriptions
+      : loadCardDescriptions(config.cardManifestPath, config.cardDescriptionsPath);
+  const cardDescriptionsCount = cardDescriptions ? Object.keys(cardDescriptions).length : 0;
+  const botBrain =
+    options.botBrain ??
+    new BotBrain({
+      descriptions: cardDescriptions,
+      apiKey: config.anthropicApiKey,
+      model: config.botAiModel,
+      geminiApiKey: config.geminiApiKey,
+      geminiModel: config.geminiModel,
+      enabled: config.botAiEnabled,
+      timeoutMs: config.botAiTimeoutMs,
+      maxAiCallsPerRoom: config.botAiMaxCallsPerRoom,
+      client: options.anthropicClient,
+    });
   const persistence = options.persistence ?? createGamePersistence(config);
   const rateLimiter = new SlidingWindowRateLimiter();
 
@@ -96,6 +137,7 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
     config,
     persistence,
     rateLimiter,
+    botBrain,
   });
 
   io.on('connection', (socket) => {
@@ -184,8 +226,10 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
     httpServer,
     io,
     roomManager,
+    botBrain,
     config,
     cards,
+    cardDescriptionsCount,
     start,
     stop,
   };

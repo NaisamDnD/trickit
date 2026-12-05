@@ -97,3 +97,52 @@ export function computeBotDelayMs(minMs: number, maxMs: number): number {
   }
   return randomInt(low, high + 1);
 }
+
+/**
+ * Computes randomized, staggered thinking delays (in ms) for `count` bots acting in the
+ * same phase, clamping cleanly to `maxAllowedMs` when a phase deadline buffer applies.
+ */
+export function computeStaggeredBotDelaysMs(
+  count: number,
+  minMs: number,
+  maxMs: number,
+  maxAllowedMs?: number | null,
+): number[] {
+  if (count <= 0) {
+    return [];
+  }
+
+  let low = Math.max(0, Math.floor(minMs));
+  let high = Math.max(low, Math.floor(maxMs));
+
+  if (maxAllowedMs !== undefined && maxAllowedMs !== null) {
+    const cap = Math.max(0, Math.floor(maxAllowedMs));
+    high = Math.min(high, cap);
+    if (low > high) {
+      // Preserve gentle staggering even when a short turn timer compresses the window
+      low = Math.floor(high * 0.6);
+    }
+  }
+
+  if (count === 1) {
+    return [computeBotDelayMs(low, high)];
+  }
+
+  const span = high - low;
+  const delays: number[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const bandStart = low + Math.floor((span * i) / count);
+    const bandEnd = i === count - 1 ? high : low + Math.floor((span * (i + 1)) / count);
+    delays.push(computeBotDelayMs(bandStart, bandEnd));
+  }
+
+  // Shuffle so bot seat order does not determine who acts first
+  for (let i = delays.length - 1; i > 0; i -= 1) {
+    const j = randomInt(0, i + 1);
+    const tmp = delays[i]!;
+    delays[i] = delays[j]!;
+    delays[j] = tmp;
+  }
+
+  return delays;
+}

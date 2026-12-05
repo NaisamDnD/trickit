@@ -39,6 +39,7 @@ export default defineConfig({
         PORT: String(SERVER_PORT),
         CORS_ORIGIN: WEB_URL,
         CARD_REVEAL_DELAY_MS: '200',
+        BOT_AI_ENABLED: 'false',
       },
     },
     {
