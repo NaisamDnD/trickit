@@ -37,7 +37,6 @@ create table if not exists public.game_players (
   id uuid primary key default gen_random_uuid(),
   game_id uuid not null references public.games(id) on delete cascade,
   player_id uuid references public.profiles(id) on delete set null,
-  guest_token text,
   display_name text not null,
   avatar_id text,
   final_score integer not null default 0,
