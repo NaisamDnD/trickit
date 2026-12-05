@@ -100,7 +100,7 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-[#D4BA82]/35 bg-[#0E1824]/88 backdrop-blur-md pt-safe shadow-[0_8px_28px_rgba(4,10,16,0.55)]">
+      <header className="sticky top-0 z-30 border-b border-[#D4BA82]/35 bg-[#0E1824]/88 backdrop-blur-md pt-safe px-safe-inset shadow-[0_8px_28px_rgba(4,10,16,0.55)]">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           {/* Fantasy Gilded Emblem & Wordmark */}
           <Link

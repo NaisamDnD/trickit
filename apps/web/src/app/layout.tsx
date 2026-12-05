@@ -3,6 +3,7 @@ import { Cinzel, Fraunces, Manrope } from 'next/font/google';
 import './globals.css';
 import { GameProvider } from '@/lib/game-store';
 import { Navbar } from '@/components/Navbar';
+import { Analytics } from '@vercel/analytics/next';
 
 const cinzel = Cinzel({
   subsets: ['latin'],
@@ -35,8 +36,16 @@ export const metadata: Metadata = {
   description:
     'Step into an enchanted storybook world for 3–12 players. Whisper clever clues, weave illustrated illusions from 250 hand-painted cards, and uncover the Storyteller’s secret online.',
   icons: {
-    icon: '/favicon.svg',
-    apple: '/brand/app-icon.svg',
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+    ],
+    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
+  appleWebApp: {
+    capable: true,
+    title: 'LICK IT',
+    statusBarStyle: 'black-translucent',
   },
   openGraph: {
     title: 'LICK IT — Realm of Whispered Tales',
@@ -55,9 +64,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#131E26',
+  themeColor: '#0D1B18',
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
 };
 
 export default function RootLayout({
@@ -75,6 +85,8 @@ export default function RootLayout({
           <Navbar />
           <main className="flex-1 flex flex-col">{children}</main>
         </GameProvider>
+        {/* The analytics script is only served on Vercel deployments. */}
+        {process.env.VERCEL && <Analytics />}
       </body>
     </html>
   );

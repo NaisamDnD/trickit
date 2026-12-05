@@ -825,7 +825,13 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
       {/* Toast Stack */}
       {toasts.length > 0 && (
-        <div className="fixed bottom-5 right-4 z-50 flex flex-col gap-2 max-w-xs sm:max-w-sm pointer-events-none">
+        <div
+          className="fixed z-50 flex flex-col gap-2 max-w-xs sm:max-w-sm pointer-events-none"
+          style={{
+            bottom: 'calc(1.25rem + env(safe-area-inset-bottom))',
+            right: 'calc(1rem + env(safe-area-inset-right))',
+          }}
+        >
           {toasts.map((toast) => (
             <div
               key={toast.id}

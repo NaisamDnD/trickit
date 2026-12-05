@@ -249,7 +249,11 @@ export function CardTile({
             type="button"
             onClick={() => setZoomOpen(false)}
             aria-label="Close card preview"
-            className="absolute top-4 right-4 flex h-11 w-11 items-center justify-center rounded-full border border-[#D4BA82]/60 bg-[#131A2F]/90 text-[#F8F0DF] shadow-lg hover:bg-[#202A46] hover:border-[#EBD191] transition cursor-pointer"
+            style={{
+              top: 'calc(1rem + env(safe-area-inset-top))',
+              right: 'calc(1rem + env(safe-area-inset-right))',
+            }}
+            className="absolute flex h-11 w-11 items-center justify-center rounded-full border border-[#D4BA82]/60 bg-[#131A2F]/90 text-[#F8F0DF] shadow-lg hover:bg-[#202A46] hover:border-[#EBD191] transition cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>

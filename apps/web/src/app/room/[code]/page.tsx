@@ -20,6 +20,7 @@ import {
   Play,
   RotateCcw,
   Settings2,
+  Share2,
   Sparkles,
   Trophy,
   UserMinus,
@@ -62,6 +63,7 @@ import { FirstGameGuide } from '@/components/FirstGameGuide';
 import { BotThinkingBadge } from '@/components/BotThinkingBadge';
 import { StorySoFarRecap } from '@/components/StorySoFarRecap';
 import { WakingRealmNotice } from '@/components/WakingRealmNotice';
+import { shareOrDownloadGameResults } from '@/lib/share-results';
 
 // Phases that share one screen map to the same view, so the page only scrolls to top when the screen actually changes.
 const PHASE_VIEW: Record<GamePhase, string> = {
@@ -145,6 +147,7 @@ export default function RoomPage() {
   const [selectedVoteId, setSelectedVoteId] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [botBusy, setBotBusy] = useState(false);
+  const [sharingResults, setSharingResults] = useState(false);
   const [revealFlipped, setRevealFlipped] = useState(false);
 
   // Mobile drawers
@@ -336,6 +339,26 @@ export default function RoomPage() {
   const handleLeave = async () => {
     await leaveRoom();
     router.push('/');
+  };
+
+  const handleShareResults = async () => {
+    if (!gameState || sharingResults) return;
+    setSharingResults(true);
+    try {
+      const outcome = await shareOrDownloadGameResults({
+        roomName: gameState.settings.roomName,
+        players: gameState.players,
+        winnerIds: gameState.winnerIds,
+        roundHistory: gameState.roundHistory,
+      });
+      if (outcome === 'downloaded') {
+        pushToast('Results card saved!', 'success');
+      }
+    } catch {
+      pushToast('Could not share results. Please try again.', 'error');
+    } finally {
+      setSharingResults(false);
+    }
   };
 
   const handleSaveHostSettings = async (e: React.FormEvent) => {
@@ -1852,30 +1875,43 @@ export default function RoomPage() {
                       </div>
 
                       {/* Epilogue Actions */}
-                      <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                        {gameState.isHost ? (
+                      <div className="mt-8 flex flex-col items-center gap-3">
+                        <div className="flex flex-wrap items-center justify-center gap-3">
+                          {gameState.isHost && (
+                            <button
+                              type="button"
+                              onClick={() => void playAgain()}
+                              className="wax-seal-btn inline-flex min-h-[46px] items-center gap-2 rounded-full px-6 py-3 text-sm font-bold cursor-pointer"
+                            >
+                              <RotateCcw className="h-4 w-4 text-[#EBD191]" />
+                              Play Again
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => void playAgain()}
-                            className="wax-seal-btn inline-flex min-h-[46px] items-center gap-2 rounded-full px-6 py-3 text-sm font-bold cursor-pointer"
+                            onClick={() => void handleShareResults()}
+                            disabled={sharingResults}
+                            data-testid="share-results-btn"
+                            className="realm-pill-btn inline-flex min-h-[46px] items-center gap-2 rounded-full px-6 py-3 text-sm font-bold disabled:opacity-60 cursor-pointer"
                           >
-                            <RotateCcw className="h-4 w-4 text-[#EBD191]" />
-                            Play Again
+                            <Share2 className="h-4 w-4 text-[#EBD191]" />
+                            {sharingResults ? 'Preparing…' : 'Share results'}
                           </button>
-                        ) : (
+                          <button
+                            type="button"
+                            onClick={handleLeave}
+                            className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-[#B69A62]/70 bg-[#FFFBF2] px-6 py-3 text-sm font-bold text-[#2E221A] hover:bg-[#202A46] hover:text-[#F8F0DF] transition cursor-pointer"
+                          >
+                            Return to Realm
+                          </button>
+                        </div>
+                        {!gameState.isHost && (
                           <p className="font-display italic text-sm text-[#5F4D3E]">
                             {hostPlayer && !hostPlayer.isConnected
                               ? 'The host is currently disconnected…'
                               : 'Waiting for the host to begin a new tale…'}
                           </p>
                         )}
-                        <button
-                          type="button"
-                          onClick={handleLeave}
-                          className="inline-flex min-h-[46px] items-center gap-2 rounded-full border border-[#B69A62]/70 bg-[#FFFBF2] px-6 py-3 text-sm font-bold text-[#2E221A] hover:bg-[#202A46] hover:text-[#F8F0DF] transition cursor-pointer"
-                        >
-                          Return to Realm
-                        </button>
                       </div>
                     </ParchmentSheet>
                   </motion.div>
