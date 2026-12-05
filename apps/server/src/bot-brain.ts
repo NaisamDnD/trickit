@@ -739,7 +739,7 @@ export function createGeminiClient(apiKey: string, fetchImpl: typeof fetch = fet
         const signals = [AbortSignal.timeout(options?.timeout ?? DEFAULT_BOT_AI_TIMEOUT_MS)];
         if (options?.signal) signals.push(options.signal);
 
-        const res = await fetchImpl(GEMINI_CHAT_URL, {
+        const init: RequestInit = {
           method: 'POST',
           headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
           body: JSON.stringify({
@@ -751,7 +751,10 @@ export function createGeminiClient(apiKey: string, fetchImpl: typeof fetch = fet
               : {}),
           }),
           signal: AbortSignal.any(signals),
-        });
+        };
+        let res = await fetchImpl(GEMINI_CHAT_URL, init);
+        // 503 means Gemini is briefly overloaded; one retry within the same deadline usually lands.
+        if (res.status === 503) res = await fetchImpl(GEMINI_CHAT_URL, init);
         if (!res.ok) {
           throw new GeminiError(res.status === 429 ? 'rate_limit' : `gemini_http_${res.status}`);
         }

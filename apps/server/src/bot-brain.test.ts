@@ -589,6 +589,21 @@ describe('Gemini free-tier client', () => {
     expect(logs.join('\n')).toContain('fallback:rate_limit');
   });
 
+  it('retries once when Gemini is briefly overloaded (503)', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('busy', { status: 503 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ choices: [{ message: { content: '{"cardId":"card_004"}' } }] })),
+      );
+    const brain = new BotBrain({ descriptions, client: createGeminiClient('k', fetchMock), logger: () => {} });
+
+    const vote = await brain.chooseVote({ candidates: ['card_002', 'card_004'], clue: 'Before dawn' });
+
+    expect(vote).toBe('card_004');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('uses Gemini only when no Anthropic key is set', () => {
     expect(new BotBrain({ descriptions, geminiApiKey: 'g' }).modelName).toBe('gemini-3.8-flash');
     expect(new BotBrain({ descriptions, apiKey: 'a', geminiApiKey: 'g' }).modelName).toBe(DEFAULT_BOT_AI_MODEL);
