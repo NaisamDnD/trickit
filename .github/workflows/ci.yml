@@ -91,7 +91,14 @@ jobs:
       - name: Install Playwright Chromium
         run: pnpm --filter @lick-it/web exec playwright install --with-deps chromium
 
+      - name: Build web app for E2E
+        env:
+          NEXT_PUBLIC_SOCKET_URL: http://localhost:4001
+        run: pnpm --filter @lick-it/web build
+
       - name: Run Playwright E2E suite
+        env:
+          E2E_PREBUILT: '1'
         run: pnpm --filter @lick-it/web exec playwright test --config=playwright.config.ts
 
       - name: Upload Playwright artifacts on failure

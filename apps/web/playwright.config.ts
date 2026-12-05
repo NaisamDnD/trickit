@@ -43,7 +43,10 @@ export default defineConfig({
       },
     },
     {
-      command: `pnpm exec next build && pnpm exec next start -p ${WEB_PORT}`,
+      // CI builds the app in its own step (next/font fails when the build runs under Playwright there).
+      command: process.env.E2E_PREBUILT
+        ? `pnpm exec next start -p ${WEB_PORT}`
+        : `pnpm exec next build && pnpm exec next start -p ${WEB_PORT}`,
       url: WEB_URL,
       reuseExistingServer: false,
       timeout: 120_000,
