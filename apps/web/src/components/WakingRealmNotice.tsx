@@ -80,7 +80,7 @@ export function WakingRealmNotice({
             Waking up the realm…
           </h2>
 
-          <p className="mt-2.5 font-display italic text-base sm:text-lg text-[#E6D6BC] leading-relaxed text-shadow-realm">
+          <p className="mt-2.5 font-display text-base sm:text-lg text-[#E6D6BC] leading-relaxed text-shadow-realm">
             Our server naps when nobody&apos;s playing — this takes up to a minute
           </p>
 
@@ -134,7 +134,7 @@ export function WakingRealmNotice({
             </p>
             {dots}
           </div>
-          <p className="mt-0.5 font-display italic text-xs sm:text-sm text-[#E6D6BC] leading-snug">
+          <p className="mt-0.5 font-display text-xs sm:text-sm text-[#E6D6BC] leading-snug">
             Our server naps when nobody&apos;s playing — this takes up to a minute
           </p>
           {actionLabel && (

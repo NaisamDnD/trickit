@@ -54,7 +54,7 @@ export default function SettingsPage() {
           <h1 className="mt-4 font-fantasy text-3xl sm:text-4xl lg:text-5xl font-bold text-[#FFF8E8] text-shadow-realm">
             Tabletop Settings
           </h1>
-          <p className="mt-2 max-w-xl font-display italic text-lg text-[#E6D6BC]">
+          <p className="mt-2 max-w-xl font-display text-lg text-[#E6D6BC]">
             Tune soundtrack melodies, chimes, ambient motion, and reading contrast across the realm.
           </p>
         </MidnightPanel>
@@ -71,7 +71,7 @@ export default function SettingsPage() {
               </div>
               <div>
                 <h2 className="font-fantasy text-xl font-bold text-[#172B27]">Background Music</h2>
-                <p className="font-display italic text-sm text-[#5F4D3E]">
+                <p className="font-display text-sm text-[#5F4D3E]">
                   Looping ambient soundtrack — {SOUNDTRACK_TITLE}.
                 </p>
               </div>
@@ -138,7 +138,7 @@ export default function SettingsPage() {
               </div>
               <div>
                 <h2 className="font-fantasy text-xl font-bold text-[#172B27]">Sound Effects</h2>
-                <p className="font-display italic text-sm text-[#5F4D3E]">
+                <p className="font-display text-sm text-[#5F4D3E]">
                   Synthesized tabletop chimes for card flips, votes, and chapter victories.
                 </p>
               </div>
@@ -224,7 +224,7 @@ export default function SettingsPage() {
               <Sparkles className="h-5 w-5 text-[#B69A62] mt-0.5 shrink-0" />
               <div>
                 <h3 className="font-display text-base font-bold text-[#172B27]">Reduced Motion</h3>
-                <p className="font-display italic text-sm text-[#5F4D3E]">
+                <p className="font-display text-sm text-[#5F4D3E]">
                   Quiets fireflies, card flip animations, and floating motions across the realm.
                 </p>
               </div>
@@ -258,7 +258,7 @@ export default function SettingsPage() {
                 <h3 className="font-display text-base font-bold text-[#172B27]">
                   High Contrast Mode
                 </h3>
-                <p className="font-display italic text-sm text-[#5F4D3E]">
+                <p className="font-display text-sm text-[#5F4D3E]">
                   Deepens ink tones, parchment luminance, and gilded borders for crisp legibility.
                 </p>
               </div>
@@ -298,9 +298,9 @@ export default function SettingsPage() {
               <h2 className="font-fantasy text-lg font-bold text-[#FFF8E8]">
                 Chronicler&apos;s Profile
               </h2>
-              <p className="font-display italic text-sm text-[#D8C5A5]">
+              <p className="font-display text-sm text-[#D8C5A5]">
                 Seated as{' '}
-                <strong className="not-italic text-[#EBD191]">
+                <strong className="text-[#EBD191]">
                   {identity.displayName || 'Guest'}
                 </strong>
                 {identity.email ? ` (${identity.email})` : ' (Guest mode)'}.

@@ -189,10 +189,10 @@ export function AmbientFireflies({
 }
 
 const VESPER_WHISPERS = [
-  'Welcome, traveler! Pick a card, whisper one secret clue, and see who reads your mind.',
-  'Too obvious and everyone guesses it. Too mysterious and no one does. Find the magic in between!',
+  'Welcome, traveler. Pick a card, whisper one secret clue, and see who reads your mind.',
+  'Too obvious and everyone guesses it. Too mysterious and no one does. Find the magic in between.',
   '250 hand-painted tales wait in the deck — every table opens a brand-new chapter.',
-  'Gather 3 to 12 companions around the moonlit clearing, or slip into a public salon.',
+  'Gather 3–12 companions around the moonlit clearing, or slip into a public salon.',
 ];
 
 export interface VesperGuideProps {

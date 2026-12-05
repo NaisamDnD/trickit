@@ -78,10 +78,10 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
           </div>
 
           <div className="p-6 sm:p-7">
-            <p className="font-display italic text-base sm:text-lg text-[#5F4D3E] leading-relaxed">
+            <p className="font-display text-base sm:text-lg text-[#5F4D3E] leading-relaxed">
               An enchanted storytelling party game for{' '}
-              <strong className="not-italic text-[#2E221A]">3 to 12 players</strong> across{' '}
-              <strong className="not-italic text-[#2E221A]">250 hand-painted cards</strong>. Give
+              <strong className="text-[#2E221A]">3–12 players</strong> across{' '}
+              <strong className="text-[#2E221A]">250 hand-painted cards</strong>. Give
               clues clever enough for some friends to find your card — yet subtle enough that not
               everyone does.
             </p>

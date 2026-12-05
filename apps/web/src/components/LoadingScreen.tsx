@@ -77,7 +77,7 @@ export function LoadingScreen({
           {title}
         </h2>
         {subtitle && (
-          <p className="mt-2 font-display italic text-base sm:text-lg text-[#D8C5A5] max-w-md text-shadow-realm">
+          <p className="mt-2 font-display text-base sm:text-lg text-[#D8C5A5] max-w-md text-shadow-realm">
             {subtitle}
           </p>
         )}

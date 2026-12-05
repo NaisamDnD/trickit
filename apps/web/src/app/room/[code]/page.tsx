@@ -330,7 +330,7 @@ export default function RoomPage() {
     const url = typeof window !== 'undefined' ? window.location.href : '';
     try {
       await navigator.clipboard.writeText(url);
-      pushToast('Invite link copied to clipboard!', 'success');
+      pushToast('Invite link copied', 'success');
     } catch {
       pushToast(`Room code: ${routeCode}`, 'info');
     }
@@ -352,7 +352,7 @@ export default function RoomPage() {
         roundHistory: gameState.roundHistory,
       });
       if (outcome === 'downloaded') {
-        pushToast('Results card saved!', 'success');
+        pushToast('Results card saved', 'success');
       }
     } catch {
       pushToast('Could not share results. Please try again.', 'error');
@@ -378,7 +378,7 @@ export default function RoomPage() {
       botDifficulty: settingsBotDifficulty,
     });
     if (res.ok) {
-      pushToast('Room settings updated!', 'success');
+      pushToast('Room settings updated', 'success');
     }
   };
 
@@ -444,7 +444,7 @@ export default function RoomPage() {
               draggable={false}
             />
             <h1 className="font-fantasy text-2xl font-bold text-[#2E221A]">Removed from Table</h1>
-            <p className="mt-2 font-display italic text-base text-[#5F4D3E]">{kickedReason}</p>
+            <p className="mt-2 font-display text-base text-[#5F4D3E]">{kickedReason}</p>
             <Link
               href="/"
               onClick={() => clearKickedReason()}
@@ -498,7 +498,7 @@ export default function RoomPage() {
                 <h1 className="font-fantasy text-2xl sm:text-3xl font-bold text-[#172B27]">
                   Join this LICK IT table
                 </h1>
-                <p className="mt-1.5 font-display italic text-base text-[#5F4D3E]">
+                <p className="mt-1.5 font-display text-base text-[#5F4D3E]">
                   Inscribe your name and choose a storybook portrait to take your seat.
                 </p>
               </div>
@@ -1019,7 +1019,7 @@ export default function RoomPage() {
                           }`}
                         >
                           <Check className="h-4 w-4" />
-                          {myPlayer?.isReady ? 'Ready!' : 'Mark Ready'}
+                          {myPlayer?.isReady ? 'Ready' : 'Mark Ready'}
                         </button>
 
                         {gameState.isHost && (
@@ -1239,7 +1239,7 @@ export default function RoomPage() {
                               </dd>
                             </div>
                           </dl>
-                          <p className="font-display italic text-sm text-[#5F4D3E] pt-1">
+                          <p className="font-display text-sm text-[#5F4D3E] pt-1">
                             Waiting for the Host to begin the tale...
                           </p>
                         </div>
@@ -1267,7 +1267,7 @@ export default function RoomPage() {
                       <h2 className="mt-2.5 font-fantasy text-2xl sm:text-3xl font-bold text-[#172B27]">
                         Pick 1 card &amp; whisper a clue
                       </h2>
-                      <p className="mt-1 font-display italic text-base text-[#5F4D3E]">
+                      <p className="mt-1 font-display text-base text-[#5F4D3E]">
                         Offer a word, phrase, poem, or memory — not too obvious, not too arcane.
                       </p>
 
@@ -1320,7 +1320,7 @@ export default function RoomPage() {
                         {storyteller?.name ?? 'The Storyteller'} is choosing a secret
                         illustration...
                       </h2>
-                      <p className="mt-1.5 font-display italic text-base text-[#D8C5A5]">
+                      <p className="mt-1.5 font-display text-base text-[#D8C5A5]">
                         Admire your private hand below and prepare a clever illusion.
                       </p>
                     </MidnightPanel>
@@ -1392,7 +1392,7 @@ export default function RoomPage() {
                       <h3 className="font-display text-xl font-bold text-[#FFF8E8]">
                         Other players are weaving their decoy cards...
                       </h3>
-                      <p className="mt-1 font-display italic text-base text-[#D8C5A5]">
+                      <p className="mt-1 font-display text-base text-[#D8C5A5]">
                         Wait by the candlelight while everyone matches your clue.
                       </p>
                       <div className="mt-4 flex flex-wrap justify-center gap-2">
@@ -1439,7 +1439,7 @@ export default function RoomPage() {
                       <h3 className="font-display text-xl font-bold text-[#FFF8E8]">
                         Decoy locked in!
                       </h3>
-                      <p className="mt-1 font-display italic text-base text-[#D8C5A5]">
+                      <p className="mt-1 font-display text-base text-[#D8C5A5]">
                         Waiting for the rest of the table ({submittedCount}/{nonStorytellers.length}
                         )...
                       </p>
@@ -1568,7 +1568,7 @@ export default function RoomPage() {
                     )}
 
                     {phase === 'VOTING' && gameState.isStoryteller && (
-                      <p className="mt-3 font-display italic text-sm text-[#5F4D3E]">
+                      <p className="mt-3 font-display text-sm text-[#5F4D3E]">
                         As Storyteller, you watch in silence — see who recognizes your card.
                       </p>
                     )}
@@ -1658,17 +1658,17 @@ export default function RoomPage() {
                           </span>
                           <h2 className="mt-1 font-display text-2xl sm:text-3xl font-extrabold text-[#172B27]">
                             {gameState.lastRoundSummary.outcome === 'ALL_GUESSED'
-                              ? 'Everyone guessed it!'
+                              ? 'Everyone guessed it'
                               : gameState.lastRoundSummary.outcome === 'NONE_GUESSED'
-                                ? 'Nobody guessed it!'
-                                : 'Sweet spot!'}
+                                ? 'Nobody guessed it'
+                                : 'Sweet spot'}
                           </h2>
                           <p className="mt-1 font-display text-base text-[#5F4D3E]">
                             {gameState.lastRoundSummary.outcome === 'ALL_GUESSED'
                               ? 'The clue was too clear — Storyteller earns 0, while all other players receive +2.'
                               : gameState.lastRoundSummary.outcome === 'NONE_GUESSED'
                                 ? 'The clue was too veiled — Storyteller earns 0, while all other players receive +2.'
-                                : 'Some travelers found the true card — +3 to the Storyteller and each keen guesser!'}
+                                : 'Some travelers found the true card — +3 to the Storyteller and each keen guesser'}
                           </p>
                           <p className="mt-2 font-display italic text-lg text-[#2E221A]">
                             Clue: &ldquo;{gameState.lastRoundSummary.clue}&rdquo;
@@ -1818,7 +1818,7 @@ export default function RoomPage() {
                           <h2 className="mt-1.5 font-fantasy text-3xl sm:text-4xl font-bold text-[#172B27]">
                             {gameState.winnerIds.length > 1
                               ? "It's a Tie for Victory!"
-                              : `${playerMap.get(gameState.winnerIds[0])?.name ?? 'Champion'} Wins!`}
+                              : `${playerMap.get(gameState.winnerIds[0])?.name ?? 'Champion'} wins`}
                           </h2>
                         </div>
                       </div>
@@ -1906,7 +1906,7 @@ export default function RoomPage() {
                           </button>
                         </div>
                         {!gameState.isHost && (
-                          <p className="font-display italic text-sm text-[#5F4D3E]">
+                          <p className="font-display text-sm text-[#5F4D3E]">
                             {hostPlayer && !hostPlayer.isConnected
                               ? 'The host is currently disconnected…'
                               : 'Waiting for the host to begin a new tale…'}

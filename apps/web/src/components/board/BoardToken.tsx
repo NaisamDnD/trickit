@@ -698,7 +698,7 @@ export function BoardToken({
 
           {/* Lap badge (+30, +60) when looping past space 30 */}
           {isThinking && (
-            <div className="mt-0.5 font-display italic text-[10px] font-semibold text-[#EBD191]">
+            <div className="mt-0.5 font-display text-[10px] font-semibold text-[#EBD191]">
               Thinking…
             </div>
           )}
@@ -741,7 +741,7 @@ export function BoardToken({
             </span>
           </div>
           {isThinking && (
-            <div className="mt-0.5 font-display italic text-[10px] font-semibold text-[#EBD191]">
+            <div className="mt-0.5 font-display text-[10px] font-semibold text-[#EBD191]">
               Thinking…
             </div>
           )}

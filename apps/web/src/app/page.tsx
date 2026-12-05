@@ -275,7 +275,7 @@ export default function HomePage() {
                   250 Hand-Painted Tales
                 </span>
                 <span className="text-[#B69A62]/70">·</span>
-                <span className="text-[#D8C5A5]">3–12 Players</span>
+                <span className="text-[#D8C5A5]">3–12 players</span>
               </div>
             </div>
 
@@ -303,7 +303,7 @@ export default function HomePage() {
 
                 <h1 className="mt-3 font-display text-4xl sm:text-5xl lg:text-[62px] font-semibold tracking-tight text-[#FFF8E8] leading-[1.06] text-shadow-realm">
                   Every card hides{' '}
-                  <span className="italic text-[#F2DC9F]">a dream</span>, every whisper begins an
+                  <span className="text-[#F2DC9F]">a dream</span>, every whisper begins an
                   adventure
                 </h1>
 
@@ -478,7 +478,7 @@ export default function HomePage() {
               <h2 className="mt-3 font-fantasy text-3xl sm:text-4xl font-bold text-[#FFF8E8] text-shadow-realm">
                 Begin Your Next Tale
               </h2>
-              <p className="mx-auto mt-2 max-w-xl font-display italic text-base sm:text-lg text-[#E6D6BC] text-shadow-realm">
+              <p className="mx-auto mt-2 max-w-xl font-display text-base sm:text-lg text-[#E6D6BC] text-shadow-realm">
                 Choose your storybook crest, open a lantern-lit table for friends, or enter an
                 invitation seal.
               </p>
@@ -514,7 +514,7 @@ export default function HomePage() {
                         <p className="truncate font-display text-xl font-semibold text-[#172B27]">
                           {displayName.trim() || 'Unnamed traveler'}
                         </p>
-                        <p className="font-display italic text-sm text-[#713D46]">
+                        <p className="font-display text-sm text-[#713D46]">
                           {activePreset.name}
                         </p>
                       </div>
@@ -545,7 +545,7 @@ export default function HomePage() {
                         <span className="font-sans text-[13px] font-semibold text-[#5F4D3E]">
                           Portrait Medallion
                         </span>
-                        <span className="font-display italic text-xs text-[#713D46]">
+                        <span className="font-display text-xs text-[#713D46]">
                           {activePreset.name}
                         </span>
                       </div>
@@ -582,7 +582,7 @@ export default function HomePage() {
                     </div>
                   </div>
 
-                  <p className="font-display italic text-sm text-[#5F4D3E] border-t border-[#C6A76C]/50 pt-4 leading-relaxed">
+                  <p className="font-display text-sm text-[#5F4D3E] border-t border-[#C6A76C]/50 pt-4 leading-relaxed">
                     Plays with 3 players (2-decoy mode) or 4–12 companions on classic storybook
                     rules. Share one invite link and start immediately.
                   </p>
@@ -837,7 +837,7 @@ export default function HomePage() {
               <h2 className="mt-3 font-fantasy text-3xl sm:text-4xl font-bold text-[#FFF8E8] text-shadow-realm">
                 Three Acts of Every Round
               </h2>
-              <p className="mx-auto mt-2.5 max-w-xl font-display italic text-base sm:text-lg text-[#D8C5A5]">
+              <p className="mx-auto mt-2.5 max-w-xl font-display text-base sm:text-lg text-[#D8C5A5]">
                 Every turn is a miniature fairytale woven from intuition, bluff, and painted wonder
               </p>
             </div>
@@ -865,7 +865,7 @@ export default function HomePage() {
                     <span className="absolute top-3 left-3 rounded-full border border-[#EBD191]/55 bg-[#131A2F]/82 backdrop-blur-xs px-3 py-0.5 font-fantasy text-[11px] font-semibold tracking-[0.14em] text-[#EBD191]">
                       {step.numeral} {step.chapter}
                     </span>
-                    <span className="absolute bottom-2.5 right-3 font-display italic text-xs text-[#F8F0DF]/85 text-shadow-realm">
+                    <span className="absolute bottom-2.5 right-3 font-display text-xs text-[#F8F0DF]/85 text-shadow-realm">
                       {step.realmTag}
                     </span>
                   </div>
@@ -899,7 +899,7 @@ export default function HomePage() {
                   </h3>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="font-display italic text-sm text-[#D8C5A5]">
+                  <span className="font-display text-sm text-[#D8C5A5]">
                     Every match deals a brand-new fable
                   </span>
                 </div>

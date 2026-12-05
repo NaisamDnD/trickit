@@ -32,7 +32,7 @@ export function EmptyState({ title, description, action, icon }: EmptyStateProps
         <ChapterDivider tone="light" className="w-48 mb-3" />
 
         <h3 className="font-fantasy text-xl sm:text-2xl font-bold text-[#172B27]">{title}</h3>
-        <p className="mt-2 max-w-md font-display italic text-base sm:text-lg text-[#5F4D3E] leading-relaxed">
+        <p className="mt-2 max-w-md font-display text-base sm:text-lg text-[#5F4D3E] leading-relaxed">
           {description}
         </p>
         {action && <div className="mt-6">{action}</div>}

@@ -49,7 +49,7 @@ export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelPro
 
         <div ref={listRef} className="flex-1 overflow-y-auto py-3 space-y-2.5 pr-1">
           {messages.length === 0 ? (
-            <p className="text-center font-display italic text-sm text-[#5F4D3E]/85 py-8 px-2">
+            <p className="text-center font-display text-sm text-[#5F4D3E]/85 py-8 px-2">
               Share a quiet word with the table. Clues are whispered separately during the tale.
             </p>
           ) : (
@@ -58,7 +58,7 @@ export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelPro
                 return (
                   <div
                     key={msg.id}
-                    className="flex items-center gap-2 py-0.5 text-center text-[11px] font-display italic text-[#5F4D3E] px-2"
+                    className="flex items-center gap-2 py-0.5 text-center text-[11px] font-display text-[#5F4D3E] px-2"
                   >
                     <span className="gold-hairline flex-1 opacity-60" />
                     <span>{msg.text}</span>

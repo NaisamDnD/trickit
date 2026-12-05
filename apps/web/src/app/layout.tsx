@@ -50,7 +50,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'LICK IT — Realm of Whispered Tales',
     description:
-      'Play LICK IT online with friends! 250 hand-illustrated fairytale cards, 3–12 players, real-time multiplayer.',
+      'Play LICK IT online with friends. 250 hand-illustrated fairytale cards, 3–12 players, real-time multiplayer.',
     images: [{ url: '/assets/backgrounds/hero-enchanted-kingdom.webp', width: 1920, height: 1080, alt: 'LICK IT — Realm of Whispered Tales' }],
     type: 'website',
   },
@@ -58,7 +58,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'LICK IT — Realm of Whispered Tales',
     description:
-      'Play LICK IT online with friends! 250 hand-illustrated fairytale cards, 3–12 players, real-time multiplayer.',
+      'Play LICK IT online with friends. 250 hand-illustrated fairytale cards, 3–12 players, real-time multiplayer.',
     images: ['/assets/backgrounds/hero-enchanted-kingdom.webp'],
   },
 };

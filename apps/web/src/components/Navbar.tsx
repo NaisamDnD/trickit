@@ -232,7 +232,7 @@ export function Navbar() {
                       <p className="font-sans text-[13px] font-semibold text-[#F8F0DF]">
                         Background music
                       </p>
-                      <p className="truncate font-display italic text-xs text-[#D8C5A5]/85">
+                      <p className="truncate font-display text-xs text-[#D8C5A5]/85">
                         {SOUNDTRACK_TITLE}
                       </p>
                     </div>

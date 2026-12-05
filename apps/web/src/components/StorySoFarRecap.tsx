@@ -45,7 +45,7 @@ export function StorySoFarRecap({
               <h3 className="font-fantasy text-lg sm:text-xl font-bold text-[#172B27]">
                 Story so far
               </h3>
-              <p className="font-display italic text-xs sm:text-sm text-[#5F4D3E]">
+              <p className="font-display text-xs sm:text-sm text-[#5F4D3E]">
                 Every whispered clue, painted card, and twist along the trail
               </p>
             </div>
@@ -144,7 +144,7 @@ export function StorySoFarRecap({
                         ))}
                       </div>
                     ) : (
-                      <p className="font-display italic text-xs text-[#5F4D3E]">
+                      <p className="font-display text-xs text-[#5F4D3E]">
                         Nobody found the Storyteller&apos;s card
                       </p>
                     )}
@@ -171,7 +171,7 @@ export function StorySoFarRecap({
                         ))}
                       </div>
                     ) : (
-                      <p className="font-display italic text-xs text-[#5F4D3E]">
+                      <p className="font-display text-xs text-[#5F4D3E]">
                         No points awarded
                       </p>
                     )}

@@ -80,7 +80,7 @@ export function ScoreboardPanel({
               Lantern Trail
             </h3>
             {isFeatured && (
-              <p className="font-display italic text-xs text-[#5F4D3E]">
+              <p className="font-display text-xs text-[#5F4D3E]">
                 Follow every traveler&apos;s journey to the Observatory Tower
               </p>
             )}

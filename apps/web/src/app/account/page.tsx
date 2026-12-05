@@ -87,7 +87,7 @@ export default function AccountPage() {
     }
 
     setSavedNotice(true);
-    pushToast('Profile saved!', 'success');
+    pushToast('Profile saved', 'success');
     setTimeout(() => setSavedNotice(false), 2200);
   };
 
@@ -114,7 +114,7 @@ export default function AccountPage() {
         if (error) {
           setAuthError(error.message);
         } else {
-          setAuthMessage('Account created! Check your email if confirmation is enabled.');
+          setAuthMessage('Account created. Check your email if confirmation is enabled.');
           await refreshIdentityFromAuth();
         }
       } else {
@@ -126,7 +126,7 @@ export default function AccountPage() {
           setAuthError(error.message);
         } else {
           await refreshIdentityFromAuth();
-          pushToast('Signed in successfully!', 'success');
+          pushToast('Signed in', 'success');
         }
       }
     } finally {
@@ -171,7 +171,7 @@ export default function AccountPage() {
               <h1 className="font-fantasy text-3xl sm:text-4xl lg:text-5xl font-bold text-[#FFF8E8] text-shadow-realm">
                 Your Chronicler Profile
               </h1>
-              <p className="mt-2 max-w-xl font-display italic text-lg text-[#E6D6BC]">
+              <p className="mt-2 max-w-xl font-display text-lg text-[#E6D6BC]">
                 Inscribe your name, choose your illustrated medallion, and preserve every chapter
                 won.
               </p>
@@ -201,7 +201,7 @@ export default function AccountPage() {
                   <h2 className="truncate font-display text-2xl font-bold text-[#172B27]">
                     {displayName.trim() || 'Guest Storyteller'}
                   </h2>
-                  <p className="font-display italic text-sm text-[#5F4D3E]">
+                  <p className="font-display text-sm text-[#5F4D3E]">
                     {identity.email
                       ? `Signed in as ${identity.email}`
                       : 'Guest Mode — saved locally in this browser'}
@@ -243,7 +243,7 @@ export default function AccountPage() {
                   <span className="font-fantasy text-xs font-bold uppercase tracking-[0.18em] text-[#5F4D3E]">
                     Illustrated Portrait Crest
                   </span>
-                  <span className="font-display italic text-xs text-[#713D46]">
+                  <span className="font-display text-xs text-[#713D46]">
                     {selectedPreset.name}
                   </span>
                 </div>
@@ -292,7 +292,7 @@ export default function AccountPage() {
                   ) : (
                     <Save className="h-4 w-4 text-[#EBD191]" />
                   )}
-                  {savedNotice ? 'Profile Inscribed!' : 'Save Profile'}
+                  {savedNotice ? 'Profile inscribed' : 'Save Profile'}
                 </button>
               </div>
             </form>
@@ -312,7 +312,7 @@ export default function AccountPage() {
 
                 {identity.supabaseUserId ? (
                   <div className="mt-4 space-y-4">
-                    <p className="font-display italic text-base leading-relaxed text-[#5F4D3E]">
+                    <p className="font-display text-base leading-relaxed text-[#5F4D3E]">
                       Your Chronicler identity and match records are safely preserved across
                       devices.
                     </p>
@@ -412,7 +412,7 @@ export default function AccountPage() {
                 )}
               </div>
 
-              <p className="mt-6 font-display italic text-xs text-[#5F4D3E] border-t border-[#C6A76C]/50 pt-3">
+              <p className="mt-6 font-display text-xs text-[#5F4D3E] border-t border-[#C6A76C]/50 pt-3">
                 Accounts are always optional — you can host or join any table immediately as a
                 guest.
               </p>
@@ -448,7 +448,7 @@ export default function AccountPage() {
                 Match History Ledger
               </h2>
             </div>
-            <span className="font-display italic text-xs text-[#5F4D3E]">Last 10 Chapters</span>
+            <span className="font-display text-xs text-[#5F4D3E]">Last 10 Chapters</span>
           </div>
 
           {matches.length === 0 ? (
@@ -456,7 +456,7 @@ export default function AccountPage() {
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#B69A62]/65 bg-[#202A46] text-[#EBD191]">
                 <Award className="h-5 w-5" />
               </div>
-              <p className="font-display italic text-base text-[#5F4D3E]">
+              <p className="font-display text-base text-[#5F4D3E]">
                 {identity.supabaseUserId
                   ? 'No completed chapters recorded yet. Finish a game to see your chronicle inscribed here.'
                   : 'Sign in with a cloud account to persist your match ledger across sessions.'}
@@ -478,7 +478,7 @@ export default function AccountPage() {
                         {m.placement === 1 ? 'Chapter Victor' : `Finished #${m.placement ?? '—'}`}
                       </p>
                       {m.created_at && (
-                        <p className="font-display italic text-xs text-[#5F4D3E]">
+                        <p className="font-display text-xs text-[#5F4D3E]">
                           {new Date(m.created_at).toLocaleDateString()}
                         </p>
                       )}

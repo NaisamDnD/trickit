@@ -58,7 +58,7 @@ export function BotThinkingBadge({
         variant === 'dots' ? 'px-1.5 py-0.5' : 'px-1.5 py-[1px]'
       } text-[9px] font-semibold tracking-wide leading-tight ${containerClass} ${className}`}
     >
-      {variant === 'pill' && <span className="italic font-display">thinking</span>}
+      {variant === 'pill' && <span className="font-display">thinking</span>}
       <span aria-hidden="true" className="inline-flex items-center gap-[2px]">
         {[0, 1, 2].map((idx) => (
           <span

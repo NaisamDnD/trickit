@@ -473,7 +473,7 @@ export function LanternTrailBoard({
             <Crown className="h-3.5 w-3.5 shrink-0 text-[#FFE592]" />
             <span className="truncate font-fantasy text-[10px] sm:text-xs font-bold tracking-wider text-[#FFF8E8]">
               {winnerPlayers.length === 1
-                ? `${winnerPlayers[0]!.name} Wins!`
+                ? `${winnerPlayers[0]!.name} wins`
                 : `Champions: ${winnerPlayers.map((w) => w.name).join(' & ')}`}
             </span>
             <Sparkles className="h-3 w-3 shrink-0 text-[#FFE592]" />

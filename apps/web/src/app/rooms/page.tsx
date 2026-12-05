@@ -146,7 +146,7 @@ export default function PublicRoomsPage() {
                 <h1 className="font-fantasy text-3xl sm:text-4xl lg:text-5xl font-bold text-[#FFF8E8] text-shadow-realm">
                   Public Game Rooms
                 </h1>
-                <p className="mt-2 max-w-xl font-display italic text-lg text-[#E6D6BC]">
+                <p className="mt-2 max-w-xl font-display text-lg text-[#E6D6BC]">
                   Take a seat beneath the lantern willow, or light a new clearing for travelers to
                   gather.
                 </p>
@@ -181,7 +181,7 @@ export default function PublicRoomsPage() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search by room name, host, or code..."
-                  className="w-full rounded-full border border-[#D4BA82]/80 bg-[#FFFBF2] pl-11 pr-4 py-3 text-sm font-semibold text-[#2E221A] placeholder:font-display placeholder:italic placeholder:text-[#5F4D3E]/65 shadow-panel focus:border-[#EBD191] focus:outline-none"
+                  className="w-full rounded-full border border-[#D4BA82]/80 bg-[#FFFBF2] pl-11 pr-4 py-3 text-sm font-semibold text-[#2E221A] placeholder:font-display placeholder:text-[#5F4D3E]/65 shadow-panel focus:border-[#EBD191] focus:outline-none"
                 />
               </div>
             </div>
@@ -213,7 +213,7 @@ export default function PublicRoomsPage() {
             description={
               query
                 ? 'Try clearing your search scroll or open a fresh salon beneath the willow.'
-                : 'Be the first Storyteller this evening! Open a public table and share your invitation seal.'
+                : 'Be the first Storyteller this evening. Open a public table and share your invitation seal.'
             }
             action={
               <Link
@@ -353,7 +353,7 @@ export default function PublicRoomsPage() {
                   </button>
                 </div>
 
-                <p className="font-display italic text-base text-[#5F4D3E]">
+                <p className="font-display text-base text-[#5F4D3E]">
                   Inscribe your name and choose an illustrated portrait crest before sitting down.
                 </p>
 
