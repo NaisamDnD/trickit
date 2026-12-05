@@ -590,7 +590,7 @@ describe('Gemini free-tier client', () => {
   });
 
   it('uses Gemini only when no Anthropic key is set', () => {
-    expect(new BotBrain({ descriptions, geminiApiKey: 'g' }).modelName).toBe('gemini-flash-latest');
+    expect(new BotBrain({ descriptions, geminiApiKey: 'g' }).modelName).toBe('gemini-3.8-flash');
     expect(new BotBrain({ descriptions, apiKey: 'a', geminiApiKey: 'g' }).modelName).toBe(DEFAULT_BOT_AI_MODEL);
   });
 });

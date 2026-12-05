@@ -14,7 +14,7 @@ dotenv.config({ path: resolve(REPO_ROOT, '.env') });
 dotenv.config({ path: resolve(__dirname, '..', '.env') });
 
 export const DEFAULT_BOT_AI_MODEL = 'claude-opus-5-5';
-export const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
 export const DEFAULT_BOT_AI_TIMEOUT_MS = 25_000;
 export const DEFAULT_BOT_AI_MAX_CALLS_PER_ROOM = 300;
 export const DEFAULT_BOT_CLUE_DELAY_MIN_MS = 10_000;
