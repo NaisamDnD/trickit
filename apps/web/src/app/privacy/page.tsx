@@ -102,7 +102,9 @@ export default function PrivacyPage() {
               to ask any privacy question — please contact the site operator at:
             </p>
             <p className="font-code text-sm font-semibold text-[#172B27] break-all">
-              [OWNER PRIVACY CONTACT — replace with operator email, e.g. privacy@example.com]
+              <a href="mailto:nrgnaisam@gmail.com" className="underline underline-offset-2">
+                nrgnaisam@gmail.com
+              </a>
             </p>
             <p className="text-xs sm:text-sm text-[#5F4D3E]">
               Include the email address associated with your account so we can locate and remove
