@@ -62,6 +62,7 @@ import { AvatarBadge } from '@/components/AvatarBadge';
 import { CardTile } from '@/components/CardTile';
 import { ScoreboardPanel } from '@/components/ScoreboardPanel';
 import { DeckPicker, GameModeToggles, describeModes } from '@/components/GameModeToggles';
+import { VesperCompanion } from '@/components/VesperCompanion';
 import type { LiveRoundTransition } from '@/components/board/LanternTrailBoard';
 import { RoomChatPanel } from '@/components/RoomChatPanel';
 import { LoadingScreen } from '@/components/LoadingScreen';
@@ -1028,7 +1029,8 @@ export default function RoomPage() {
 
         <div className="grid gap-6 lg:grid-cols-12 items-start flex-1">
           <div className={`${isLobby ? 'lg:col-span-8' : 'lg:col-span-9'} min-w-0`}>
-            <PageTurnShell chapterKey={phase} className="space-y-6">
+            <VesperCompanion gameState={gameState} />
+            <PageTurnShell chapterKey={phase} className="mt-4 space-y-6">
               {isLobby && (
                 <div className="space-y-5">
                   <ChapterDivider label="The Moonlit Clearing · The Gathering" tone="dark" />
