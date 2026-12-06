@@ -9,6 +9,7 @@ overrides:
 allowBuilds:
   esbuild: true
   sharp: true
+  workerd: true
 
 auditConfig:
   ignoreGhsas:

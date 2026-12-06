@@ -16,3 +16,8 @@ test-results/
 Thumbs.db
 # Keep raw 260MB PNG originals local; optimized WebP & thumbnails are tracked for deployment
 assets/cards/original/
+
+# Cloudflare (OpenNext) build output
+.open-next/
+.wrangler/
+.dev.vars

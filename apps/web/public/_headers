@@ -1,0 +1,10 @@
+# Workers static assets skip next.config headers(), so long-lived caching for public/ files lives here.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/audio/*
+  Cache-Control: public, max-age=31536000, immutable
+/cards/*
+  Cache-Control: public, max-age=31536000, immutable
+/cards/manifest.json
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, must-revalidate
