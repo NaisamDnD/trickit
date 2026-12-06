@@ -1,11 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useRef } from 'react';
-import type { SanitizedGameState } from '@lick-it/shared';
+import type { SanitizedGameState } from '@trickit/shared';
 import { playSound } from './sound';
 import { getTurnNudgeBody, isMyTurnToAct } from './turn';
 
-const TURN_NUDGE_TITLE = '✦ Your turn — LICK IT';
+const TURN_NUDGE_TITLE = '✦ Your turn — Trick It';
 const TURN_NUDGE_INTERVAL_MS = 1200;
 
 /**
@@ -121,9 +121,9 @@ export function useTurnNudge(gameState: SanitizedGameState | null | undefined): 
             notificationRef.current.close();
           }
           const body = getTurnNudgeBody(gameState);
-          const notification = new window.Notification('Your turn — LICK IT', {
+          const notification = new window.Notification('Your turn — Trick It', {
             body,
-            tag: 'lickit-turn-nudge',
+            tag: 'trickit-turn-nudge',
             silent: true,
           });
           notification.onclick = () => {

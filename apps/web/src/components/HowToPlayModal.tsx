@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef } from 'react';
-import { MAX_PLAYERS, MIN_PLAYERS } from '@lick-it/shared';
+import { MAX_PLAYERS, MIN_PLAYERS } from '@trickit/shared';
 import { CARD_COUNT } from '@/lib/deck';
 import { createPortal } from 'react-dom';
 import { X, Sparkles, Layers, Vote, Trophy, Users } from 'lucide-react';
@@ -69,7 +69,7 @@ export function HowToPlayModal({ open, onClose }: HowToPlayModalProps) {
                   id="how-to-play-title"
                   className="mt-1 font-fantasy text-2xl sm:text-3xl font-bold text-[#F8F0DF] text-shadow-realm"
                 >
-                  How to Play LICK IT
+                  How to Play Trick It
                 </h2>
               </div>
               <img

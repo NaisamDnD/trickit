@@ -1,4 +1,4 @@
-import type { PlayerPublicState } from '@lick-it/shared';
+import type { PlayerPublicState } from '@trickit/shared';
 
 export const BOARD_TRACK_SPACES = 30;
 

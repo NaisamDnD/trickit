@@ -1,5 +1,5 @@
 {
-  "name": "@lick-it/web",
+  "name": "@trickit/web",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -10,7 +10,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@lick-it/shared": "workspace:*",
+    "@trickit/shared": "workspace:*",
     "@sentry/nextjs": "^11.23.0",
     "@supabase/supabase-js": "^2.49.4",
     "@vercel/analytics": "^2.0.1",

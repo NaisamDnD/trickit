@@ -8,7 +8,7 @@ import {
   type SanitizedGameState,
   type ServerToClientEvents,
   type SessionJoinResult,
-} from '@lick-it/shared';
+} from '@trickit/shared';
 import { createServer, type ServerInstance } from './app.js';
 import type { BotAnthropicClient } from './bot-brain.js';
 import type { CardDescriptionsCatalog } from './cards.js';
@@ -70,7 +70,7 @@ function emitWithAck<T>(
   });
 }
 
-describe('LICK IT Multiplayer Server Integration', () => {
+describe('Trick It Multiplayer Server Integration', () => {
   let server: ServerInstance;
   let baseUrl: string;
   const openSockets: ClientSocket[] = [];
@@ -930,7 +930,7 @@ describe('LICK IT Multiplayer Server Integration', () => {
   );
 });
 
-describe('LICK IT Server-Driven Bots Integration', () => {
+describe('Trick It Server-Driven Bots Integration', () => {
   let server: ServerInstance;
   let baseUrl: string;
   const openSockets: ClientSocket[] = [];
@@ -1240,7 +1240,7 @@ describe('LICK IT Server-Driven Bots Integration', () => {
   });
 });
 
-describe('LICK IT Bot AI Timing & Deadline Guards', () => {
+describe('Trick It Bot AI Timing & Deadline Guards', () => {
   const buildFullDescriptions = (cardIds: readonly string[]): CardDescriptionsCatalog => {
     const entries: Record<
       string,

@@ -20,7 +20,7 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: 39e1b757f2ae2a0e8ccd22c9ee0b4479
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      NEXT_PUBLIC_SITE_URL: https://lick-it.nrgnaisam.workers.dev
+      NEXT_PUBLIC_SITE_URL: https://trickit.nrgnaisam.workers.dev
       NEXT_PUBLIC_SOCKET_URL: https://lick-it-server.onrender.com
       NEXT_PUBLIC_SUPABASE_URL: https://mwkezyfaxhirikzjbkda.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_UqSD6jrbbFjmdNU5InwTEQ_RIydx2od
@@ -36,7 +36,7 @@ jobs:
           node-version-file: '.node-version'
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @lick-it/shared build
+      - run: pnpm --filter @trickit/shared build
       - name: Build
         working-directory: apps/web
         run: npx opennextjs-cloudflare build

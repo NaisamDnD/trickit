@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Crown, Sparkles, WifiOff } from 'lucide-react';
-import { AVATAR_PRESETS, type AvatarPreset } from '@lick-it/shared';
+import { AVATAR_PRESETS, type AvatarPreset } from '@trickit/shared';
 
 export function getAvatarPreset(avatarId: string): AvatarPreset {
   return (

@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "installCommand": "cd ../.. && npm install -g pnpm@12.25.1 && pnpm install --frozen-lockfile",
-  "buildCommand": "cd ../.. && pnpm --filter @lick-it/shared build && pnpm --filter @lick-it/web build",
+  "buildCommand": "cd ../.. && pnpm --filter @trickit/shared build && pnpm --filter @trickit/web build",
   "redirects": [
     { "source": "/", "destination": "https://lick-it.nrgnaisam.workers.dev/", "permanent": true },
     { "source": "/:path*", "destination": "https://lick-it.nrgnaisam.workers.dev/:path*", "permanent": true }

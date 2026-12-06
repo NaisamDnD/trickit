@@ -98,7 +98,7 @@
     <path d="M0 90 L4 100 L14 104 L4 108 L0 118 L-4 108 L-14 104 L-4 100 Z" fill="#D4BA82"/>
 
     <!-- Stacked Heirloom Monogram -->
-    <text x="0" y="-12" text-anchor="middle" font-family="Fraunces, 'Playfair Display', Georgia, serif" font-size="60" font-weight="700" letter-spacing="5" fill="#F0E5CF">LICK</text>
+    <text x="0" y="-12" text-anchor="middle" font-family="Fraunces, 'Playfair Display', Georgia, serif" font-size="60" font-weight="700" letter-spacing="5" fill="#F0E5CF">TRICK</text>
     <line x1="-58" y1="8" x2="58" y2="8" stroke="#D4BA82" stroke-width="1.6"/>
     <text x="0" y="62" text-anchor="middle" font-family="Fraunces, 'Playfair Display', Georgia, serif" font-size="54" font-weight="700" letter-spacing="9" fill="#D4BA82">IT</text>
   </g>

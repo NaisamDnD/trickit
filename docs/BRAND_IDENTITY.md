@@ -1,8 +1,8 @@
-# LICK IT — Enchanted Storybook Brand Identity & Visual System
+# Trick It — Enchanted Storybook Brand Identity & Visual System
 
 ## 1. Visual Direction & Brand Personality
 
-**LICK IT** is an heirloom **Enchanted Storybook** tabletop party game — atmospheric, literary, handcrafted, and deeply inviting.
+**Trick It** is an heirloom **Enchanted Storybook** tabletop party game — atmospheric, literary, handcrafted, and deeply inviting.
 
 - **Aesthetic**: Illuminated nineteenth-century fairy-tale folio meets candlelit woodland game table. Deep Midnight Forest velvet surfaces, warm Antique Parchment folios, gilded Antique Gold filigree, Deep Burgundy wax seals, and expressive serif typography.
 - **What it IS**: Literary, tactile, romantic, mysterious, legible, and celebratory.

@@ -3,7 +3,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { AnimatePresence, m } from 'framer-motion';
 import { X } from 'lucide-react';
-import type { SanitizedGameState } from '@lick-it/shared';
+import type { SanitizedGameState } from '@trickit/shared';
 import { useReducedMotion } from '@/lib/app-providers';
 import { playVesperVoice, stopVesperVoice } from '@/lib/sound';
 import {

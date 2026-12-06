@@ -4,7 +4,7 @@ import {
   type PlayerPublicState,
   type RoundSummary,
   type ScoringOutcome,
-} from '@lick-it/shared';
+} from '@trickit/shared';
 import { buildShareResultsModel, pickBestClue } from './share-results-model';
 import { SHARE_CARD_FILENAME, shareOrDownloadGameResults } from './share-results';
 

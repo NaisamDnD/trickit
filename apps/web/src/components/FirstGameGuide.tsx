@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, m } from 'framer-motion';
 import { ArrowRight, Check, Layers, Sparkles, Vote, X } from 'lucide-react';
-import { isMidRoundPhase, type GamePhase } from '@lick-it/shared';
+import { isMidRoundPhase, type GamePhase } from '@trickit/shared';
 import { useReducedMotion } from '@/lib/app-providers';
 import {
   hasCompletedFirstGameGuide,

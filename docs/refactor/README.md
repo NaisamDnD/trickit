@@ -29,7 +29,7 @@ name/content.
 
 | Step | Fix in DECISION-LOG | Status |
 |---|---|---|
-| R1 | Fix 1 — one game contract in `@lick-it/shared` (limits, settings ranges, phases, error codes, handshake types, zod 4) | **Done** (`ac02652`) |
+| R1 | Fix 1 — one game contract in `@trickit/shared` (limits, settings ranges, phases, error codes, handshake types, zod 4) | **Done** (`ac02652`) |
 | W1 | Fix 4 — web preferences, env module, slim `game-store`, pure libs, one framer-motion mode | **Done** (`15ba70a`, docs `473be92`) |
 | C | Comments half of Fix 6 — remove comments that restate code | **Done** (`581553c`) |
 | R2 | Fix 2 — split bots into `apps/server/src/bots/` + deadline-bounded `decide()` + runner | **Not done.** A first attempt was abandoned and fully reverted; start fresh. |
@@ -92,15 +92,15 @@ Step-specific notes:
 ## Verification for every step (all must pass before commit)
 
 ```bash
-pnpm --filter @lick-it/shared build && pnpm --filter @lick-it/game-engine build
+pnpm --filter @trickit/shared build && pnpm --filter @trickit/game-engine build
 pnpm -r typecheck
 pnpm test
-NEXT_PUBLIC_SOCKET_URL=http://localhost:4001 pnpm --filter @lick-it/web build
+NEXT_PUBLIC_SOCKET_URL=http://localhost:4001 pnpm --filter @trickit/web build
 cd apps/web && E2E_PREBUILT=1 npx playwright test
 pnpm audit --prod --audit-level=high
 ```
 
-Then push and check the GitHub Actions run (`gh run list --repo NaisamDnD/lick-it --limit 1`).
+Then push and check the GitHub Actions run (`gh run list --repo NaisamDnD/trickit --limit 1`).
 
 ## Things that must keep working (easy to break)
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { BLITZ_TURN_SECONDS, CARD_DECKS, DECK_IDS, type DeckId, type RoomSettings } from '@lick-it/shared';
+import { BLITZ_TURN_SECONDS, CARD_DECKS, DECK_IDS, type DeckId, type RoomSettings } from '@trickit/shared';
 
 type ModeSettings = Pick<RoomSettings, 'blitz' | 'teams'>;
 

@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { m } from 'framer-motion';
 import { Check, Crown, Search, Sparkles, X } from 'lucide-react';
-import type { PlayerPublicState } from '@lick-it/shared';
+import type { PlayerPublicState } from '@trickit/shared';
 import { getCardImageSources } from '@/lib/card-fallback';
 import { useDialogFocus } from '@/lib/use-dialog-focus';
 import { AvatarBadge } from './AvatarBadge';
@@ -220,7 +220,7 @@ export function CardTile({
         <div className="absolute inset-0 backface-hidden rotate-y-180 overflow-hidden rounded-[18px] bg-[#131A2F] shadow-[0_18px_36px_rgba(6,12,16,0.58)] ring-1 ring-inset ring-[#D4BA82]/55">
           <img
             src="/assets/card-backs/card-back-painted.webp"
-            alt="LICK IT card back"
+            alt="Trick It card back"
             loading="lazy"
             decoding="async"
             draggable={false}

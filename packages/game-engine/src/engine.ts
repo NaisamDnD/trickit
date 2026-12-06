@@ -26,7 +26,7 @@ import {
   type SanitizedGameState,
   type Team,
   type ScoringOutcome,
-} from '@lick-it/shared';
+} from '@trickit/shared';
 
 export type RngFn = () => number;
 

@@ -55,7 +55,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
               color: '#EBD191',
             }}
           >
-            LICK IT · Realm Interrupted
+            Trick It · Realm Interrupted
           </p>
           <h1
             style={{

@@ -63,7 +63,7 @@ function setupLobby(
   return state;
 }
 
-describe('LICK IT Game Engine', () => {
+describe('Trick It Game Engine', () => {
   describe('Lobby & Phase Transitions', () => {
     it('transitions from WAITING_FOR_PLAYERS to LOBBY at 3 players and back when below 3', () => {
       let state = createGameState({

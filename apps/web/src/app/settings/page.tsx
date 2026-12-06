@@ -11,7 +11,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { DEFAULT_AVATAR_ID } from '@lick-it/shared';
+import { DEFAULT_AVATAR_ID } from '@trickit/shared';
 import { usePreferences } from '@/lib/app-providers';
 import { useGame } from '@/lib/game-store';
 import { SOUNDTRACK_TITLE } from '@/lib/music';

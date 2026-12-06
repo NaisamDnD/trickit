@@ -27,7 +27,7 @@ import {
   ROOM_CODE_MAX_LENGTH,
   ROOM_NAME_MAX_LENGTH,
   type RoomVisibility,
-} from '@lick-it/shared';
+} from '@trickit/shared';
 import { CARD_COUNT } from '@/lib/deck';
 import { useGame } from '@/lib/game-store';
 import { AvatarBadge, getAvatarPreset } from '@/components/AvatarBadge';
@@ -431,7 +431,7 @@ export default function HomePage() {
                       >
                         <img
                           src={thumbSrc}
-                          alt={`LICK IT illustrated card ${card.id}`}
+                          alt={`Trick It illustrated card ${card.id}`}
                           width={CARD_THUMBNAIL_WIDTH}
                           height={CARD_THUMBNAIL_HEIGHT}
                           decoding="async"
@@ -981,7 +981,7 @@ export default function HomePage() {
                 <div className="flex items-center gap-5">
                   <img
                     src="/assets/card-backs/card-back-painted.webp"
-                    alt="LICK IT painted celestial card back"
+                    alt="Trick It painted celestial card back"
                     width={800}
                     height={1200}
                     loading="lazy"

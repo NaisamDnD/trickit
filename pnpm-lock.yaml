@@ -204,18 +204,18 @@ importers:
       '@anthropic-ai/sdk':
         specifier: ^1.17.0
         version: 1.17.0(zod@4.6.7)
-      '@lick-it/game-engine':
-        specifier: workspace:*
-        version: link:../../packages/game-engine
-      '@lick-it/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@sentry/node':
         specifier: ^11.23.0
         version: 11.23.0(rollup@4.69.2)
       '@supabase/supabase-js':
         specifier: ^2.49.4
         version: 2.120.0(@opentelemetry/api@1.10.0)
+      '@trickit/game-engine':
+        specifier: workspace:*
+        version: link:../../packages/game-engine
+      '@trickit/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       cors:
         specifier: ^2.8.5
         version: 2.8.6
@@ -256,15 +256,15 @@ importers:
 
   apps/web:
     dependencies:
-      '@lick-it/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@sentry/nextjs':
         specifier: ^11.23.0
         version: 11.23.0(next@15.5.29(@opentelemetry/api@1.10.0)(@playwright/test@1.65.1)(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@7.3.8(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.46.0)(tsx@4.23.15)(yaml@2.9.1))(wrangler@4.171.0(@types/node@22.20.7)(vitest@3.2.7(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(supports-color@10.2.2)(terser@5.46.0)(tsx@4.23.15)(yaml@2.9.1)))
       '@supabase/supabase-js':
         specifier: ^2.49.4
         version: 2.120.0(@opentelemetry/api@1.10.0)
+      '@trickit/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@vercel/analytics':
         specifier: ^2.0.1
         version: 2.0.1(next@15.5.29(@opentelemetry/api@1.10.0)(@playwright/test@1.65.1)(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
@@ -326,7 +326,7 @@ importers:
 
   packages/game-engine:
     dependencies:
-      '@lick-it/shared':
+      '@trickit/shared':
         specifier: workspace:*
         version: link:../shared
     devDependencies:

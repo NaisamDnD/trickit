@@ -7,7 +7,7 @@ import {
   PREMIUM_CURRENCY,
   PREMIUM_DAYS,
   PREMIUM_PRICE_LAARI,
-} from '@lick-it/shared';
+} from '@trickit/shared';
 import { ChapterDivider, MidnightPanel, PageTurnShell, ParchmentSheet } from '@/components/StorybookOrnaments';
 import { RealmBackdrop } from '@/components/FantasyAtmosphere';
 import { callPremiumApi, isPremiumActive, usePremium } from '@/lib/premium';

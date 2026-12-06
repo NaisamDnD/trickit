@@ -3,7 +3,7 @@ import {
   DEFAULT_ROOM_SETTINGS,
   type PlayerPublicState,
   type SanitizedGameState,
-} from '@lick-it/shared';
+} from '@trickit/shared';
 import { getTurnNudgeBody, isMyTurnToAct } from './turn';
 
 function makePlayer(overrides: Partial<PlayerPublicState> & { id: string }): PlayerPublicState {

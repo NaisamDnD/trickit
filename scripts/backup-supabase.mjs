@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * LICK IT — Supabase PostgreSQL Backup Script
+ * Trick It — Supabase PostgreSQL Backup Script
  *
  * Exports the `public` schema and data via `pg_dump` using SUPABASE_DB_URL.
  * Never logs the connection string.
@@ -10,7 +10,7 @@
  *                     (e.g. postgresql://postgres:<password>@db.<ref>.supabase.co:5432/postgres)
  *
  * Optional flags:
- *   --output <path>     Destination file path (default: backups/lick-it-supabase-<timestamp>.dump)
+ *   --output <path>     Destination file path (default: backups/trickit-supabase-<timestamp>.dump)
  *   --format <fmt>      pg_dump format: custom (default) or plain
  *   --skip-if-missing   Exit 0 cleanly when SUPABASE_DB_URL is unset
  *   --help              Show usage
@@ -75,7 +75,7 @@ function parseArgs(argv) {
   const ext = format === 'plain' ? 'sql' : 'dump';
   const outputPath = output
     ? path.resolve(output)
-    : path.join(REPO_ROOT, 'backups', `lick-it-supabase-${formatTimestamp()}.${ext}`);
+    : path.join(REPO_ROOT, 'backups', `trickit-supabase-${formatTimestamp()}.${ext}`);
 
   return { outputPath, format, skipIfMissing };
 }

@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { GameState } from '@lick-it/game-engine';
+import type { GameState } from '@trickit/game-engine';
 import type { ServerConfig } from './config.js';
 import { captureServerException } from './sentry.js';
 

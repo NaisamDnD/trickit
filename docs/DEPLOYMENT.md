@@ -1,4 +1,4 @@
-# LICK IT — Local Setup & Production Deployment Guide
+# Trick It — Local Setup & Production Deployment Guide
 
 This guide covers Windows local development, free-tier hosting evaluation, environment variables, Supabase database migrations (`0001`–`0003`), HTTPS/CORS/WebSocket configuration, CI/CD, smoke testing, and automated backup/recovery procedures.
 
@@ -6,7 +6,7 @@ This guide covers Windows local development, free-tier hosting evaluation, envir
 
 ## 1. Free-Tier Architecture & Hosting Evaluation
 
-Because LICK IT runs a **persistent, stateful Socket.IO multiplayer server**, the frontend and backend **must be deployed separately**. Next.js serverless functions on Vercel cannot hold long-lived WebSocket connections or in-memory room state.
+Because Trick It runs a **persistent, stateful Socket.IO multiplayer server**, the frontend and backend **must be deployed separately**. Next.js serverless functions on Vercel cannot hold long-lived WebSocket connections or in-memory room state.
 
 ```
 Browser (Next.js App) ──HTTPS──► Vercel (apps/web + static WebP cards)
@@ -83,8 +83,8 @@ Both copies are kept tracked so Vercel (`Root Directory: apps/web`) and Render (
 
 5. **Run verification checks:**
    ```powershell
-   pnpm --filter @lick-it/shared build
-   pnpm --filter @lick-it/game-engine build
+   pnpm --filter @trickit/shared build
+   pnpm --filter @trickit/game-engine build
    pnpm -r typecheck
    pnpm test
    pnpm build
@@ -102,7 +102,7 @@ Every variable below matches `.env.example`, `render.yaml`, and the actual `proc
 | --- | --- | --- | --- |
 | `PORT` | No | `4000` | HTTP & Socket.IO listening port (Render injects this automatically). |
 | `NODE_ENV` | No | `development` | Set to `production` in deployed environments. |
-| `CORS_ORIGIN` | **Yes (prod)** | `http://localhost:3000` | Comma-separated list of exact allowed frontend origins (e.g. `https://lick-it.nrgnaisam.workers.dev`, no trailing slash). |
+| `CORS_ORIGIN` | **Yes (prod)** | `http://localhost:3000` | Comma-separated list of exact allowed frontend origins (e.g. `https://trickit.nrgnaisam.workers.dev`, no trailing slash). |
 | `OPS_ADMIN_TOKEN` | **Yes (prod)** | — | Secret protecting `/ops/stats` via the `x-ops-token` request header (constant-time comparison). When unset, `/ops/stats` returns `404`. Render generates this automatically (`generateValue: true`). |
 | `VIEW_KEY` | Optional | — | Private owner key (`sync: false` on Render). Leave unset. |
 | `CARD_MANIFEST_PATH` | No | `assets/cards/manifest.json` | Path to the 250-card manifest JSON (resolved relative to cwd, `apps/server`, or repo root). |
@@ -134,7 +134,7 @@ Every variable below matches `.env.example`, `render.yaml`, and the actual `proc
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | **Yes (prod)** | `https://lick-it.nrgnaisam.workers.dev` | Canonical public URL of the frontend used for Next.js `metadataBase` / OpenGraph URLs, robots/sitemap and the shared results card footer. |
+| `NEXT_PUBLIC_SITE_URL` | **Yes (prod)** | `https://trickit.nrgnaisam.workers.dev` | Canonical public URL of the frontend used for Next.js `metadataBase` / OpenGraph URLs, robots/sitemap and the shared results card footer. |
 | `NEXT_PUBLIC_SOCKET_URL` | **Yes (prod)** | `http://localhost:4000` | Public HTTPS URL of the Socket.IO backend (e.g. `https://lick-it-server.onrender.com`). The Content-Security-Policy `connect-src` allows exactly this origin, so it is read at build time. |
 | `NEXT_PUBLIC_SUPABASE_URL` | Optional | — | Supabase project URL for browser auth & leaderboard reads. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional | — | Supabase public `anon` key (safe for browser; protected by RLS). |
@@ -198,7 +198,7 @@ Every variable below matches `.env.example`, `render.yaml`, and the actual `proc
 3. Render reads `render.yaml` at the repo root and configures `lick-it-server` on Node 22:
    - **Build Command:**
      ```bash
-     npm install -g pnpm@12.25.1 && pnpm install --prod=false --frozen-lockfile && pnpm --filter @lick-it/shared build && pnpm --filter @lick-it/game-engine build && pnpm --filter @lick-it/server build
+     npm install -g pnpm@12.25.1 && pnpm install --prod=false --frozen-lockfile && pnpm --filter @trickit/shared build && pnpm --filter @trickit/game-engine build && pnpm --filter @trickit/server build
      ```
    - **Start Command:**
      ```bash
@@ -217,7 +217,7 @@ Every variable below matches `.env.example`, `render.yaml`, and the actual `proc
 
 ### 5.2 Deploy the Frontend on Cloudflare Workers (`.github/workflows/deploy-cloudflare.yml`)
 
-The web app is built with OpenNext (`apps/web/open-next.config.ts`, `apps/web/wrangler.jsonc`) and deployed as the `lick-it` Worker at `https://lick-it.nrgnaisam.workers.dev` on every push to `main`.
+The web app is built with OpenNext (`apps/web/open-next.config.ts`, `apps/web/wrangler.jsonc`) and deployed as the `trickit` Worker at `https://trickit.nrgnaisam.workers.dev` on every push to `main`.
 
 1. Add a GitHub secret `CLOUDFLARE_API_TOKEN` with Account · Workers Scripts · Edit, Account · Account Settings · Read and User · User Details · Read.
 2. Public `NEXT_PUBLIC_*` values are set in the workflow's `env`; AdSense ids come from repository variables `NEXT_PUBLIC_ADSENSE_CLIENT` / `NEXT_PUBLIC_ADSENSE_SLOT`.
@@ -234,13 +234,13 @@ Every `push` and `pull_request` targeting `main` runs two GitHub Actions jobs on
 
 1. **`verify` job:**
    - `pnpm install --frozen-lockfile`
-   - Build `@lick-it/shared` and `@lick-it/game-engine`
+   - Build `@trickit/shared` and `@trickit/game-engine`
    - `pnpm -r typecheck`
    - `pnpm test` (game-engine unit tests, server integration/audit tests, web unit tests)
-   - `pnpm --filter @lick-it/web build` (with harmless placeholder `NEXT_PUBLIC_*` values)
+   - `pnpm --filter @trickit/web build` (with harmless placeholder `NEXT_PUBLIC_*` values)
    - `pnpm audit --prod --audit-level=high --ignore GHSA-mrhx-c7xc-m3w5` (see comment in `.github/workflows/ci.yml` for the mitigated Zod v3 exception pending Zod 4 migration)
 2. **`e2e` job:**
-   - Installs Playwright Chromium (`pnpm --filter @lick-it/web exec playwright install --with-deps chromium`)
+   - Installs Playwright Chromium (`pnpm --filter @trickit/web exec playwright install --with-deps chromium`)
    - Runs `pnpm test:e2e` using `apps/web/playwright.config.ts`
 
 ### Recommended Hosting & Branch Protection Controls
@@ -252,7 +252,7 @@ Every `push` and `pull_request` targeting `main` runs two GitHub Actions jobs on
 ## 7. HTTPS, CORS & WebSocket Configuration
 
 - **HTTPS everywhere:** Both Vercel and Render terminate TLS automatically. Always use `https://` in `NEXT_PUBLIC_SOCKET_URL`; Socket.IO upgrades `https://` to `wss://` automatically.
-- **Exact CORS origin match:** `CORS_ORIGIN` on `apps/server` must match the exact scheme + host of the frontend (e.g. `https://lick-it.nrgnaisam.workers.dev`, **without** a trailing `/`). Multiple origins can be comma-separated. `/ops/*` endpoints intentionally omit CORS headers.
+- **Exact CORS origin match:** `CORS_ORIGIN` on `apps/server` must match the exact scheme + host of the frontend (e.g. `https://trickit.nrgnaisam.workers.dev`, **without** a trailing `/`). Multiple origins can be comma-separated. `/ops/*` endpoints intentionally omit CORS headers.
 - **Sticky sessions & single instance:** Active game state is held in memory; run **1 instance** of `apps/server` (default on Render Free/Starter). Horizontal scaling requires `@socket.io/redis-adapter` and externalized room state.
 - **Render Free Tier Cold Starts:** If the server spun down after 15 minutes idle, the first Socket.IO connection waits ~30–50s while Render boots. The frontend surfaces a waking-realm banner and retries automatically.
 
@@ -306,7 +306,7 @@ pnpm backup:db
 
 ### Restoring from Backup
 ```powershell
-pg_restore --clean --if-exists --no-owner --no-privileges --dbname="postgresql://postgres:<PASSWORD>@db.<PROJECT_REF>.supabase.co:5432/postgres" backups/lick-it-supabase-YYYYMMDD-HHMMSSZ.dump
+pg_restore --clean --if-exists --no-owner --no-privileges --dbname="postgresql://postgres:<PASSWORD>@db.<PROJECT_REF>.supabase.co:5432/postgres" backups/trickit-supabase-YYYYMMDD-HHMMSSZ.dump
 ```
 
 ### Schema & Asset Recovery

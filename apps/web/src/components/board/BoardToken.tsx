@@ -3,7 +3,7 @@
 import React from 'react';
 import { m, AnimatePresence } from 'framer-motion';
 import { Crown, Sparkles } from 'lucide-react';
-import type { PlayerPublicState } from '@lick-it/shared';
+import type { PlayerPublicState } from '@trickit/shared';
 import { getAvatarPreset } from '../AvatarBadge';
 import { getSeatColor, type SeatColorSpec } from './seatColors';
 

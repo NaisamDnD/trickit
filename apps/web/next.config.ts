@@ -104,7 +104,7 @@ const PERMISSIONS_POLICY =
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  transpilePackages: ['@lick-it/shared'],
+  transpilePackages: ['@trickit/shared'],
   images: {
     unoptimized: true,
   },

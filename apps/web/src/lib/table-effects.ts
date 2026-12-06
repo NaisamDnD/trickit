@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { isLobbyPhase, type SanitizedGameState } from '@lick-it/shared';
+import { isLobbyPhase, type SanitizedGameState } from '@trickit/shared';
 import { loadCardManifest, preloadCards } from './cards';
 import { playSound } from './sound';
 

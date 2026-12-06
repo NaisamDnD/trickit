@@ -10,7 +10,7 @@ import {
   type SanitizedGameState,
   type ServerToClientEvents,
   type SessionJoinResult,
-} from '@lick-it/shared';
+} from '@trickit/shared';
 import { createServer, type ServerInstance } from './app.js';
 import type { BotAnthropicClient } from './bot-brain.js';
 import type { CardDescription, CardDescriptionsCatalog } from './cards.js';

@@ -6,14 +6,14 @@ import {
   type ShareResultsModel,
 } from './share-results-model';
 
-export const SHARE_CARD_FILENAME = 'lick-it-results.png';
+export const SHARE_CARD_FILENAME = 'trick-it-results.png';
 
 export type ShareResultsOutcome = 'shared' | 'downloaded' | 'cancelled';
 
 function buildShareText(model: ShareResultsModel): string {
   const winnerText =
     model.winners.length === 0
-      ? 'We just finished a game of LICK IT!'
+      ? 'We just finished a game of Trick It!'
       : model.winners.length === 1
         ? `${model.winners[0]!.name} won in ${model.roomName} with ${model.winners[0]!.score} pts!`
         : `${model.winners.map((w) => w.name).join(' & ')} tied for victory in ${model.roomName} (${model.winners[0]!.score} pts)!`;
@@ -75,7 +75,7 @@ export async function shareOrDownloadGameResults(
       try {
         await navigator.share({
           files: [file],
-          title: `LICK IT — ${model.roomName}`,
+          title: `Trick It — ${model.roomName}`,
           text: buildShareText(model),
         });
         return 'shared';

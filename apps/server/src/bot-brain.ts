@@ -2,8 +2,8 @@ import { randomInt } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import * as z4 from 'zod';
-import { CLUE_MAX_LENGTH, sanitizeText, type BotDifficulty } from '@lick-it/shared';
-import { getRequiredSubmissions } from '@lick-it/game-engine';
+import { CLUE_MAX_LENGTH, sanitizeText, type BotDifficulty } from '@trickit/shared';
+import { getRequiredSubmissions } from '@trickit/game-engine';
 import { BOT_CLUES, normalizeClueForDedup } from './bots.js';
 import type { CardDescription, CardDescriptionsCatalog } from './cards.js';
 import {
@@ -90,7 +90,7 @@ export interface BotBrainOptions {
  * Stable system prompt shared across all bot decisions so Anthropic prompt caching
  * can reuse it across turns, bots, and rooms.
  */
-export const BOT_SYSTEM_PROMPT = `You are playing LICK IT, a Dixit-style illustrated storytelling card game, alongside human players and other bots.
+export const BOT_SYSTEM_PROMPT = `You are playing Trick It, a Dixit-style illustrated storytelling card game, alongside human players and other bots.
 You never see images directly — each card is given to you as a text catalog entry with its card ID, visual description, mood, concrete keywords, and abstract themes.
 
 GAME RULES & SCORING:

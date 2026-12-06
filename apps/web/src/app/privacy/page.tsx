@@ -12,7 +12,7 @@ import { RealmBackdrop } from '@/components/FantasyAtmosphere';
 export const metadata: Metadata = {
   title: 'Privacy Policy',
   description:
-    'How LICK IT handles optional accounts, match history, payments, ads, browser storage, analytics, and error reporting.',
+    'How Trick It handles optional accounts, match history, payments, ads, browser storage, analytics, and error reporting.',
 };
 
 export default function PrivacyPage() {
@@ -37,7 +37,7 @@ export default function PrivacyPage() {
             </h1>
           </div>
           <p className="mt-2 max-w-xl font-display text-base sm:text-lg text-[#E6D6BC]">
-            Plain-language summary of what LICK IT stores and processes when you gather around a
+            Plain-language summary of what Trick It stores and processes when you gather around a
             table.
           </p>
         </MidnightPanel>
@@ -48,7 +48,7 @@ export default function PrivacyPage() {
               1. Accounts &amp; Match History (Supabase)
             </h2>
             <p>
-              You can play LICK IT as a guest without creating an account. If you choose to sign in
+              You can play Trick It as a guest without creating an account. If you choose to sign in
               via our Supabase-powered authentication, we store your account email address, chosen
               display name, portrait medallion selection, and completed match history (scores,
               rounds played, and table results) so your Chronicler&apos;s Ledger syncs across
@@ -61,7 +61,7 @@ export default function PrivacyPage() {
               2. Local Browser Storage (localStorage)
             </h2>
             <p>
-              LICK IT uses your browser&apos;s <code className="font-code text-xs px-1.5 py-0.5 rounded bg-[#F0E5CF] text-[#172B27]">localStorage</code>{' '}
+              Trick It uses your browser&apos;s <code className="font-code text-xs px-1.5 py-0.5 rounded bg-[#F0E5CF] text-[#172B27]">localStorage</code>{' '}
               strictly for gameplay continuity and preferences: your guest nickname and avatar,
               short-lived room reconnect tokens so a page refresh returns you to your seat, audio
               and soundtrack volume settings, reduced motion and high contrast toggles, and whether
@@ -99,7 +99,7 @@ export default function PrivacyPage() {
             </h2>
             <p>
               Premium passes are paid through BML Connect, the Bank of Maldives payment gateway. You
-              enter your payment details on the bank&apos;s page, never on LICK IT. We keep the
+              enter your payment details on the bank&apos;s page, never on Trick It. We keep the
               transaction id, amount, date and your premium end date with your account.
             </p>
           </section>

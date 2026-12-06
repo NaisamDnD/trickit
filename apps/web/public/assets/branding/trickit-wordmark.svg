@@ -47,8 +47,10 @@
       font-size="42"
       font-weight="700"
       letter-spacing="5"
+      textLength="224"
+      lengthAdjust="spacingAndGlyphs"
       fill="url(#titleGold)"
-    >LICK IT</text>
+    >TRICK IT</text>
     <!-- Delicate golden underline with diamond -->
     <path d="M2 64 L98 64 M124 64 L224 64" stroke="url(#crestGold)" stroke-width="1.15" stroke-opacity="0.78" stroke-linecap="round"/>
     <path d="M111 59 L116 64 L111 69 L106 64 Z" fill="#E6C883"/>

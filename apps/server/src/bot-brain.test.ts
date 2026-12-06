@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it, vi } from 'vitest';
-import { CLUE_MAX_LENGTH } from '@lick-it/shared';
+import { CLUE_MAX_LENGTH } from '@trickit/shared';
 import {
   BOT_SYSTEM_PROMPT,
   BotBrain,

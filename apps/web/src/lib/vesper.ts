@@ -1,4 +1,4 @@
-import { isLobbyPhase, type SanitizedGameState } from '@lick-it/shared';
+import { isLobbyPhase, type SanitizedGameState } from '@trickit/shared';
 import { isMyTurnToAct } from './turn';
 
 export const VESPER_EXPRESSIONS = [

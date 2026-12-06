@@ -43,21 +43,21 @@ function skipFirstGameGuide(key: string) {
   window.localStorage.setItem(key, '1');
 }
 
-test.describe('LICK IT End-to-End Browser Suite', () => {
+test.describe('Trick It End-to-End Browser Suite', () => {
   test('1. Landing page, How to Play modal, and primary navigation render with zero errors', async ({
     page,
   }) => {
     const { errors } = attachErrorCollector(page);
 
     await page.goto('/');
-    await expect(page.getByAltText('LICK IT', { exact: true })).toBeVisible();
+    await expect(page.getByAltText('Trick It', { exact: true })).toBeVisible();
     await expect(page.getByRole('status', { name: 'Connected to server' })).toBeVisible();
 
-    const showcaseCards = page.locator('img[alt^="LICK IT illustrated card "]');
+    const showcaseCards = page.locator('img[alt^="Trick It illustrated card "]');
     await expect(showcaseCards).toHaveCount(5);
 
     await page.getByRole('button', { name: 'How to Play' }).first().click();
-    const modal = page.getByRole('dialog', { name: 'How to Play LICK IT' });
+    const modal = page.getByRole('dialog', { name: 'How to Play Trick It' });
     await expect(modal).toBeVisible();
     await page.getByRole('button', { name: 'Close How to Play' }).click();
     await expect(modal).toBeHidden();

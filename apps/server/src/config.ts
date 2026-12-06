@@ -270,7 +270,7 @@ export function loadConfig(overrides: Partial<ServerConfig> = {}): ServerConfig 
     supabaseServiceRoleKey: parseOptionalString(process.env.SUPABASE_SERVICE_ROLE_KEY),
     bmlApiKey: parseOptionalString(process.env.BML_API_KEY),
     bmlMode: process.env.BML_MODE?.trim() === 'production' ? 'production' : 'sandbox',
-    siteUrl: (parseOptionalString(process.env.SITE_URL) ?? 'https://lick-it.nrgnaisam.workers.dev').replace(/\/+$/, ''),
+    siteUrl: (parseOptionalString(process.env.SITE_URL) ?? 'https://trickit.nrgnaisam.workers.dev').replace(/\/+$/, ''),
   };
 
   const merged: ServerConfig = {

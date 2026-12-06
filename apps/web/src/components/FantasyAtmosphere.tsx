@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { MAX_PLAYERS, MIN_PLAYERS } from '@lick-it/shared';
+import { MAX_PLAYERS, MIN_PLAYERS } from '@trickit/shared';
 import { CARD_COUNT } from '@/lib/deck';
 import { useReducedMotion } from '@/lib/app-providers';
 
@@ -309,7 +309,7 @@ export function VesperGuide({
         )}
         <img
           src={imgSrc}
-          alt="Vesper the Lantern-Keeper, LICK IT storyteller mascot"
+          alt="Vesper the Lantern-Keeper, Trick It storyteller mascot"
           width={imgWidth}
           height={imgHeight}
           decoding="async"

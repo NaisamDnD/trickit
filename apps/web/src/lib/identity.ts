@@ -3,7 +3,7 @@ import {
   DEFAULT_AVATAR_ID,
   DISPLAY_NAME_MAX_LENGTH,
   sanitizeText,
-} from '@lick-it/shared';
+} from '@trickit/shared';
 import { getSupabaseClient } from './supabase';
 import {
   safeLocalStorageGet,

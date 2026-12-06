@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
-import type { CardAsset } from '@lick-it/shared';
+import type { CardAsset } from '@trickit/shared';
 import { resolveCardDescriptionsPath, resolveCardManifestPath } from './config.js';
 
 export interface CardDescription {

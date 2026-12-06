@@ -1,6 +1,6 @@
-# LICK IT — Game Rules & State Machine Specification
+# Trick It — Game Rules & State Machine Specification
 
-**LICK IT** is an online multiplayer storytelling and card-guessing game inspired by classic illustrated-card bluffing mechanics, powered by a **150-card original illustrated deck** and a **server-authoritative state machine** (`@lick-it/game-engine`).
+**Trick It** is an online multiplayer storytelling and card-guessing game inspired by classic illustrated-card bluffing mechanics, powered by a **150-card original illustrated deck** and a **server-authoritative state machine** (`@trickit/game-engine`).
 
 ---
 
@@ -166,7 +166,7 @@ After scoring, the game ends (transitioning from `ROUND_RESULTS` to `GAME_RESULT
 
 ## 6. Reconnection, Host Transfer & AFK Timeout Policies
 
-LICK IT is engineered so a single disconnected or idle player can **never deadlock a room**:
+Trick It is engineered so a single disconnected or idle player can **never deadlock a room**:
 
 1. **Per-room Reconnect Token (`reconnectToken`):**
    - Joining a room returns a random token stored in browser storage and rotated on every reattach.

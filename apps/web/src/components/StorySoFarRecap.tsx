@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { BookOpen, Eye, Sparkles } from 'lucide-react';
-import type { PlayerPublicState, RoundSummary } from '@lick-it/shared';
+import type { PlayerPublicState, RoundSummary } from '@trickit/shared';
 import { buildRoundRecapEntry } from '@/lib/round-history';
 import { AvatarBadge } from './AvatarBadge';
 import { CardTile } from './CardTile';

@@ -20,7 +20,7 @@ import {
   type SessionJoinResult,
   type SocketHandshakeAuth,
   type UpdateSettingsPayload,
-} from '@lick-it/shared';
+} from '@trickit/shared';
 import { useToast } from './app-providers';
 import { SOCKET_URL } from './env';
 import { getSupabaseClient } from './supabase';

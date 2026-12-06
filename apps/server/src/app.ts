@@ -10,7 +10,7 @@ import type {
   ServerToClientEvents,
   SocketData,
   SocketHandshakeAuth,
-} from '@lick-it/shared';
+} from '@trickit/shared';
 import { BotBrain, type BotAnthropicClient } from './bot-brain.js';
 import {
   loadCardDeck,

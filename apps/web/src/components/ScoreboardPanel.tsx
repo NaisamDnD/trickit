@@ -2,7 +2,7 @@
 
 import React, { useCallback, useState } from 'react';
 import { Compass } from 'lucide-react';
-import type { GamePhase, PlayerPublicState, RoundSummary, Team } from '@lick-it/shared';
+import type { GamePhase, PlayerPublicState, RoundSummary, Team } from '@trickit/shared';
 import { ParchmentSheet } from './StorybookOrnaments';
 import {
   LanternTrailBoard,

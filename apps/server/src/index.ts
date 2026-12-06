@@ -14,7 +14,7 @@ async function main(): Promise<void> {
   const { port } = await server.start();
 
   console.log(
-    `[lick-it/server] Listening on port ${port} (${server.cards.length} cards loaded, ${server.cardDescriptionsCount} descriptions, botAI=${server.botBrain.isAiEnabled() ? server.botBrain.modelName : 'heuristic'}, env=${server.config.nodeEnv})`,
+    `[trickit/server] Listening on port ${port} (${server.cards.length} cards loaded, ${server.cardDescriptionsCount} descriptions, botAI=${server.botBrain.isAiEnabled() ? server.botBrain.modelName : 'heuristic'}, env=${server.config.nodeEnv})`,
   );
 
   let shuttingDown = false;
@@ -23,10 +23,10 @@ async function main(): Promise<void> {
       return;
     }
     shuttingDown = true;
-    console.log(`[lick-it/server] Received ${signal}, shutting down gracefully...`);
+    console.log(`[trickit/server] Received ${signal}, shutting down gracefully...`);
 
     const hardExitTimer = setTimeout(() => {
-      console.error('[lick-it/server] Graceful shutdown timed out after 10s; forcing exit.');
+      console.error('[trickit/server] Graceful shutdown timed out after 10s; forcing exit.');
       process.exit(1);
     }, HARD_SHUTDOWN_TIMEOUT_MS);
     hardExitTimer.unref();
@@ -35,13 +35,13 @@ async function main(): Promise<void> {
       await server.stop();
       await flushSentry();
       clearTimeout(hardExitTimer);
-      console.log('[lick-it/server] Shutdown complete.');
+      console.log('[trickit/server] Shutdown complete.');
       process.exit(0);
     } catch (err) {
       captureServerException(err);
       await flushSentry();
       clearTimeout(hardExitTimer);
-      console.error('[lick-it/server] Error during shutdown:', err);
+      console.error('[trickit/server] Error during shutdown:', err);
       process.exit(1);
     }
   };
@@ -57,6 +57,6 @@ async function main(): Promise<void> {
 void main().catch(async (err) => {
   captureServerException(err);
   await flushSentry();
-  console.error('[lick-it/server] Fatal startup error:', err);
+  console.error('[trickit/server] Fatal startup error:', err);
   process.exit(1);
 });

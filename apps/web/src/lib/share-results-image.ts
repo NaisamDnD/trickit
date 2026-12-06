@@ -311,7 +311,7 @@ function drawCoverImage(
 }
 
 /**
- * Renders the 1080x1350 LICK IT game results PNG onto a Canvas 2D surface and returns a Blob.
+ * Renders the 1080x1350 Trick It game results PNG onto a Canvas 2D surface and returns a Blob.
  */
 export async function renderShareResultsImage(input: ShareResultsInput): Promise<Blob> {
   const model = buildShareResultsModel(input);
@@ -418,7 +418,7 @@ export async function renderShareResultsImage(input: ShareResultsInput): Promise
   ctx.shadowBlur = 16;
   ctx.shadowOffsetY = 4;
   ctx.fillStyle = titleGrad;
-  ctx.fillText('LICK IT', W / 2, 152);
+  ctx.fillText('Trick It', W / 2, 152);
   ctx.shadowColor = 'transparent';
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;

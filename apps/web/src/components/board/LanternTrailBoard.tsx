@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { m } from 'framer-motion';
 import { useReducedMotion } from '@/lib/app-providers';
 import { Crown, Flag, Sparkles } from 'lucide-react';
-import type { GamePhase, PlayerPublicState, RoundSummary } from '@lick-it/shared';
+import type { GamePhase, PlayerPublicState, RoundSummary } from '@trickit/shared';
 import { playSound } from '@/lib/sound';
 import { isBotThinking } from '@/lib/bot-thinking';
 import { BotThinkingBadge } from '../BotThinkingBadge';

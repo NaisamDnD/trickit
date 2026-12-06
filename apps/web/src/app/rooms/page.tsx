@@ -18,7 +18,7 @@ import {
   DEFAULT_AVATAR_ID,
   DISPLAY_NAME_MAX_LENGTH,
   type PublicRoomSummary,
-} from '@lick-it/shared';
+} from '@trickit/shared';
 import { useGame } from '@/lib/game-store';
 import { useServerReachability } from '@/lib/server-reachability';
 import { useDialogFocus } from '@/lib/use-dialog-focus';

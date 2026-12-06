@@ -31,8 +31,8 @@ Scripts used: `.scratch-shots/refactor/analyze-bots.mjs`, `check-bot-details.mjs
 ```
 config.ts        -> node:fs/path/url, dotenv        (runs dotenv.config() AT IMPORT; resolves REPO_ROOT)
 cards.ts         -> config [resolveCardManifestPath, resolveCardDescriptionsPath]   (defines CardDescription, CardDescriptionsCatalog, loadCardDescriptions)
-bots.ts          -> node:crypto, @lick-it/shared [AVATAR_PRESETS, sanitizeText, RoundSummary]
-bot-brain.ts     -> node:crypto, @anthropic-ai/sdk (+helpers/zod), zod/v4, @lick-it/shared [sanitizeText, BotDifficulty],
+bots.ts          -> node:crypto, @trickit/shared [AVATAR_PRESETS, sanitizeText, RoundSummary]
+bot-brain.ts     -> node:crypto, @anthropic-ai/sdk (+helpers/zod), zod/v4, @trickit/shared [sanitizeText, BotDifficulty],
                     bots [BOT_CLUES, normalizeClueForDedup], cards [types], config [4 DEFAULT_* constants]
 app.ts           -> bot-brain [BotBrain, BotAnthropicClient], cards [loadCardDescriptions], config   (builds BotBrain from 9 config fields)
 room-manager.ts  -> bot-brain [BotBrain, BotDecisionType], bots [computeStaggeredBotDelaysMs, pickBotName, pickPreferredBotAvatar, pickRandomItem], config [ServerConfig]

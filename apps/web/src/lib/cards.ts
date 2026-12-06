@@ -1,4 +1,4 @@
-import type { CardAsset } from '@lick-it/shared';
+import type { CardAsset } from '@trickit/shared';
 import { CARD_BASE_URL } from './env';
 
 interface CardManifest {

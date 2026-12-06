@@ -66,10 +66,10 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           STAMP="$(date -u +%Y%m%d-%H%M%SZ)"
-          OUT_FILE="backups/lick-it-supabase-${STAMP}.dump"
+          OUT_FILE="backups/trickit-supabase-${STAMP}.dump"
           node scripts/backup-supabase.mjs --output "$OUT_FILE" --skip-if-missing
           echo "file=$OUT_FILE" >> "$GITHUB_OUTPUT"
-          echo "name=lick-it-supabase-${STAMP}" >> "$GITHUB_OUTPUT"
+          echo "name=trickit-supabase-${STAMP}" >> "$GITHUB_OUTPUT"
 
       - name: Upload backup artifact
         if: steps.secret.outputs.configured == 'true'

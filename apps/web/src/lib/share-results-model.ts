@@ -3,7 +3,7 @@ import {
   type PlayerPublicState,
   type RoundSummary,
   type SanitizedGameState,
-} from '@lick-it/shared';
+} from '@trickit/shared';
 
 export const MAX_STANDINGS_COUNT = 6;
 

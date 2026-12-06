@@ -1,4 +1,4 @@
-# LICK IT — Architecture & Development Plan
+# Trick It — Architecture & Development Plan
 
 ## 1. Environment Inspection Summary
 
@@ -24,9 +24,9 @@ dixit-website/
 
 ## 3. Core Architectural Decisions
 
-1. **Server-Authoritative State Machine (`@lick-it/game-engine`)**
+1. **Server-Authoritative State Machine (`@trickit/game-engine`)**
    - Pure TypeScript state machine with zero DOM/network dependencies.
-   - Explicit 8-phase lifecycle: `WAITING_FOR_PLAYERS` → `LOBBY` → `CLUE_SUBMISSION` → `CARD_SUBMISSION` → `CARD_REVEAL` → `VOTING` → `ROUND_RESULTS` → `GAME_RESULTS`. Limits, settings ranges, phase groups and error codes live in `@lick-it/shared`.
+   - Explicit 8-phase lifecycle: `WAITING_FOR_PLAYERS` → `LOBBY` → `CLUE_SUBMISSION` → `CARD_SUBMISSION` → `CARD_REVEAL` → `VOTING` → `ROUND_RESULTS` → `GAME_RESULTS`. Limits, settings ranges, phase groups and error codes live in `@trickit/shared`.
    - Generates per-player sanitized projections (`getPlayerView(state, playerId)`) so private hands, hidden submission ownership, and in-progress votes are never sent to unauthorized clients.
    - Supports classic 3-player variant (7 cards dealt, 2 submitted per non-storyteller, 5 revealed) and 4–12 player rules (6 cards dealt, 1 submitted per player).
 
@@ -44,7 +44,7 @@ dixit-website/
 
 4. **Frontend & Original Brand Identity (`apps/web`)**
    - Next.js App Router, Tailwind CSS, Framer Motion (with `prefers-reduced-motion` support), and synthesized Web Audio sound effects (zero copyrighted audio).
-   - Warm storybook gallery aesthetic (**LICK IT** — playful, tactile, cream parchment & deep midnight ink palette with coral-vermilion and marigold accents, Fraunces display serif + Plus Jakarta Sans UI).
+   - Warm storybook gallery aesthetic (**Trick It** — playful, tactile, cream parchment & deep midnight ink palette with coral-vermilion and marigold accents, Fraunces display serif + Plus Jakarta Sans UI).
    - Optional Supabase Auth accounts alongside instant guest play (nickname + avatar).
 
 5. **Database & Persistence (`supabase/migrations/0001`–`0003`)**

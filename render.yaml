@@ -1,5 +1,5 @@
 # ==============================================================================
-# LICK IT — Render Blueprint (Persistent Node.js + Socket.IO Server)
+# Trick It — Render Blueprint (Persistent Node.js + Socket.IO Server)
 # Docs: https://docs.render.com/blueprint-spec
 # Note: Render Free tier spins down after 15 minutes of inactivity. Upgrade
 #       `plan` to `starter` for always-on persistent WebSocket rooms.
@@ -15,9 +15,9 @@ services:
     buildCommand: >-
       npm install -g pnpm@12.25.1 &&
       pnpm install --prod=false --frozen-lockfile &&
-      pnpm --filter @lick-it/shared build &&
-      pnpm --filter @lick-it/game-engine build &&
-      pnpm --filter @lick-it/server build
+      pnpm --filter @trickit/shared build &&
+      pnpm --filter @trickit/game-engine build &&
+      pnpm --filter @trickit/server build
     # Run from apps/server so pnpm's strict node_modules resolves @sentry/node/import; exec keeps node as PID 1 for SIGTERM.
     startCommand: cd apps/server && exec node --enable-source-maps --import @sentry/node/import dist/index.js
     healthCheckPath: /health

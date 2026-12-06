@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { m } from 'framer-motion';
 import { ArrowUp, BookOpen, ChevronDown, ChevronUp, Crown, Sparkles, WifiOff } from 'lucide-react';
-import type { GamePhase, PlayerPublicState, RoundSummary } from '@lick-it/shared';
+import type { GamePhase, PlayerPublicState, RoundSummary } from '@trickit/shared';
 import { isBotThinking } from '@/lib/bot-thinking';
 import { buildRoundRecapEntry } from '@/lib/round-history';
 import { BotThinkingBadge } from '../BotThinkingBadge';

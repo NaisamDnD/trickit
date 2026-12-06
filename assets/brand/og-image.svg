@@ -96,7 +96,7 @@
 
       <!-- Burgundy Center Medallion -->
       <ellipse cx="112" cy="178" rx="54" ry="70" fill="url(#og-burgundy)" stroke="url(#og-gold)" stroke-width="2.5"/>
-      <text x="112" y="174" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-size="28" font-weight="700" letter-spacing="2" fill="#F0E5CF">LICK</text>
+      <text x="112" y="174" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-size="28" font-weight="700" letter-spacing="2" fill="#F0E5CF">TRICK</text>
       <text x="112" y="206" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-size="25" font-weight="700" letter-spacing="4" fill="#D4BA82">IT</text>
 
       <!-- Bottom star -->

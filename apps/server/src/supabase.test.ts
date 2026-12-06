@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_ROOM_SETTINGS } from '@lick-it/shared';
-import type { GameState } from '@lick-it/game-engine';
+import { DEFAULT_ROOM_SETTINGS } from '@trickit/shared';
+import type { GameState } from '@trickit/game-engine';
 import {
   buildCompletedGamePayload,
   createAccessTokenVerifier,

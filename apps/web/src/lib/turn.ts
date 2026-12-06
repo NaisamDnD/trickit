@@ -1,4 +1,4 @@
-import { MIN_PLAYERS, type SanitizedGameState } from '@lick-it/shared';
+import { MIN_PLAYERS, type SanitizedGameState } from '@trickit/shared';
 
 /**
  * Pure predicate: determines whether the local player currently has a turn action to take.
@@ -53,7 +53,7 @@ export function isMyTurnToAct(gameState: SanitizedGameState | null | undefined):
 }
 
 export function getTurnNudgeBody(gameState: SanitizedGameState | null | undefined): string {
-  if (!gameState) return 'It is your turn in LICK IT.';
+  if (!gameState) return 'It is your turn in Trick It.';
 
   switch (gameState.phase) {
     case 'LOBBY':
@@ -69,7 +69,7 @@ export function getTurnNudgeBody(gameState: SanitizedGameState | null | undefine
     case 'ROUND_RESULTS':
       return 'Round complete — turn the page when ready.';
     default:
-      return 'It is your turn in LICK IT.';
+      return 'It is your turn in Trick It.';
   }
 }
 

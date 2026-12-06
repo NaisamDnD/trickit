@@ -4,7 +4,7 @@ import {
   DEFAULT_ROOM_SETTINGS,
   type PlayerPublicState,
   type SanitizedGameState,
-} from '@lick-it/shared';
+} from '@trickit/shared';
 import {
   INITIAL_VESPER_STATE,
   VESPER_ART,

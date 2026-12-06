@@ -14,7 +14,7 @@ import {
   Sparkles,
   UserPlus,
 } from 'lucide-react';
-import { AVATAR_PRESETS, DEFAULT_AVATAR_ID, DISPLAY_NAME_MAX_LENGTH } from '@lick-it/shared';
+import { AVATAR_PRESETS, DEFAULT_AVATAR_ID, DISPLAY_NAME_MAX_LENGTH } from '@trickit/shared';
 import { useToast } from '@/lib/app-providers';
 import { useGame } from '@/lib/game-store';
 import {

@@ -1,4 +1,4 @@
-import type { PlayerPublicState, RoundSummary, ScoringOutcome } from '@lick-it/shared';
+import type { PlayerPublicState, RoundSummary, ScoringOutcome } from '@trickit/shared';
 
 export interface RoundParticipantRef {
   id: string;

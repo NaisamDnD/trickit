@@ -115,11 +115,11 @@ export function Navbar() {
           <Link
             href="/"
             className="flex min-h-[44px] min-w-0 items-center gap-2 rounded-lg py-1.5 transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
-            aria-label="LICK IT Home"
+            aria-label="Trick It Home"
           >
             <img
-              src="/assets/branding/lick-it-wordmark.svg"
-              alt="LICK IT"
+              src="/assets/branding/trickit-wordmark.svg"
+              alt="Trick It"
               width={360}
               height={88}
               className="h-8 sm:h-11 w-auto max-w-full drop-shadow-[0_2px_10px_rgba(235,209,145,0.22)]"

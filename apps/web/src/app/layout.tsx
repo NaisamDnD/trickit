@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import localFont from 'next/font/local';
-import { MAX_PLAYERS, MIN_PLAYERS } from '@lick-it/shared';
+import { MAX_PLAYERS, MIN_PLAYERS } from '@trickit/shared';
 import { CARD_COUNT } from '@/lib/deck';
 import './globals.css';
 import { SITE_URL } from '@/lib/env';
@@ -37,8 +37,8 @@ const manrope = localFont({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'LICK IT — Realm of Whispered Tales',
-    template: '%s | LICK IT',
+    default: 'Trick It — Realm of Whispered Tales',
+    template: '%s | Trick It',
   },
   description:
     `Step into an enchanted storybook world for ${MIN_PLAYERS}–${MAX_PLAYERS} players. Whisper clever clues, weave illustrated illusions from ${CARD_COUNT} hand-painted cards, and uncover the Storyteller’s secret online.`,
@@ -51,28 +51,28 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: 'LICK IT',
+    title: 'Trick It',
     statusBarStyle: 'black-translucent',
   },
   openGraph: {
-    title: 'LICK IT — Realm of Whispered Tales',
+    title: 'Trick It — Realm of Whispered Tales',
     description:
-      `Play LICK IT online with friends. ${CARD_COUNT} hand-illustrated fairytale cards, ${MIN_PLAYERS}–${MAX_PLAYERS} players, real-time multiplayer.`,
+      `Play Trick It online with friends. ${CARD_COUNT} hand-illustrated fairytale cards, ${MIN_PLAYERS}–${MAX_PLAYERS} players, real-time multiplayer.`,
     images: [
       {
         url: '/og-image.png',
         width: 1200,
         height: 630,
-        alt: 'LICK IT — Realm of Whispered Tales',
+        alt: 'Trick It — Realm of Whispered Tales',
       },
     ],
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'LICK IT — Realm of Whispered Tales',
+    title: 'Trick It — Realm of Whispered Tales',
     description:
-      `Play LICK IT online with friends. ${CARD_COUNT} hand-illustrated fairytale cards, ${MIN_PLAYERS}–${MAX_PLAYERS} players, real-time multiplayer.`,
+      `Play Trick It online with friends. ${CARD_COUNT} hand-illustrated fairytale cards, ${MIN_PLAYERS}–${MAX_PLAYERS} players, real-time multiplayer.`,
     images: ['/og-image.png'],
   },
 };
@@ -101,7 +101,7 @@ export default function RootLayout({
           <footer className="relative z-10 border-t border-[#D4BA82]/20 bg-[#0A1513]/92 px-safe-inset">
             <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4 text-xs text-[#D8C5A5] sm:px-6 lg:px-8">
               <span className="font-fantasy tracking-[0.14em] uppercase text-[#EBD191]">
-                LICK IT · Realm of Whispered Tales
+                Trick It · Realm of Whispered Tales
               </span>
               <nav aria-label="Footer" className="flex items-center gap-4">
                 <Link

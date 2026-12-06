@@ -2,7 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Feather, Send } from 'lucide-react';
-import { CHAT_MAX_LENGTH, type ChatMessage } from '@lick-it/shared';
+import { CHAT_MAX_LENGTH, type ChatMessage } from '@trickit/shared';
 import { AvatarBadge } from './AvatarBadge';
 import { ParchmentSheet } from './StorybookOrnaments';
 

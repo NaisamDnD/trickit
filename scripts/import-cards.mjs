@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * LICK IT — Automated 250-Card Asset Import Pipeline
+ * Trick It — Automated 250-Card Asset Import Pipeline
  *
  * Discovers source card artwork (.jpg, .jpeg, .png), validates every image,
  * detects SHA-256 duplicates, preserves untouched originals, generates
@@ -105,7 +105,7 @@ async function main() {
   const { sourceDir } = parseArgs(process.argv.slice(2));
 
   console.log("============================================================");
-  console.log("  LICK IT — Card Asset Import Pipeline");
+  console.log("  Trick It — Card Asset Import Pipeline");
   console.log("============================================================");
   console.log(`Source directory : ${sourceDir}`);
 

@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { AVATAR_PRESETS, sanitizeText, type RoundSummary } from '@lick-it/shared';
+import { AVATAR_PRESETS, sanitizeText, type RoundSummary } from '@trickit/shared';
 
 export const BOT_NAMES = [
   'Bramble',

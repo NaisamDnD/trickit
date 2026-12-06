@@ -1,4 +1,4 @@
-import type { AckResponse } from '@lick-it/shared';
+import type { AckResponse } from '@trickit/shared';
 
 export const ACK_TIMEOUT_MS = 10_000;
 export const CONNECTION_LOST_ERROR = 'Connection lost, please try again';

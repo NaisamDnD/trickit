@@ -1,5 +1,5 @@
 {
-  "name": "@lick-it/game-engine",
+  "name": "@trickit/game-engine",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -18,7 +18,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@lick-it/shared": "workspace:*"
+    "@trickit/shared": "workspace:*"
   },
   "devDependencies": {
     "vitest": "^3.1.1"

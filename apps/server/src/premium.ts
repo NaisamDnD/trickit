@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { PREMIUM_CURRENCY, PREMIUM_DAYS, PREMIUM_PRICE_LAARI } from '@lick-it/shared';
+import { PREMIUM_CURRENCY, PREMIUM_DAYS, PREMIUM_PRICE_LAARI } from '@trickit/shared';
 import type { ServerConfig } from './config.js';
 import { isConfiguredServiceKey, isConfiguredSupabaseUrl } from './supabase.js';
 
@@ -131,7 +131,7 @@ export function createPremiumService(
           redirectUrl: `${config.siteUrl}/premium?paid=1`,
           localId: payment.id,
           apiVersion: '2.0',
-          appVersion: 'lick-it',
+          appVersion: 'trickit',
           signMethod: 'sha1',
           signature: signBmlRequest(PREMIUM_PRICE_LAARI, PREMIUM_CURRENCY, apiKey ?? ''),
         }),

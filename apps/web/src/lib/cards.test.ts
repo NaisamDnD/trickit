@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isCardInDeck } from '@lick-it/shared';
+import { isCardInDeck } from '@trickit/shared';
 import { CARD_COUNT } from './deck';
 
 const SAMPLE_MANIFEST = {

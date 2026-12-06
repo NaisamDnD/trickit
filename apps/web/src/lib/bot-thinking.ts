@@ -1,4 +1,4 @@
-import type { GamePhase, PlayerPublicState } from '@lick-it/shared';
+import type { GamePhase, PlayerPublicState } from '@trickit/shared';
 
 export type BotThinkingPlayer = Pick<
   PlayerPublicState,

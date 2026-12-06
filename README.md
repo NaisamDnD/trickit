@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="assets/brand/logo-primary.svg" width="320" alt="LICK IT">
+  <img src="assets/brand/logo-primary.svg" width="320" alt="Trick It">
 </p>
 
-# LICK IT — Online Multiplayer Storytelling & Card-Guessing Game
+# Trick It — Online Multiplayer Storytelling & Card-Guessing Game
 
-**LICK IT** is a production-ready, server-authoritative online multiplayer storytelling and card-guessing browser game for **3–12 players**, inspired by the classic *Dixit* ruleset (including the 3-player variant) and powered by **150 custom illustrated cards**.
+**Trick It** is a production-ready, server-authoritative online multiplayer storytelling and card-guessing browser game for **3–12 players**, inspired by the classic *Dixit* ruleset (including the 3-player variant) and powered by **150 custom illustrated cards**.
 
 ---
 
 ## Features
 
-- **Server-Authoritative 11-Phase Game Engine (`@lick-it/game-engine`)**
+- **Server-Authoritative 11-Phase Game Engine (`@trickit/game-engine`)**
   - Classic *Dixit* rules for **4–12 players** (6-card hands, 1 decoy submission) and **3-player variant** (7-card hands, 2 decoy submissions, 5 revealed cards).
   - Exact classic scoring (all/none guessed = 0 storyteller / +2 others; partial = +3 storyteller & correct guessers; +1 decoy bonus per vote for non-storytellers only).
   - Strict anti-cheat per-player state projection (`getPlayerView`) — private hands, hidden submission owners, and in-progress votes are never leaked to clients.
@@ -33,11 +33,11 @@
 ```text
 dixit-website/
 ├── packages/
-│   ├── shared/                 # @lick-it/shared — Types, Zod schemas, Socket.IO event contracts
-│   └── game-engine/            # @lick-it/game-engine — Pure authoritative state machine + Vitest suite
+│   ├── shared/                 # @trickit/shared — Types, Zod schemas, Socket.IO event contracts
+│   └── game-engine/            # @trickit/game-engine — Pure authoritative state machine + Vitest suite
 ├── apps/
-│   ├── server/                 # @lick-it/server — Express + Socket.IO multiplayer server + integration tests
-│   └── web/                    # @lick-it/web — Next.js App Router frontend + Playwright E2E tests
+│   ├── server/                 # @trickit/server — Express + Socket.IO multiplayer server + integration tests
+│   └── web/                    # @trickit/web — Next.js App Router frontend + Playwright E2E tests
 ├── scripts/
 │   └── import-cards.mjs        # Automated 150-card discovery, validation, WebP & contact sheet pipeline
 ├── assets/
@@ -80,8 +80,8 @@ Copy `.env.example` to `.env` (and `apps/web/.env.local` if using Supabase Auth)
 
 ### 4. Build shared packages and start dev servers
 ```powershell
-pnpm --filter @lick-it/shared build
-pnpm --filter @lick-it/game-engine build
+pnpm --filter @trickit/shared build
+pnpm --filter @trickit/game-engine build
 pnpm dev
 ```
 - **Frontend**: `http://localhost:3000`
@@ -114,7 +114,7 @@ pnpm typecheck
 
 - [Architecture & Development Plan](docs/ARCHITECTURE.md)
 - [Complete Game Rules & Edge Cases](docs/GAME_RULES.md)
-- [LICK IT Brand Identity & Design Tokens](docs/BRAND_IDENTITY.md)
+- [Trick It Brand Identity & Design Tokens](docs/BRAND_IDENTITY.md)
 - [Deployment & Operations Guide](docs/DEPLOYMENT.md)
 - [Supabase Schema & RLS Migration](supabase/migrations/0001_initial_schema.sql)
 - [Environment Variables Reference](.env.example)

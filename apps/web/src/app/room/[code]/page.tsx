@@ -49,7 +49,7 @@ import {
   type GamePhase,
   type PlayerPublicState,
   type RoomVisibility,
-} from '@lick-it/shared';
+} from '@trickit/shared';
 import { useToast } from '@/lib/app-providers';
 import { useGame } from '@/lib/game-store';
 import { useServerReachability } from '@/lib/server-reachability';
@@ -727,7 +727,7 @@ export default function RoomPage() {
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 <h1 className="font-fantasy text-2xl sm:text-3xl font-bold text-[#172B27]">
-                  Join this LICK IT table
+                  Join this Trick It table
                 </h1>
                 <p className="mt-1.5 font-display text-base text-[#5F4D3E]">
                   Inscribe your name and choose a storybook portrait to take your seat.

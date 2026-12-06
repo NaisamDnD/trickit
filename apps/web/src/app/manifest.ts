@@ -1,11 +1,11 @@
 import type { MetadataRoute } from 'next';
-import { MAX_PLAYERS, MIN_PLAYERS } from '@lick-it/shared';
+import { MAX_PLAYERS, MIN_PLAYERS } from '@trickit/shared';
 import { CARD_COUNT } from '@/lib/deck';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'LICK IT',
-    short_name: 'LICK IT',
+    name: 'Trick It',
+    short_name: 'Trick It',
     description:
       `Step into an enchanted storybook world for ${MIN_PLAYERS}–${MAX_PLAYERS} players. Whisper clever clues, weave illustrated illusions from ${CARD_COUNT} hand-painted cards, and uncover the Storyteller’s secret online.`,
     start_url: '/',

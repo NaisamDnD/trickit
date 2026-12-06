@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GamePhase, PlayerPublicState } from '@lick-it/shared';
+import type { GamePhase, PlayerPublicState } from '@trickit/shared';
 import { isBotThinking } from './bot-thinking';
 
 function makePlayer(overrides: Partial<PlayerPublicState> & { id: string }): PlayerPublicState {

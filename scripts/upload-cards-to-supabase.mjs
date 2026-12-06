@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * LICK IT — Upload Card Assets to Supabase Storage
+ * Trick It — Upload Card Assets to Supabase Storage
  *
  * Uploads all files under apps/web/public/cards/** (optimized/*.webp,
  * thumbnails/*.webp, manifest.json) to a public Supabase Storage bucket
@@ -246,7 +246,7 @@ async function main() {
   }
 
   console.log("============================================================");
-  console.log("  LICK IT — Upload Card Assets to Supabase Storage");
+  console.log("  Trick It — Upload Card Assets to Supabase Storage");
   console.log("============================================================");
   console.log(`Source dir  : ${CARDS_DIR}`);
   console.log(`Bucket      : ${bucket}`);

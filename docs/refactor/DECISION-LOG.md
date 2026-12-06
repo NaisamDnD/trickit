@@ -4,10 +4,10 @@ Source problem lists (each line there is a problem; fixes below name which ones 
 problems-server.md (S-*), problems-bots.md (B-*), problems-web.md (W-*). Extras chosen by owner: COMMENTS and TESTS (done last).
 
 Behaviour must stay the same (apart from bugs a structural fix removes). Every batch ends green:
-`pnpm --filter @lick-it/shared build && pnpm --filter @lick-it/game-engine build && pnpm -r typecheck && pnpm test && pnpm --filter @lick-it/web build`
-and `NEXT_PUBLIC_SOCKET_URL=http://localhost:4001 pnpm --filter @lick-it/web build` + `E2E_PREBUILT=1 pnpm --filter @lick-it/web exec playwright test`.
+`pnpm --filter @trickit/shared build && pnpm --filter @trickit/game-engine build && pnpm -r typecheck && pnpm test && pnpm --filter @trickit/web build`
+and `NEXT_PUBLIC_SOCKET_URL=http://localhost:4001 pnpm --filter @trickit/web build` + `E2E_PREBUILT=1 pnpm --filter @trickit/web exec playwright test`.
 
-## Fix 1 — One game contract in @lick-it/shared (batch R1)
+## Fix 1 — One game contract in @trickit/shared (batch R1)
 Shared exports every rule the engine, server, web and SQL agree on; zod schemas and web inputs read it.
 - Limits: display-name min/max, room-name max, clue max, chat max, room-code pattern; settings ranges + defaults
   (maxPlayers, winningScore, maxRounds, turnTimeoutSeconds, botDifficulty list, default room name, default avatar).

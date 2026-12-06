@@ -7,7 +7,7 @@ const config = {
   supabaseServiceRoleKey: 'service-key',
   bmlApiKey: 'test-key',
   bmlMode: 'sandbox' as const,
-  siteUrl: 'https://lick-it.example',
+  siteUrl: 'https://trickit.example',
 };
 
 function respond(body: object) {

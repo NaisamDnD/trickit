@@ -25,7 +25,7 @@ import {
   type SessionJoinResult,
   type SocketData,
   type SocketHandshakeAuth,
-} from '@lick-it/shared';
+} from '@trickit/shared';
 import {
   GameError,
   addBot,
@@ -51,7 +51,7 @@ import {
   updatePlayerProfile,
   updateRoomSettings,
   type GameState,
-} from '@lick-it/game-engine';
+} from '@trickit/game-engine';
 import type { BotBrain, BotDecisionType } from './bot-brain.js';
 import {
   computeStaggeredBotDelaysMs,

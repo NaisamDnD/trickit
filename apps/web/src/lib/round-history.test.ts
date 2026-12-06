@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PlayerPublicState, RoundSummary } from '@lick-it/shared';
+import type { PlayerPublicState, RoundSummary } from '@trickit/shared';
 import { buildRoundRecapEntry, formatRoundOutcomeLabel } from './round-history';
 
 function makePlayer(overrides: Partial<PlayerPublicState> & { id: string }): PlayerPublicState {

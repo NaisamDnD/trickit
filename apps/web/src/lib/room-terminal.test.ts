@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRoomGoneCode } from '@lick-it/shared';
+import { isRoomGoneCode } from '@trickit/shared';
 import {
   resolveRoomGoneFromAutoRejoinFailure,
   resolveRoomGoneFromError,
