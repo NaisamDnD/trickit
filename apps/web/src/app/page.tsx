@@ -728,11 +728,6 @@ export default function HomePage() {
                               onChange={(e) => setMaxPlayers(Number(e.target.value))}
                               className={`mt-3.5 w-full accent-[#713D46] cursor-pointer ${FOCUS_RING}`}
                             />
-                            {!isPremium && (
-                              <Link href="/premium" className="mt-1 block font-sans text-[12px] text-[#5F4D3E] underline">
-                                Up to {MAX_PLAYERS} seats with Premium
-                              </Link>
-                            )}
                           </div>
                         </div>
 

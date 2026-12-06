@@ -2,7 +2,8 @@ import type { GamePhase } from './types.js';
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 12;
-export const FREE_MAX_PLAYERS = 8;
+// Free tables keep every seat for now; lower this to make big tables a premium perk.
+export const FREE_MAX_PLAYERS = 12;
 
 export const PREMIUM_PRICE_LAARI = 5000;
 export const PREMIUM_CURRENCY = 'MVR';

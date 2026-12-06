@@ -746,19 +746,6 @@ describe('LICK IT Multiplayer Server Integration', () => {
     );
   });
 
-  it('only lets a premium host open a table over the free seat limit', async () => {
-    const create = (socket: ClientSocket) =>
-      emitWithAck<SessionJoinResult>((ack) =>
-        socket.emit('room:create', { playerName: 'Host', avatar: 'fox', settings: { maxPlayers: 12 } }, ack),
-      );
-    const guest = await create(await trackSocket());
-    expect(guest.ok).toBe(false);
-    expect(!guest.ok && guest.code).toBe('PREMIUM_REQUIRED');
-
-    const premium = await create(await trackSocket({ accessToken: PREMIUM_JWT }));
-    expect(premium.ok).toBe(true);
-  });
-
   it.each([4, 6, 8, 12])(
     'runs a full %i-player round with simultaneous submissions, simultaneous voting, hand isolation, and exact scoring',
     async (playerCount) => {

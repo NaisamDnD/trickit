@@ -997,15 +997,9 @@ describe('Audit Regression Tests (E1, E2, E4, E7, E8, E9)', () => {
 describe('Premium room size', () => {
   const base = { roomId: 'room_1', roomCode: 'LICK42', deckCardIds: makeDeck(120) };
 
-  it('caps free hosts at 8 seats and lets premium hosts open 12', () => {
-    expect(() =>
-      createGameState({ ...base, host: { id: 'p1', name: 'Free', avatar: 'fox' }, settings: { maxPlayers: 9 } }),
-    ).toThrow(expect.objectContaining({ code: 'PREMIUM_REQUIRED' }));
-
+  it('lets free and premium hosts open full tables and shows the premium flag', () => {
     const free = createGameState({ ...base, host: { id: 'p1', name: 'Free', avatar: 'fox' } });
-    expect(() => updateRoomSettings(free, 'p1', { maxPlayers: 12 })).toThrow(
-      expect.objectContaining({ code: 'PREMIUM_REQUIRED' }),
-    );
+    expect(updateRoomSettings(free, 'p1', { maxPlayers: 12 }).settings.maxPlayers).toBe(12);
 
     const premium = createGameState({
       ...base,

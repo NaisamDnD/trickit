@@ -4,8 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Crown } from 'lucide-react';
 import {
-  MAX_PLAYERS,
-  FREE_MAX_PLAYERS,
   PREMIUM_CURRENCY,
   PREMIUM_DAYS,
   PREMIUM_PRICE_LAARI,
@@ -16,7 +14,6 @@ import { callPremiumApi, isPremiumActive, usePremium } from '@/lib/premium';
 
 const PERKS = [
   'No ads anywhere on the site',
-  `Host tables of up to ${MAX_PLAYERS} players (free tables seat ${FREE_MAX_PLAYERS})`,
   'A gold ring around your portrait at every table',
   'Premium card packs as they are released',
 ];
