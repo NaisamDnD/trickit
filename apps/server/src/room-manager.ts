@@ -615,6 +615,7 @@ export class RoomManager {
           id: playerId,
           name: parsed.playerName,
           avatar: parsed.avatar,
+          isPremium: Boolean(userId && socket.data.isPremium),
         },
         settings: parsed.settings,
         deckCardIds: this.deckCardIds,
@@ -783,6 +784,7 @@ export class RoomManager {
         id: playerId,
         name: parsed.playerName,
         avatar: resolveDistinctAvatar(parsed.avatar, liveRoom.state.players),
+        isPremium: Boolean(verifiedUserId && socket.data.isPremium),
       });
 
       const session: ManagedPlayerSession = {

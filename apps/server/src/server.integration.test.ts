@@ -16,12 +16,15 @@ import type { GamePersistence, PersistCompletedGameInput } from './supabase.js';
 
 type ClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
-function connectClient(url: string): Promise<ClientSocket> {
+const PREMIUM_JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJwcmVtaXVtIn0.signature';
+
+function connectClient(url: string, auth?: { accessToken: string }): Promise<ClientSocket> {
   return new Promise((resolve, reject) => {
     const socket: ClientSocket = ioClient(url, {
       transports: ['websocket'],
       forceNew: true,
       reconnection: false,
+      auth,
     });
     const onConnect = () => {
       socket.off('connect_error', onError);
@@ -72,8 +75,8 @@ describe('LICK IT Multiplayer Server Integration', () => {
   let baseUrl: string;
   const openSockets: ClientSocket[] = [];
 
-  const trackSocket = async (): Promise<ClientSocket> => {
-    const s = await connectClient(baseUrl);
+  const trackSocket = async (auth?: { accessToken: string }): Promise<ClientSocket> => {
+    const s = await connectClient(baseUrl, auth);
     openSockets.push(s);
     return s;
   };
@@ -91,6 +94,15 @@ describe('LICK IT Multiplayer Server Integration', () => {
         supabaseServiceRoleKey: undefined,
         anthropicApiKey: undefined,
         botAiEnabled: false,
+      },
+      verifyAccessToken: async (token) =>
+        token === PREMIUM_JWT ? '33333333-3333-4333-8333-333333333333' : undefined,
+      premium: {
+        isEnabled: () => true,
+        isPremium: async () => true,
+        startCheckout: async () => '',
+        confirmTransaction: async () => undefined,
+        confirmPending: async () => null,
       },
     });
     const started = await server.start(0);
@@ -734,6 +746,19 @@ describe('LICK IT Multiplayer Server Integration', () => {
     );
   });
 
+  it('only lets a premium host open a table over the free seat limit', async () => {
+    const create = (socket: ClientSocket) =>
+      emitWithAck<SessionJoinResult>((ack) =>
+        socket.emit('room:create', { playerName: 'Host', avatar: 'fox', settings: { maxPlayers: 12 } }, ack),
+      );
+    const guest = await create(await trackSocket());
+    expect(guest.ok).toBe(false);
+    expect(!guest.ok && guest.code).toBe('PREMIUM_REQUIRED');
+
+    const premium = await create(await trackSocket({ accessToken: PREMIUM_JWT }));
+    expect(premium.ok).toBe(true);
+  });
+
   it.each([4, 6, 8, 12])(
     'runs a full %i-player round with simultaneous submissions, simultaneous voting, hand isolation, and exact scoring',
     async (playerCount) => {
@@ -743,7 +768,7 @@ describe('LICK IT Multiplayer Server Integration', () => {
       const latestState = new Map<ClientSocket, SanitizedGameState>();
 
       for (let i = 0; i < playerCount; i++) {
-        const s = await trackSocket();
+        const s = await trackSocket(i === 0 ? { accessToken: PREMIUM_JWT } : undefined);
         s.on('game:state', (st) => latestState.set(s, st));
         sockets.push(s);
       }

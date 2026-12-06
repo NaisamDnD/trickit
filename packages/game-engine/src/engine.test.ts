@@ -44,7 +44,7 @@ function setupLobby(
   let state = createGameState({
     roomId: 'room_1',
     roomCode: 'LICK42',
-    host: { id: 'p1', name: 'Player 1', avatar: 'fox' },
+    host: { id: 'p1', name: 'Player 1', avatar: 'fox', isPremium: playerCount > 8 },
     settings: {
       maxPlayers: Math.max(8, playerCount),
       ...settingsOverrides,
@@ -991,6 +991,29 @@ describe('Audit Regression Tests (E1, E2, E4, E7, E8, E9)', () => {
         expect.objectContaining({ code: 'INVALID_SETTINGS' }),
       );
     }
+  });
+});
+
+describe('Premium room size', () => {
+  const base = { roomId: 'room_1', roomCode: 'LICK42', deckCardIds: makeDeck(120) };
+
+  it('caps free hosts at 8 seats and lets premium hosts open 12', () => {
+    expect(() =>
+      createGameState({ ...base, host: { id: 'p1', name: 'Free', avatar: 'fox' }, settings: { maxPlayers: 9 } }),
+    ).toThrow(expect.objectContaining({ code: 'PREMIUM_REQUIRED' }));
+
+    const free = createGameState({ ...base, host: { id: 'p1', name: 'Free', avatar: 'fox' } });
+    expect(() => updateRoomSettings(free, 'p1', { maxPlayers: 12 })).toThrow(
+      expect.objectContaining({ code: 'PREMIUM_REQUIRED' }),
+    );
+
+    const premium = createGameState({
+      ...base,
+      host: { id: 'p1', name: 'Gold', avatar: 'fox', isPremium: true },
+      settings: { maxPlayers: 12 },
+    });
+    expect(premium.settings.maxPlayers).toBe(12);
+    expect(getPlayerView(premium, 'p1').players[0].isPremium).toBe(true);
   });
 });
 

@@ -2,6 +2,8 @@ import { randomInt } from 'node:crypto';
 import {
   BOT_DIFFICULTIES,
   DEFAULT_ROOM_SETTINGS,
+  FREE_MAX_PLAYERS,
+  getMaxPlayersCap,
   MAX_PLAYERS,
   MIN_PLAYERS,
   SETTINGS_LIMITS,
@@ -50,6 +52,7 @@ export interface InternalPlayer {
   seatIndex: number;
   isSpectator: boolean;
   isBot: boolean;
+  isPremium: boolean;
 }
 
 export interface InternalRevealedSubmission {
@@ -102,6 +105,7 @@ export interface CreateGameOptions {
     id: string;
     name: string;
     avatar: string;
+    isPremium?: boolean;
   };
   settings?: Partial<RoomSettings>;
   deckCardIds: string[];
@@ -253,6 +257,15 @@ function validateRoomSettings(settings: RoomSettings): void {
   }
 }
 
+function assertMaxPlayersAllowed(settings: RoomSettings, host: InternalPlayer): void {
+  if (settings.maxPlayers > getMaxPlayersCap(host.isPremium)) {
+    throw new GameError(
+      'PREMIUM_REQUIRED',
+      `Rooms over ${FREE_MAX_PLAYERS} players need a premium host.`,
+    );
+  }
+}
+
 function assertIntegerInRange(key: keyof typeof SETTINGS_LIMITS, value: number): void {
   const { min, max } = SETTINGS_LIMITS[key];
   if (!Number.isInteger(value) || value < min || value > max) {
@@ -301,7 +314,9 @@ export function createGameState(options: CreateGameOptions): GameState {
     seatIndex: 0,
     isSpectator: false,
     isBot: false,
+    isPremium: Boolean(options.host.isPremium),
   };
+  assertMaxPlayersAllowed(settings, hostPlayer);
 
   return {
     roomId: options.roomId,
@@ -331,7 +346,7 @@ export function createGameState(options: CreateGameOptions): GameState {
 
 export function addPlayer(
   state: GameState,
-  player: { id: string; name: string; avatar: string; isBot?: boolean },
+  player: { id: string; name: string; avatar: string; isBot?: boolean; isPremium?: boolean },
 ): GameState {
   const next = cloneState(state);
 
@@ -372,6 +387,7 @@ export function addPlayer(
     seatIndex: next.players.length,
     isSpectator: !isPreGame,
     isBot,
+    isPremium: Boolean(player.isPremium),
   };
 
   next.players.push(newPlayer);
@@ -567,6 +583,7 @@ export function updateRoomSettings(
   };
 
   validateRoomSettings(merged);
+  assertMaxPlayersAllowed(merged, requester);
 
   if (merged.maxPlayers < getActivePlayers(next).length) {
     throw new GameError(
@@ -1298,6 +1315,7 @@ export function getPlayerView(
     seatIndex: p.seatIndex,
     isSpectator: p.isSpectator || undefined,
     isBot: p.isBot || undefined,
+    isPremium: p.isPremium || undefined,
   }));
 
   let revealedSubmissions: RevealedSubmission[] = [];

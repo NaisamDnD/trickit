@@ -2,6 +2,15 @@ import type { GamePhase } from './types.js';
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 12;
+export const FREE_MAX_PLAYERS = 8;
+
+export const PREMIUM_PRICE_LAARI = 5000;
+export const PREMIUM_CURRENCY = 'MVR';
+export const PREMIUM_DAYS = 30;
+
+export function getMaxPlayersCap(hostIsPremium: boolean): number {
+  return hostIsPremium ? MAX_PLAYERS : FREE_MAX_PLAYERS;
+}
 
 // supabase/migrations/0003 handle_new_user() mirrors this cap in SQL; change both together.
 export const DISPLAY_NAME_MAX_LENGTH = 24;

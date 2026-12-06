@@ -36,6 +36,7 @@ import {
   DEFAULT_AVATAR_ID,
   DEFAULT_ROOM_SETTINGS,
   DISPLAY_NAME_MAX_LENGTH,
+  getMaxPlayersCap,
   MAX_PLAYERS,
   MIN_PLAYERS,
   ROOM_NAME_MAX_LENGTH,
@@ -468,7 +469,7 @@ export default function RoomPage() {
     const res = await updateSettings({
       roomName: settingsRoomName.trim() || DEFAULT_ROOM_SETTINGS.roomName,
       visibility: settingsVisibility,
-      maxPlayers: settingsMaxPlayers,
+      maxPlayers: Math.min(settingsMaxPlayers, getMaxPlayersCap(Boolean(myPlayer?.isPremium))),
       winningScore: settingsWinningScore,
       maxRounds: Number.isNaN(parsedMaxRounds) ? null : parsedMaxRounds,
       allowLateJoin: settingsAllowLateJoin,
@@ -987,6 +988,7 @@ export default function RoomPage() {
                 >
                   <AvatarBadge
                     avatarId={p.avatar}
+                    isPremium={p.isPremium}
                     name={p.name}
                     size="xs"
                     isStoryteller={isSt}
@@ -1080,6 +1082,7 @@ export default function RoomPage() {
                           >
                             <AvatarBadge
                               avatarId={p.avatar}
+                              isPremium={p.isPremium}
                               name={p.name}
                               size="md"
                               isHost={p.isHost}
@@ -1158,6 +1161,7 @@ export default function RoomPage() {
                               <div className="flex items-center gap-3 min-w-0">
                                 <AvatarBadge
                                   avatarId={player.avatar}
+                                  isPremium={player.isPremium}
                                   name={player.name}
                                   size="md"
                                   isHost={player.isHost}
@@ -1347,7 +1351,7 @@ export default function RoomPage() {
                                   id="settings-max-players"
                                   type="range"
                                   min={MIN_PLAYERS}
-                                  max={MAX_PLAYERS}
+                                  max={getMaxPlayersCap(Boolean(myPlayer?.isPremium))}
                                   value={settingsMaxPlayers}
                                   onChange={(e) => setSettingsMaxPlayers(Number(e.target.value))}
                                   className="mt-2 w-full accent-[#713D46] cursor-pointer"
@@ -1557,6 +1561,7 @@ export default function RoomPage() {
                         {storyteller && (
                           <AvatarBadge
                             avatarId={storyteller.avatar}
+                            isPremium={storyteller.isPremium}
                             name={storyteller.name}
                             size="lg"
                             isStoryteller
@@ -1663,6 +1668,7 @@ export default function RoomPage() {
                             >
                               <AvatarBadge
                                 avatarId={p.avatar}
+                                isPremium={p.isPremium}
                                 size="xs"
                                 className="!h-5 !w-5"
                               />
@@ -1711,6 +1717,7 @@ export default function RoomPage() {
                             >
                               <AvatarBadge
                                 avatarId={p.avatar}
+                                isPremium={p.isPremium}
                                 size="xs"
                                 className="!h-5 !w-5"
                               />
@@ -1998,7 +2005,7 @@ export default function RoomPage() {
                               className="flex items-start justify-between gap-2.5 min-w-0 rounded-xl border border-[#C6A76C]/60 bg-[#FFFBF2]/92 p-3"
                             >
                               <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                                <AvatarBadge avatarId={p.avatar} name={p.name} size="sm" />
+                                <AvatarBadge avatarId={p.avatar} isPremium={p.isPremium} name={p.name} size="sm" />
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                                     <span className="truncate font-display text-sm font-bold text-[#2E221A]">
@@ -2081,6 +2088,7 @@ export default function RoomPage() {
                             >
                               <AvatarBadge
                                 avatarId={winner.avatar}
+                                isPremium={winner.isPremium}
                                 name={winner.name}
                                 size="lg"
                                 isStoryteller

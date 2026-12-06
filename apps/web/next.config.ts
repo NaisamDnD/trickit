@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next';
 import { withSentryConfig } from '@sentry/nextjs/config';
-import { CARD_BASE_URL, SOCKET_URL } from './src/lib/env';
+import { ADSENSE_CLIENT, CARD_BASE_URL, SOCKET_URL } from './src/lib/env';
 
 function parseHttpAndWsOrigins(rawUrl: string | undefined): string[] {
   const trimmed = rawUrl?.trim();
@@ -62,6 +62,13 @@ function buildContentSecurityPolicy(): string {
     ...(isDev ? ["'unsafe-eval'"] : []),
     'https://va.vercel-scripts.com',
   ];
+  const frameSrc = ["'self'"];
+  if (ADSENSE_CLIENT) {
+    scriptSrc.push(...ADSENSE_ORIGINS);
+    frameSrc.push(...ADSENSE_ORIGINS);
+    ADSENSE_ORIGINS.forEach((origin) => connectOrigins.add(origin));
+    imgOrigins.add('https:');
+  }
 
   const directives = [
     "default-src 'self'",
@@ -71,6 +78,7 @@ function buildContentSecurityPolicy(): string {
     "font-src 'self' data:",
     "media-src 'self' blob:",
     `connect-src ${Array.from(connectOrigins).join(' ')}`,
+    `frame-src ${frameSrc.join(' ')}`,
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
@@ -80,6 +88,16 @@ function buildContentSecurityPolicy(): string {
 
   return directives.join('; ');
 }
+
+// Google's AdSense CSP guidance: ads pull scripts, frames and images from many Google and advertiser hosts.
+const ADSENSE_ORIGINS = [
+  'https://*.googlesyndication.com',
+  'https://*.doubleclick.net',
+  'https://*.google.com',
+  'https://*.gstatic.com',
+  'https://*.adtrafficquality.google',
+  'https://fundingchoicesmessages.google.com',
+];
 
 const PERMISSIONS_POLICY =
   'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()';

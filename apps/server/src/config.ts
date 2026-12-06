@@ -63,6 +63,9 @@ export interface ServerConfig {
   cleanupIntervalMs: number;
   supabaseUrl?: string;
   supabaseServiceRoleKey?: string;
+  bmlApiKey?: string;
+  bmlMode: 'sandbox' | 'production';
+  siteUrl: string;
 }
 
 function parseIntEnv(value: string | undefined, fallback: number, min = 0): number {
@@ -265,6 +268,9 @@ export function loadConfig(overrides: Partial<ServerConfig> = {}): ServerConfig 
     cleanupIntervalMs: parseIntEnv(process.env.CLEANUP_INTERVAL_MS, 60_000, 1_000),
     supabaseUrl: parseOptionalString(process.env.SUPABASE_URL),
     supabaseServiceRoleKey: parseOptionalString(process.env.SUPABASE_SERVICE_ROLE_KEY),
+    bmlApiKey: parseOptionalString(process.env.BML_API_KEY),
+    bmlMode: process.env.BML_MODE?.trim() === 'production' ? 'production' : 'sandbox',
+    siteUrl: (parseOptionalString(process.env.SITE_URL) ?? 'https://lick-it.vercel.app').replace(/\/+$/, ''),
   };
 
   const merged: ServerConfig = {

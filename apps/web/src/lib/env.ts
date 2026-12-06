@@ -7,3 +7,5 @@ export const SOCKET_URL = url(process.env.NEXT_PUBLIC_SOCKET_URL, 'http://localh
 export const SITE_URL = url(process.env.NEXT_PUBLIC_SITE_URL, 'https://lick-it.vercel.app');
 /** Remote card storage base (e.g. a Supabase public bucket); empty when cards are served from `/cards`. */
 export const CARD_BASE_URL = url(process.env.NEXT_PUBLIC_CARD_BASE_URL, '');
+export const ADSENSE_CLIENT = process.env.NEXT_PUBLIC_ADSENSE_CLIENT?.trim() ?? '';
+export const ADSENSE_SLOT = process.env.NEXT_PUBLIC_ADSENSE_SLOT?.trim() ?? '';

@@ -12,7 +12,7 @@ import { RealmBackdrop } from '@/components/FantasyAtmosphere';
 export const metadata: Metadata = {
   title: 'Privacy Policy',
   description:
-    'How LICK IT handles optional accounts, match history, browser storage, analytics, and error reporting.',
+    'How LICK IT handles optional accounts, match history, payments, ads, browser storage, analytics, and error reporting.',
 };
 
 export default function PrivacyPage() {
@@ -93,9 +93,35 @@ export default function PrivacyPage() {
             </p>
           </section>
 
+          <section className="space-y-2">
+            <h2 className="font-fantasy text-lg sm:text-xl font-bold text-[#172B27]">
+              5. Premium Payments (Bank of Maldives)
+            </h2>
+            <p>
+              Premium passes are paid through BML Connect, the Bank of Maldives payment gateway. You
+              enter your payment details on the bank&apos;s page, never on LICK IT. We keep the
+              transaction id, amount, date and your premium end date with your account.
+            </p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="font-fantasy text-lg sm:text-xl font-bold text-[#172B27]">
+              6. Advertising (Google AdSense)
+            </h2>
+            <p>
+              Players without premium may see ads served by Google AdSense on the home and public
+              rooms pages. Google and its partners may use cookies to show and measure ads; see
+              Google&apos;s{' '}
+              <a href="https://policies.google.com/technologies/ads" className="underline">
+                advertising policy
+              </a>
+              . Premium players see no ads.
+            </p>
+          </section>
+
           <section className="space-y-2 rounded-2xl border border-[#B69A62]/70 bg-[#FFFBF2] p-4 sm:p-5">
             <h2 className="font-fantasy text-lg sm:text-xl font-bold text-[#713D46]">
-              5. Data Deletion &amp; Privacy Requests
+              7. Data Deletion &amp; Privacy Requests
             </h2>
             <p>
               To request deletion of your Supabase account, profile, or recorded match history — or

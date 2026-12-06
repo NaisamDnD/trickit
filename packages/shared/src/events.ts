@@ -100,6 +100,7 @@ export type GameErrorCode =
   | 'NOT_STORYTELLER'
   | 'PLAYER_ALREADY_IN_ROOM'
   | 'PLAYER_NOT_FOUND'
+  | 'PREMIUM_REQUIRED'
   | 'ROOM_FULL'
   | 'ROOM_NOT_FOUND'
   | 'STORYTELLER_CANNOT_SUBMIT_CARDS'
@@ -123,6 +124,7 @@ export interface SocketHandshakeAuth {
 
 export interface SocketData {
   userId?: string;
+  isPremium?: boolean;
   hasViewKey?: boolean;
 }
 

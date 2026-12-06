@@ -22,6 +22,7 @@ interface AvatarBadgeProps {
   size?: 'xs' | 'sm' | 'md' | 'lg';
   isHost?: boolean;
   isStoryteller?: boolean;
+  isPremium?: boolean;
   isConnected?: boolean;
   showStatusDot?: boolean;
   /** Optional alias for isConnected */
@@ -261,6 +262,7 @@ export function AvatarBadge({
   size = 'md',
   isHost = false,
   isStoryteller = false,
+  isPremium = false,
   isConnected,
   showStatusDot,
   isOnline,
@@ -276,9 +278,11 @@ export function AvatarBadge({
       className={`relative inline-flex shrink-0 items-center justify-center rounded-full border-2 select-none transition-transform ${SIZE_CLASSES[size]} ${
         isStoryteller
           ? 'border-[#D4BA82] ring-2 ring-[#B69A62]/45'
-          : 'border-[#B69A62]/70 shadow-sm'
+          : isPremium
+            ? 'border-[#E9C46A] shadow-[0_0_0_2px_rgba(233,196,106,0.45)]'
+            : 'border-[#B69A62]/70 shadow-sm'
       } ${!connected ? 'opacity-60 grayscale' : ''} ${className}`}
-      title={name ? `${name} (${preset.name})` : preset.name}
+      title={`${name ? `${name} (${preset.name})` : preset.name}${isPremium ? ' · Premium' : ''}`}
     >
       <div className="h-full w-full overflow-hidden rounded-full bg-[#172B27]">
         <StorybookPortrait id={preset.id} />

@@ -25,6 +25,7 @@ import {
   getClientIpFromHeaders,
   timingSafeTokenMatch,
 } from './rate-limiter.js';
+import { createPremiumService, PremiumError, type PremiumService } from './premium.js';
 import { RoomManager, type TypedIO } from './room-manager.js';
 import { setupSentryExpressErrorHandler } from './sentry.js';
 import {
@@ -49,6 +50,7 @@ export interface CreateServerOptions {
   persistence?: GamePersistence;
   verifyAccessToken?: AccessTokenVerifier;
   verifyAccessTokenTimeoutMs?: number;
+  premium?: PremiumService;
   botDelayMs?: { min: number; max: number };
 }
 
@@ -168,6 +170,7 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
     1,
     options.verifyAccessTokenTimeoutMs ?? DEFAULT_VERIFY_ACCESS_TOKEN_TIMEOUT_MS,
   );
+  const premium = options.premium ?? createPremiumService(config);
   const activeSocketsByIp = new Map<string, number>();
 
   io.use((socket, next) => {
@@ -225,10 +228,15 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
       timeoutId.unref();
     });
 
-    Promise.race([verifyAccessToken(accessToken), timeoutPromise])
+    const verifyWithPremium = verifyAccessToken(accessToken).then(async (userId) => ({
+      userId,
+      isPremium: userId ? await premium.isPremium(userId) : false,
+    }));
+    Promise.race([verifyWithPremium, timeoutPromise])
       .then(
-        (userId) => {
-          socket.data.userId = userId;
+        (result) => {
+          socket.data.userId = result?.userId;
+          socket.data.isPremium = result?.isPremium;
         },
         () => {
           socket.data.userId = undefined;
@@ -265,6 +273,44 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
   app.get('/api/rooms/public', httpRateLimit, (_req, res) => {
     const rooms = roomManager.getPublicRooms();
     res.json({ rooms });
+  });
+
+  const requireUserId = async (req: Request): Promise<string> => {
+    const token = req.header('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+    const userId = isJwtShaped(token) ? await verifyAccessToken(token) : undefined;
+    if (!userId) throw new PremiumError(401, 'Sign in to get premium.');
+    return userId;
+  };
+
+  const sendPremiumError = (res: Response, err: unknown) => {
+    const status = err instanceof PremiumError ? err.status : 500;
+    res.status(status).json({ error: err instanceof PremiumError ? err.message : 'Payment failed.' });
+  };
+
+  app.post('/api/premium/checkout', httpRateLimit, async (req, res) => {
+    try {
+      res.json({ url: await premium.startCheckout(await requireUserId(req)) });
+    } catch (err) {
+      sendPremiumError(res, err);
+    }
+  });
+
+  app.post('/api/premium/confirm', httpRateLimit, async (req, res) => {
+    try {
+      res.json({ premiumUntil: await premium.confirmPending(await requireUserId(req)) });
+    } catch (err) {
+      sendPremiumError(res, err);
+    }
+  });
+
+  // The body is only a hint: the transaction is re-read from BML with our API key before anything is granted.
+  app.post('/api/premium/webhook', httpRateLimit, async (req, res) => {
+    const body = (req.body ?? {}) as { transactionId?: unknown; id?: unknown };
+    const transactionId = body.transactionId ?? body.id;
+    if (typeof transactionId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(transactionId)) {
+      await premium.confirmTransaction(transactionId).catch(() => undefined);
+    }
+    res.json({ ok: true });
   });
 
   app.get('/ops/stats', httpRateLimit, (req, res) => {

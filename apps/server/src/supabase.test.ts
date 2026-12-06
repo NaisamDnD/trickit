@@ -32,6 +32,7 @@ function makeCompletedGameState(overrides: Partial<GameState> = {}): GameState {
         seatIndex: 0,
         isSpectator: false,
         isBot: false,
+        isPremium: false,
       },
       {
         id: 'p-guest',
@@ -45,6 +46,7 @@ function makeCompletedGameState(overrides: Partial<GameState> = {}): GameState {
         seatIndex: 1,
         isSpectator: false,
         isBot: false,
+        isPremium: false,
       },
       {
         id: 'p-bot',
@@ -58,6 +60,7 @@ function makeCompletedGameState(overrides: Partial<GameState> = {}): GameState {
         seatIndex: 2,
         isSpectator: false,
         isBot: true,
+        isPremium: false,
       },
       {
         id: 'p-spec',
@@ -71,6 +74,7 @@ function makeCompletedGameState(overrides: Partial<GameState> = {}): GameState {
         seatIndex: 3,
         isSpectator: true,
         isBot: false,
+        isPremium: false,
       },
     ],
     roundNumber: 2,
@@ -233,6 +237,7 @@ describe('buildCompletedGamePayload', () => {
           seatIndex: 0,
           isSpectator: false,
           isBot: true,
+          isPremium: false,
         },
       ],
     });

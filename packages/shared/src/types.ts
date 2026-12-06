@@ -86,6 +86,7 @@ export interface PlayerPublicState {
   seatIndex: number;
   isSpectator?: boolean;
   isBot?: boolean;
+  isPremium?: boolean;
 }
 
 export interface RevealedSubmission {

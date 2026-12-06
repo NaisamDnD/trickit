@@ -21,6 +21,7 @@ import {
   DEFAULT_AVATAR_ID,
   DEFAULT_ROOM_SETTINGS,
   DISPLAY_NAME_MAX_LENGTH,
+  getMaxPlayersCap,
   MAX_PLAYERS,
   MIN_PLAYERS,
   ROOM_CODE_MAX_LENGTH,
@@ -44,6 +45,8 @@ import {
 } from '@/components/FantasyAtmosphere';
 import { HowToPlayModal } from '@/components/HowToPlayModal';
 import { WakingRealmNotice } from '@/components/WakingRealmNotice';
+import { AdSlot } from '@/components/AdSlot';
+import { usePremium } from '@/lib/premium';
 import { playSound } from '@/lib/sound';
 import {
   CARD_THUMBNAIL_HEIGHT,
@@ -127,6 +130,7 @@ export default function HomePage() {
   const [roomName, setRoomName] = useState(DEFAULT_ROOM_SETTINGS.roomName);
   const [visibility, setVisibility] = useState<RoomVisibility>('public');
   const [maxPlayers, setMaxPlayers] = useState<number>(DEFAULT_ROOM_SETTINGS.maxPlayers);
+  const { isPremium } = usePremium();
   const [winningScore, setWinningScore] = useState<number>(DEFAULT_ROOM_SETTINGS.winningScore);
   const [modes, setModes] = useState({
     blitz: DEFAULT_ROOM_SETTINGS.blitz,
@@ -719,11 +723,16 @@ export default function HomePage() {
                               id="create-max-players"
                               type="range"
                               min={MIN_PLAYERS}
-                              max={MAX_PLAYERS}
+                              max={getMaxPlayersCap(isPremium)}
                               value={maxPlayers}
                               onChange={(e) => setMaxPlayers(Number(e.target.value))}
                               className={`mt-3.5 w-full accent-[#713D46] cursor-pointer ${FOCUS_RING}`}
                             />
+                            {!isPremium && (
+                              <Link href="/premium" className="mt-1 block font-sans text-[12px] text-[#5F4D3E] underline">
+                                Up to {MAX_PLAYERS} seats with Premium
+                              </Link>
+                            )}
                           </div>
                         </div>
 
@@ -1010,6 +1019,7 @@ export default function HomePage() {
             </div>
           </div>
         </section>
+        <AdSlot className="relative z-10 mx-auto max-w-5xl px-4 pb-10" />
       </PageTurnShell>
 
       <HowToPlayModal open={howToOpen} onClose={() => setHowToOpen(false)} />

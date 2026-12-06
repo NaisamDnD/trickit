@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import {
   BookOpen,
   Compass,
+  Crown,
   Menu,
   Music,
   Settings,
@@ -79,6 +80,7 @@ export function Navbar() {
   const navLinks = [
     { href: '/', label: 'Play', icon: Sparkles },
     { href: '/rooms', label: 'Public Rooms', icon: Compass },
+    { href: '/premium', label: 'Premium', icon: Crown },
     { href: '/account', label: 'Account', icon: User },
     { href: '/settings', label: 'Settings', icon: Settings },
   ];

@@ -102,7 +102,7 @@ export function isValidUuid(value: unknown): value is string {
   return typeof value === 'string' && UUID_REGEX.test(value);
 }
 
-function isConfiguredSupabaseUrl(url: string | undefined): url is string {
+export function isConfiguredSupabaseUrl(url: string | undefined): url is string {
   if (!url) {
     return false;
   }
@@ -117,7 +117,7 @@ function isConfiguredSupabaseUrl(url: string | undefined): url is string {
   }
 }
 
-function isConfiguredServiceKey(key: string | undefined): key is string {
+export function isConfiguredServiceKey(key: string | undefined): key is string {
   if (!key) {
     return false;
   }

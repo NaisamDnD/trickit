@@ -35,6 +35,7 @@ import {
 import { AmbientFireflies, RealmBackdrop } from '@/components/FantasyAtmosphere';
 import { playSound } from '@/lib/sound';
 import { describeModes } from '@/components/GameModeToggles';
+import { AdSlot } from '@/components/AdSlot';
 
 function pickHostAvatarId(seed: string): string {
   let hash = 0;
@@ -463,6 +464,7 @@ export default function PublicRoomsPage() {
           </div>,
           document.body,
         )}
+      <AdSlot className="relative z-10 mx-auto max-w-5xl px-4 pb-10" />
     </PageTurnShell>
   );
 }
