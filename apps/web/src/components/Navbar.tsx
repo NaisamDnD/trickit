@@ -11,6 +11,7 @@ import {
   Music,
   Settings,
   Sparkles,
+  Trophy,
   User,
   Volume2,
   VolumeX,
@@ -80,6 +81,7 @@ export function Navbar() {
   const navLinks = [
     { href: '/', label: 'Play', icon: Sparkles },
     { href: '/rooms', label: 'Public Rooms', icon: Compass },
+    { href: '/leaderboard', label: 'Leaderboard', icon: Trophy },
     { href: '/premium', label: 'Premium', icon: Crown },
     { href: '/account', label: 'Account', icon: User },
     { href: '/settings', label: 'Settings', icon: Settings },

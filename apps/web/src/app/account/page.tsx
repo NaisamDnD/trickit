@@ -37,6 +37,8 @@ import {
 } from '@/components/StorybookOrnaments';
 import { AmbientFireflies, RealmBackdrop } from '@/components/FantasyAtmosphere';
 import { playSound } from '@/lib/sound';
+import { BadgeList } from '@/components/BadgeList';
+import { PLAYER_STATS_COLUMNS, type PlayerStats } from '@/lib/badges';
 
 interface MatchRecord {
   id: string;
@@ -52,14 +54,6 @@ interface RawGamePlayerRow {
   placement?: number | null;
   created_at?: string | null;
   games?: { room_code?: string | null } | Array<{ room_code?: string | null }> | null;
-}
-
-interface PlayerStats {
-  games_played: number;
-  games_won: number;
-  total_points: number;
-  correct_guesses: number;
-  decoy_votes_received: number;
 }
 
 function extractRoomCode(games: RawGamePlayerRow['games']): string | null {
@@ -163,7 +157,7 @@ export default function AccountPage() {
     void Promise.all([
       supabase
         .from('player_statistics')
-        .select('games_played, games_won, total_points, correct_guesses, decoy_votes_received')
+        .select(PLAYER_STATS_COLUMNS)
         .eq('player_id', identity.supabaseUserId)
         .maybeSingle(),
       supabase
@@ -935,6 +929,18 @@ export default function AccountPage() {
             </MidnightPanel>
           ))}
         </div>
+
+        {stats && (
+          <ParchmentSheet ornate className="p-6 sm:p-8">
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <h2 className="font-fantasy text-2xl font-bold text-[#172B27]">Badges</h2>
+              <Link href="/leaderboard" className="font-display text-xs font-semibold text-[#713D46] underline">
+                See the leaderboard
+              </Link>
+            </div>
+            <BadgeList stats={stats} showLocked />
+          </ParchmentSheet>
+        )}
 
         <ParchmentSheet ornate className="p-6 sm:p-8">
           <div className="flex items-center justify-between gap-3 mb-5">
