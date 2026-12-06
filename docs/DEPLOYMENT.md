@@ -102,7 +102,7 @@ Every variable below matches `.env.example`, `render.yaml`, and the actual `proc
 | --- | --- | --- | --- |
 | `PORT` | No | `4000` | HTTP & Socket.IO listening port (Render injects this automatically). |
 | `NODE_ENV` | No | `development` | Set to `production` in deployed environments. |
-| `CORS_ORIGIN` | **Yes (prod)** | `http://localhost:3000` | Comma-separated list of exact allowed frontend origins (e.g. `https://lick-it.vercel.app`, no trailing slash). |
+| `CORS_ORIGIN` | **Yes (prod)** | `http://localhost:3000` | Comma-separated list of exact allowed frontend origins (e.g. `https://lick-it.nrgnaisam.workers.dev`, no trailing slash). |
 | `OPS_ADMIN_TOKEN` | **Yes (prod)** | — | Secret protecting `/ops/stats` via the `x-ops-token` request header (constant-time comparison). When unset, `/ops/stats` returns `404`. Render generates this automatically (`generateValue: true`). |
 | `VIEW_KEY` | Optional | — | Private owner key (`sync: false` on Render). Leave unset. |
 | `CARD_MANIFEST_PATH` | No | `assets/cards/manifest.json` | Path to the 250-card manifest JSON (resolved relative to cwd, `apps/server`, or repo root). |
@@ -134,7 +134,7 @@ Every variable below matches `.env.example`, `render.yaml`, and the actual `proc
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | **Yes (prod)** | `https://lick-it.vercel.app` | Canonical public URL of the frontend used for Next.js `metadataBase` / OpenGraph URLs, robots/sitemap and the shared results card footer. |
+| `NEXT_PUBLIC_SITE_URL` | **Yes (prod)** | `https://lick-it.nrgnaisam.workers.dev` | Canonical public URL of the frontend used for Next.js `metadataBase` / OpenGraph URLs, robots/sitemap and the shared results card footer. |
 | `NEXT_PUBLIC_SOCKET_URL` | **Yes (prod)** | `http://localhost:4000` | Public HTTPS URL of the Socket.IO backend (e.g. `https://lick-it-server.onrender.com`). The Content-Security-Policy `connect-src` allows exactly this origin, so it is read at build time. |
 | `NEXT_PUBLIC_SUPABASE_URL` | Optional | — | Supabase project URL for browser auth & leaderboard reads. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional | — | Supabase public `anon` key (safe for browser; protected by RLS). |
@@ -215,18 +215,16 @@ Every variable below matches `.env.example`, `render.yaml`, and the actual `proc
    - `VIEW_KEY` (optional private owner key; leave unset to disable)
 5. Note the deployed Render URL (e.g. `https://lick-it-server.onrender.com`).
 
-### 5.2 Deploy the Frontend on Vercel (`apps/web/vercel.json`)
+### 5.2 Deploy the Frontend on Cloudflare Workers (`.github/workflows/deploy-cloudflare.yml`)
 
-1. In the [Vercel Dashboard](https://vercel.com/new), import your Git repository.
-2. Set **Root Directory** to `apps/web`.
-3. Vercel automatically detects Next.js and uses `apps/web/vercel.json` (which sets monorepo-aware `installCommand`/`buildCommand`, security headers, and immutable cache headers for `/cards/*` and `/audio/*`).
-4. Add Environment Variables:
-   - `NEXT_PUBLIC_SITE_URL` = `https://<your-vercel-domain>`
-   - `NEXT_PUBLIC_SOCKET_URL` = `https://lick-it-server.onrender.com`
-   - `NEXT_PUBLIC_SUPABASE_URL` & `NEXT_PUBLIC_SUPABASE_ANON_KEY` (if using Supabase)
-   - `NEXT_PUBLIC_CARD_BASE_URL` (optional; if you ran `pnpm upload-cards`)
-   - `NEXT_PUBLIC_SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT` (and optional `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`)
-5. Deploy, then update `CORS_ORIGIN` on Render if your final Vercel URL changed.
+The web app is built with OpenNext (`apps/web/open-next.config.ts`, `apps/web/wrangler.jsonc`) and deployed as the `lick-it` Worker at `https://lick-it.nrgnaisam.workers.dev` on every push to `main`.
+
+1. Add a GitHub secret `CLOUDFLARE_API_TOKEN` with Account · Workers Scripts · Edit, Account · Account Settings · Read and User · User Details · Read.
+2. Public `NEXT_PUBLIC_*` values are set in the workflow's `env`; AdSense ids come from repository variables `NEXT_PUBLIC_ADSENSE_CLIENT` / `NEXT_PUBLIC_ADSENSE_SLOT`.
+3. Static cache headers for `public/` files live in `apps/web/public/_headers`, because Workers static assets skip `next.config.ts` `headers()`.
+4. The OpenNext build needs Linux or WSL (Windows blocks the symlinks Next.js standalone output creates), so build through the workflow rather than locally.
+5. The Worker must stay under the free plan's 3 MiB compressed size; the deploy log prints `Total Upload … gzip`.
+6. Add the Worker origin to `CORS_ORIGIN` on Render and to Supabase **Redirect URLs**.
 
 ---
 
@@ -254,7 +252,7 @@ Every `push` and `pull_request` targeting `main` runs two GitHub Actions jobs on
 ## 7. HTTPS, CORS & WebSocket Configuration
 
 - **HTTPS everywhere:** Both Vercel and Render terminate TLS automatically. Always use `https://` in `NEXT_PUBLIC_SOCKET_URL`; Socket.IO upgrades `https://` to `wss://` automatically.
-- **Exact CORS origin match:** `CORS_ORIGIN` on `apps/server` must match the exact scheme + host of the frontend (e.g. `https://lick-it.vercel.app`, **without** a trailing `/`). Multiple origins can be comma-separated. `/ops/*` endpoints intentionally omit CORS headers.
+- **Exact CORS origin match:** `CORS_ORIGIN` on `apps/server` must match the exact scheme + host of the frontend (e.g. `https://lick-it.nrgnaisam.workers.dev`, **without** a trailing `/`). Multiple origins can be comma-separated. `/ops/*` endpoints intentionally omit CORS headers.
 - **Sticky sessions & single instance:** Active game state is held in memory; run **1 instance** of `apps/server` (default on Render Free/Starter). Horizontal scaling requires `@socket.io/redis-adapter` and externalized room state.
 - **Render Free Tier Cold Starts:** If the server spun down after 15 minutes idle, the first Socket.IO connection waits ~30–50s while Render boots. The frontend surfaces a waking-realm banner and retries automatically.
 
