@@ -1011,6 +1011,25 @@ describe('Premium room size', () => {
   });
 });
 
+describe('Card decks', () => {
+  const catalog = [...makeDeck(60), ...Array.from({ length: 60 }, (_, i) => `clay_${String(i + 1).padStart(3, '0')}`)];
+  const base = { roomId: 'room_1', roomCode: 'LICK42', host: { id: 'p1', name: 'Host', avatar: 'fox' } };
+
+  it('deals only from the chosen deck, and switching deck in the lobby swaps the draw pile', () => {
+    let state = createGameState({ ...base, deckCardIds: catalog, settings: { deck: 'claydreams' } });
+    expect(state.deck.every((id) => id.startsWith('clay_'))).toBe(true);
+    for (const id of ['p2', 'p3', 'p4']) state = addPlayer(state, { id, name: id, avatar: 'owl' });
+
+    const clay = startGame(state, 'p1', { rng: createSeededRng(), now: 0 });
+    expect(clay.players.every((p) => p.hand.every((id) => id.startsWith('clay_')))).toBe(true);
+
+    const classic = updateRoomSettings(state, 'p1', { deck: 'classic' });
+    expect(classic.deck.every((id) => id.startsWith('card_'))).toBe(true);
+    const started = startGame(classic, 'p1', { rng: createSeededRng(), now: 0 });
+    expect(started.players.every((p) => p.hand.every((id) => id.startsWith('card_')))).toBe(true);
+  });
+});
+
 describe('Game modes', () => {
   function playRound(state: GameState, rng: RngFn): GameState {
     let s = handleTimeoutAction(state, { rng, now: 1000 });

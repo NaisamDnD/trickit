@@ -32,6 +32,18 @@ export type BotDifficulty = (typeof BOT_DIFFICULTIES)[number];
 
 export const DEFAULT_AVATAR_ID = 'fox';
 
+export const CARD_DECKS = {
+  classic: { name: 'Classic', cardIdPrefix: 'card_', premium: false },
+  // Free until premium payments launch; set premium: true to make it a premium perk.
+  claydreams: { name: 'Claydreams', cardIdPrefix: 'clay_', premium: false },
+} as const;
+export type DeckId = keyof typeof CARD_DECKS;
+export const DECK_IDS = Object.keys(CARD_DECKS) as [DeckId, ...DeckId[]];
+
+export function isCardInDeck(cardId: string, deck: DeckId): boolean {
+  return cardId.startsWith(CARD_DECKS[deck].cardIdPrefix);
+}
+
 export const BLITZ_TURN_SECONDS = 20;
 
 export function getTurnSeconds(settings: { blitz: boolean; turnTimeoutSeconds: number }): number {

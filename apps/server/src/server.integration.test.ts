@@ -128,7 +128,7 @@ describe('LICK IT Multiplayer Server Integration', () => {
       players: number;
     };
     expect(health.status).toBe('ok');
-    expect(health.cardsLoaded).toBe(250);
+    expect(health.cardsLoaded).toBe(334);
     expect(health.rooms).toBe(0);
     expect(health.players).toBe(0);
 
@@ -148,7 +148,7 @@ describe('LICK IT Multiplayer Server Integration', () => {
     expect(opsData.activeRooms).toBe(0);
     expect(opsData.connectedPlayers).toBe(0);
     expect(opsData.gamesCompleted).toBe(0);
-    expect(opsData.cardsLoaded).toBe(250);
+    expect(opsData.cardsLoaded).toBe(334);
   });
 
   it('creates rooms with cryptographically unique unambiguous 6-char codes and filters private rooms', async () => {

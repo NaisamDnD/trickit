@@ -61,7 +61,7 @@ import {
 import { AvatarBadge } from '@/components/AvatarBadge';
 import { CardTile } from '@/components/CardTile';
 import { ScoreboardPanel } from '@/components/ScoreboardPanel';
-import { GameModeToggles, describeModes } from '@/components/GameModeToggles';
+import { DeckPicker, GameModeToggles, describeModes } from '@/components/GameModeToggles';
 import type { LiveRoundTransition } from '@/components/board/LanternTrailBoard';
 import { RoomChatPanel } from '@/components/RoomChatPanel';
 import { LoadingScreen } from '@/components/LoadingScreen';
@@ -213,6 +213,7 @@ export default function RoomPage() {
   const [settingsModes, setSettingsModes] = useState({
     blitz: DEFAULT_ROOM_SETTINGS.blitz,
     teams: DEFAULT_ROOM_SETTINGS.teams,
+    deck: DEFAULT_ROOM_SETTINGS.deck,
   });
   const [settingsBotDifficulty, setSettingsBotDifficulty] = useState<BotDifficulty>(
     DEFAULT_ROOM_SETTINGS.botDifficulty,
@@ -317,7 +318,11 @@ export default function RoomPage() {
     );
     setSettingsAllowLateJoin(gameState.settings.allowLateJoin);
     setSettingsTimeout(gameState.settings.turnTimeoutSeconds);
-    setSettingsModes({ blitz: gameState.settings.blitz, teams: gameState.settings.teams });
+    setSettingsModes({
+      blitz: gameState.settings.blitz,
+      teams: gameState.settings.teams,
+      deck: gameState.settings.deck,
+    });
     setSettingsBotDifficulty(gameState.settings.botDifficulty);
   }, [gameState?.settings]);
 
@@ -1452,6 +1457,10 @@ export default function RoomPage() {
                               Allow late join as spectator / next round
                             </label>
 
+                            <DeckPicker
+                              value={settingsModes.deck}
+                              onChange={(deck) => setSettingsModes({ ...settingsModes, deck })}
+                            />
                             <GameModeToggles value={settingsModes} onChange={setSettingsModes} />
                           </div>
                         </form>
@@ -1490,7 +1499,7 @@ export default function RoomPage() {
                               </dd>
                             </div>
                             <div className="flex justify-between border-b border-[#D8C5A5]/60 pb-2">
-                              <dt className="text-[#5F4D3E]">Modes</dt>
+                              <dt className="text-[#5F4D3E]">Deck &amp; modes</dt>
                               <dd className="font-bold text-[#2E221A]">
                                 {describeModes(gameState.settings)}
                               </dd>

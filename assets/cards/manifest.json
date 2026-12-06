@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-04T15:35:13.143Z",
-  "totalCards": 250,
+  "generatedAt": "2026-12-06T14:06:15.207Z",
+  "totalCards": 334,
   "cards": [
     {
       "id": "card_001",
@@ -2502,6 +2502,846 @@
       "width": 800,
       "height": 1200,
       "sha256": "87790846a720bb47d70e6b800aa6eaae66130115dbb6b2548a099332d7d34e32"
+    },
+    {
+      "id": "clay_001",
+      "filename": "clay_001.webp",
+      "originalFile": "001.jpg",
+      "optimizedUrl": "/cards/optimized/clay_001.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_001.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "13d061800f83565cddcab7616565cc2d0f972e3d4ed88d3f4e2fc7f4c3c689ef"
+    },
+    {
+      "id": "clay_002",
+      "filename": "clay_002.webp",
+      "originalFile": "002.jpg",
+      "optimizedUrl": "/cards/optimized/clay_002.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_002.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "342fbee824f058b775507f43599de821b20dcb1d5c933796aead265c6fe7b157"
+    },
+    {
+      "id": "clay_003",
+      "filename": "clay_003.webp",
+      "originalFile": "003.jpg",
+      "optimizedUrl": "/cards/optimized/clay_003.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_003.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "4acc49b49ae574e5205a070aeda686b72f37b71ae1e5b912111e5206fdddc668"
+    },
+    {
+      "id": "clay_004",
+      "filename": "clay_004.webp",
+      "originalFile": "004.jpg",
+      "optimizedUrl": "/cards/optimized/clay_004.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_004.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "aab1c5fd5fd4d1bccbcfb20395db52ebd2e716d59420d2032f79cf78496e90b1"
+    },
+    {
+      "id": "clay_005",
+      "filename": "clay_005.webp",
+      "originalFile": "005.jpg",
+      "optimizedUrl": "/cards/optimized/clay_005.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_005.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "35a661ee5dd50c39a8b9622dcb47fa495c1645a39853430aaf4bb11163fc0d05"
+    },
+    {
+      "id": "clay_006",
+      "filename": "clay_006.webp",
+      "originalFile": "006.jpg",
+      "optimizedUrl": "/cards/optimized/clay_006.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_006.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "a37c0422b19ada679e707e3b618efbb1adc90db9d3b3f403c209a904f17ef273"
+    },
+    {
+      "id": "clay_007",
+      "filename": "clay_007.webp",
+      "originalFile": "007.jpg",
+      "optimizedUrl": "/cards/optimized/clay_007.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_007.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "e24d3077beaee5bc7901312d338e0055af56881e6b2e2024949dfe25978cd024"
+    },
+    {
+      "id": "clay_008",
+      "filename": "clay_008.webp",
+      "originalFile": "008.jpg",
+      "optimizedUrl": "/cards/optimized/clay_008.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_008.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "d181eae22d642162dce7d3c2b440acad7b7eaa61383fa0397067a57ecaaf621d"
+    },
+    {
+      "id": "clay_009",
+      "filename": "clay_009.webp",
+      "originalFile": "009.jpg",
+      "optimizedUrl": "/cards/optimized/clay_009.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_009.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "f4df874f03f27ebb0aaf00fc2767ff874bbf9aac666b2792a31203749c832ad5"
+    },
+    {
+      "id": "clay_010",
+      "filename": "clay_010.webp",
+      "originalFile": "010.jpg",
+      "optimizedUrl": "/cards/optimized/clay_010.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_010.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "d255b9c09c3c1001879daaa975605ba8b15202b92f90958afc2c1d812fa4ddaa"
+    },
+    {
+      "id": "clay_011",
+      "filename": "clay_011.webp",
+      "originalFile": "011.jpg",
+      "optimizedUrl": "/cards/optimized/clay_011.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_011.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "77718ee9b11eb0d656108af2b578f6035a35c1c3f13f96ce9bf44fd4a8b96081"
+    },
+    {
+      "id": "clay_012",
+      "filename": "clay_012.webp",
+      "originalFile": "012.jpg",
+      "optimizedUrl": "/cards/optimized/clay_012.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_012.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "83778554a0f144f477482c292033dc49636fc8db70874604342e0d67042c1b8b"
+    },
+    {
+      "id": "clay_013",
+      "filename": "clay_013.webp",
+      "originalFile": "013.jpg",
+      "optimizedUrl": "/cards/optimized/clay_013.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_013.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "700dfd41c3e7c986856838ef7ed0b11e0f2d7c552ab6bf3340f5c567185718aa"
+    },
+    {
+      "id": "clay_014",
+      "filename": "clay_014.webp",
+      "originalFile": "014.jpg",
+      "optimizedUrl": "/cards/optimized/clay_014.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_014.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "e5939ffb8aa41905d1a58e089bbdf5bd8972c0b57849f31f049798abd4d5e7bb"
+    },
+    {
+      "id": "clay_015",
+      "filename": "clay_015.webp",
+      "originalFile": "015.jpg",
+      "optimizedUrl": "/cards/optimized/clay_015.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_015.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "93f3e6f3c6c4f4400b2a22ffb5f1bff93d5949ec83f6aa39f7409690885e3a2f"
+    },
+    {
+      "id": "clay_016",
+      "filename": "clay_016.webp",
+      "originalFile": "016.jpg",
+      "optimizedUrl": "/cards/optimized/clay_016.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_016.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "bd36796058b171f4e394244c78058c4e139f49b2a73427968aae90a1fc00346d"
+    },
+    {
+      "id": "clay_017",
+      "filename": "clay_017.webp",
+      "originalFile": "017.jpg",
+      "optimizedUrl": "/cards/optimized/clay_017.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_017.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "c6cb13a46d9f343a01ea259fc4f195e450f3744c2423a69932e0145201023e6e"
+    },
+    {
+      "id": "clay_018",
+      "filename": "clay_018.webp",
+      "originalFile": "018.jpg",
+      "optimizedUrl": "/cards/optimized/clay_018.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_018.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "a7158a127e7a3ea7ba9f3e486727bf710abd9ca28b97a33ef330bf99d36a2c22"
+    },
+    {
+      "id": "clay_019",
+      "filename": "clay_019.webp",
+      "originalFile": "019.jpg",
+      "optimizedUrl": "/cards/optimized/clay_019.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_019.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "b49432557fd6f1e1832299195fb4364a3a20897ae5cfc07bbee63db8b795f7fc"
+    },
+    {
+      "id": "clay_020",
+      "filename": "clay_020.webp",
+      "originalFile": "020.jpg",
+      "optimizedUrl": "/cards/optimized/clay_020.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_020.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "6b0e8a96110708e3ae9c1ad0ac402412d17b73efc73a88278df4908e6cd21c1f"
+    },
+    {
+      "id": "clay_021",
+      "filename": "clay_021.webp",
+      "originalFile": "021.jpg",
+      "optimizedUrl": "/cards/optimized/clay_021.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_021.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "36f6f7fc01e97ad61b7fe068e9dbf188ade9a488fd22d33a8b51ae6d9163821a"
+    },
+    {
+      "id": "clay_022",
+      "filename": "clay_022.webp",
+      "originalFile": "022.jpg",
+      "optimizedUrl": "/cards/optimized/clay_022.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_022.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "333d3565d4e44e0652220a2e6bbc8859e7954aef5beca26a7cf04d104882fe12"
+    },
+    {
+      "id": "clay_023",
+      "filename": "clay_023.webp",
+      "originalFile": "023.jpg",
+      "optimizedUrl": "/cards/optimized/clay_023.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_023.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "944cb530de48fda4d7d0aa05e2c41a83b4c0fec45154d8f6682d07ff6fbff3c6"
+    },
+    {
+      "id": "clay_024",
+      "filename": "clay_024.webp",
+      "originalFile": "024.jpg",
+      "optimizedUrl": "/cards/optimized/clay_024.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_024.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "4ffa5cca1741167e3e1027bc828173969845b733eb0517b225e8663ab81cd348"
+    },
+    {
+      "id": "clay_025",
+      "filename": "clay_025.webp",
+      "originalFile": "025.jpg",
+      "optimizedUrl": "/cards/optimized/clay_025.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_025.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "558f46950a8b27166ab62a37dd4d912787eec3f05c7c2b799d9446887cfc16fb"
+    },
+    {
+      "id": "clay_026",
+      "filename": "clay_026.webp",
+      "originalFile": "026.jpg",
+      "optimizedUrl": "/cards/optimized/clay_026.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_026.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "e51003947ea751ae8237fd9bcc919523b44a3a8d5235c2e045d4ff2cad77218a"
+    },
+    {
+      "id": "clay_027",
+      "filename": "clay_027.webp",
+      "originalFile": "027.jpg",
+      "optimizedUrl": "/cards/optimized/clay_027.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_027.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "421cf24fc6085294946f80a7e9cbd5a270311f720f74e890caf8026e7f870d9d"
+    },
+    {
+      "id": "clay_028",
+      "filename": "clay_028.webp",
+      "originalFile": "028.jpg",
+      "optimizedUrl": "/cards/optimized/clay_028.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_028.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "30d8fd395b1e8239cd467ca2d759c3f2cfaebf67594938b4238c88f90259c502"
+    },
+    {
+      "id": "clay_029",
+      "filename": "clay_029.webp",
+      "originalFile": "029.jpg",
+      "optimizedUrl": "/cards/optimized/clay_029.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_029.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "d522bb5bb84eec111fb27c9932dd70bdbe5b709a36de3c05cf5dbd10cc276d99"
+    },
+    {
+      "id": "clay_030",
+      "filename": "clay_030.webp",
+      "originalFile": "030.jpg",
+      "optimizedUrl": "/cards/optimized/clay_030.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_030.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "33316a0ade97ed7db7aea3f8c27bf5c094a265dcfc8db8b5d08f868edeaa33a0"
+    },
+    {
+      "id": "clay_031",
+      "filename": "clay_031.webp",
+      "originalFile": "031.jpg",
+      "optimizedUrl": "/cards/optimized/clay_031.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_031.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "2f1eef4840c32e6dc110b7abeac4993a2218f210012261d79c929c7faa895bae"
+    },
+    {
+      "id": "clay_032",
+      "filename": "clay_032.webp",
+      "originalFile": "032.jpg",
+      "optimizedUrl": "/cards/optimized/clay_032.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_032.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "3df0baf9ea70671ee1db12826eb28c01be61b96f7a59e3a67f50f995ce4d7649"
+    },
+    {
+      "id": "clay_033",
+      "filename": "clay_033.webp",
+      "originalFile": "033.jpg",
+      "optimizedUrl": "/cards/optimized/clay_033.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_033.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "26bda15fa82bb4f816fe0ce5306dff695d278e8cff2af884fe8aacacd2ae8604"
+    },
+    {
+      "id": "clay_034",
+      "filename": "clay_034.webp",
+      "originalFile": "034.jpg",
+      "optimizedUrl": "/cards/optimized/clay_034.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_034.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "02d835062c326756828498c9d0b01219cac3d473c4b2aa2989a8bff480d095dc"
+    },
+    {
+      "id": "clay_035",
+      "filename": "clay_035.webp",
+      "originalFile": "035.jpg",
+      "optimizedUrl": "/cards/optimized/clay_035.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_035.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "fd42ff19a2de8c15d44c82ff27357eb8b8ad536352259326ea115398184aeb2d"
+    },
+    {
+      "id": "clay_036",
+      "filename": "clay_036.webp",
+      "originalFile": "036.jpg",
+      "optimizedUrl": "/cards/optimized/clay_036.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_036.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "38039531c6a6a3b5559365b1b3f347c3190a70f76bb8f07d471e75f35012310d"
+    },
+    {
+      "id": "clay_037",
+      "filename": "clay_037.webp",
+      "originalFile": "037.jpg",
+      "optimizedUrl": "/cards/optimized/clay_037.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_037.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "1b84d9706c241734820571c339cd349dce8b515cbb8e5b806ef817fe18e4c3d7"
+    },
+    {
+      "id": "clay_038",
+      "filename": "clay_038.webp",
+      "originalFile": "038.jpg",
+      "optimizedUrl": "/cards/optimized/clay_038.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_038.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "b09099b162a04e47fe52e07e087afce93e898f8d2b4664e4bff988837cb55153"
+    },
+    {
+      "id": "clay_039",
+      "filename": "clay_039.webp",
+      "originalFile": "039.jpg",
+      "optimizedUrl": "/cards/optimized/clay_039.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_039.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "7de54fe6edf7cfe113643b2b1903e3e6c7ae0660f53cf5ee15c435a0ba5db461"
+    },
+    {
+      "id": "clay_040",
+      "filename": "clay_040.webp",
+      "originalFile": "040.jpg",
+      "optimizedUrl": "/cards/optimized/clay_040.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_040.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "39381c466a2ea014b9338e7e74a9dcf4c3cd007d8dbb78cee83b16bb77bcf78f"
+    },
+    {
+      "id": "clay_041",
+      "filename": "clay_041.webp",
+      "originalFile": "041.jpg",
+      "optimizedUrl": "/cards/optimized/clay_041.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_041.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "a98da254fb3e2feb6d2a06e435d8deeccffad77fd54b5e5287561e86d73d8431"
+    },
+    {
+      "id": "clay_042",
+      "filename": "clay_042.webp",
+      "originalFile": "042.jpg",
+      "optimizedUrl": "/cards/optimized/clay_042.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_042.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "3d08bd8505c496596888ebd4004b9c09829e23288d21679b4e1b65f96a96261b"
+    },
+    {
+      "id": "clay_043",
+      "filename": "clay_043.webp",
+      "originalFile": "043.jpg",
+      "optimizedUrl": "/cards/optimized/clay_043.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_043.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "52cb0095b7162a0b2194764db8f2836e0098417201889d88fec17e3770018ba2"
+    },
+    {
+      "id": "clay_044",
+      "filename": "clay_044.webp",
+      "originalFile": "044.jpg",
+      "optimizedUrl": "/cards/optimized/clay_044.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_044.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "410b4bc87b747818cb6dcca5bb2cececb4370cbdef4e74a17d8a968010bb9191"
+    },
+    {
+      "id": "clay_045",
+      "filename": "clay_045.webp",
+      "originalFile": "045.jpg",
+      "optimizedUrl": "/cards/optimized/clay_045.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_045.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "21bf669f359f0a2f0ea5a93a90d6f74737dbd0c7c728d97e1356ef9c39033a65"
+    },
+    {
+      "id": "clay_046",
+      "filename": "clay_046.webp",
+      "originalFile": "046.jpg",
+      "optimizedUrl": "/cards/optimized/clay_046.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_046.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "1fa4e38c13a56ae4c3c9facbce692a398337e878541e0803aa3175a82defc12c"
+    },
+    {
+      "id": "clay_047",
+      "filename": "clay_047.webp",
+      "originalFile": "047.jpg",
+      "optimizedUrl": "/cards/optimized/clay_047.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_047.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "67268a99db770364673d1fb911941be893c200080d55cbd9a45eefae4b9b334a"
+    },
+    {
+      "id": "clay_048",
+      "filename": "clay_048.webp",
+      "originalFile": "048.jpg",
+      "optimizedUrl": "/cards/optimized/clay_048.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_048.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "2da29b0320213232a4c22620926a6499c463017e77c65dc2093af2a5421d84a0"
+    },
+    {
+      "id": "clay_049",
+      "filename": "clay_049.webp",
+      "originalFile": "049.jpg",
+      "optimizedUrl": "/cards/optimized/clay_049.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_049.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "27eca5415dd84cf5f3f182137ab4348f06177e7e4a18d81c31dd5875984ccd3a"
+    },
+    {
+      "id": "clay_050",
+      "filename": "clay_050.webp",
+      "originalFile": "050.jpg",
+      "optimizedUrl": "/cards/optimized/clay_050.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_050.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "e2d16f470e3e1242fd3d49ee80c69215abcc1daa7c1a90e9eaed061058cf53c6"
+    },
+    {
+      "id": "clay_051",
+      "filename": "clay_051.webp",
+      "originalFile": "051.jpg",
+      "optimizedUrl": "/cards/optimized/clay_051.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_051.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "23edb93e8953bc04d6a064743eacd3b14d6df126c0a124dbbd469b6b4085946d"
+    },
+    {
+      "id": "clay_052",
+      "filename": "clay_052.webp",
+      "originalFile": "052.jpg",
+      "optimizedUrl": "/cards/optimized/clay_052.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_052.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "7c3870081efe5af8a9ef7905db86e7ad661622a7b966785d4db3cbf9f633d17a"
+    },
+    {
+      "id": "clay_053",
+      "filename": "clay_053.webp",
+      "originalFile": "053.jpg",
+      "optimizedUrl": "/cards/optimized/clay_053.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_053.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "7eee8bbc4a5746c678c0d9938406549072b64af9b11782c9c10f540de70cc68e"
+    },
+    {
+      "id": "clay_054",
+      "filename": "clay_054.webp",
+      "originalFile": "054.jpg",
+      "optimizedUrl": "/cards/optimized/clay_054.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_054.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "00da909d58f58b7504b76c8c7e00553abba57bcff235f7fefcd53ea2084c2941"
+    },
+    {
+      "id": "clay_055",
+      "filename": "clay_055.webp",
+      "originalFile": "055.jpg",
+      "optimizedUrl": "/cards/optimized/clay_055.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_055.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "733ad61ae5673f6a032c75e7cab633d53bb93bfc8f420d09b83b0970123b5d00"
+    },
+    {
+      "id": "clay_056",
+      "filename": "clay_056.webp",
+      "originalFile": "056.jpg",
+      "optimizedUrl": "/cards/optimized/clay_056.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_056.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "085c6315ad6e5056066f65841c441c632013599ba343c47aa425b4b364bb6411"
+    },
+    {
+      "id": "clay_057",
+      "filename": "clay_057.webp",
+      "originalFile": "057.jpg",
+      "optimizedUrl": "/cards/optimized/clay_057.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_057.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "174c23fe10e86642f72dd6d5d90909078444c80c06ee4a425c172f24b2d04da9"
+    },
+    {
+      "id": "clay_058",
+      "filename": "clay_058.webp",
+      "originalFile": "058.jpg",
+      "optimizedUrl": "/cards/optimized/clay_058.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_058.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "0c7e7f6223ad43503384e107d5a19d8f24a85ad7ba644ad4a5bf42bda2f5c293"
+    },
+    {
+      "id": "clay_059",
+      "filename": "clay_059.webp",
+      "originalFile": "059.jpg",
+      "optimizedUrl": "/cards/optimized/clay_059.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_059.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "51c0424c691e7a31dd3593d995a7f8e2ba660aa6719d1ae8b5548894bdd86198"
+    },
+    {
+      "id": "clay_060",
+      "filename": "clay_060.webp",
+      "originalFile": "060.jpg",
+      "optimizedUrl": "/cards/optimized/clay_060.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_060.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "19dead954d455208d03fd9f118732767f8511e147a3eff22249ab4eae7650b9c"
+    },
+    {
+      "id": "clay_061",
+      "filename": "clay_061.webp",
+      "originalFile": "061.jpg",
+      "optimizedUrl": "/cards/optimized/clay_061.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_061.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "f5d278e5f0f23f099b9c0e1a4ce82e222dd79a61e222066d49e424f655cb9024"
+    },
+    {
+      "id": "clay_062",
+      "filename": "clay_062.webp",
+      "originalFile": "062.jpg",
+      "optimizedUrl": "/cards/optimized/clay_062.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_062.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "79f0a60641c90919736bda9059eee2ce7d7822206b032d5ba13628789622ff07"
+    },
+    {
+      "id": "clay_063",
+      "filename": "clay_063.webp",
+      "originalFile": "063.jpg",
+      "optimizedUrl": "/cards/optimized/clay_063.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_063.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "9a7a47be6417c504508e64d8d5b75680631ab9dbb65803344c33a4d56c83651f"
+    },
+    {
+      "id": "clay_064",
+      "filename": "clay_064.webp",
+      "originalFile": "064.jpg",
+      "optimizedUrl": "/cards/optimized/clay_064.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_064.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "7f9cdf179fc2592a25863fccf47a4587395732b87a57cb94de1e8fee30d31d91"
+    },
+    {
+      "id": "clay_065",
+      "filename": "clay_065.webp",
+      "originalFile": "065.jpg",
+      "optimizedUrl": "/cards/optimized/clay_065.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_065.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "3f6b979711a2b4d662271698ac867d28a13337bd1ed7c87a94785eb4bf31532f"
+    },
+    {
+      "id": "clay_066",
+      "filename": "clay_066.webp",
+      "originalFile": "066.jpg",
+      "optimizedUrl": "/cards/optimized/clay_066.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_066.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "c2545fd4bacb5d8fde77117a3fb0ee823037b9a4738f417dda74e36da9518d85"
+    },
+    {
+      "id": "clay_067",
+      "filename": "clay_067.webp",
+      "originalFile": "067.jpg",
+      "optimizedUrl": "/cards/optimized/clay_067.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_067.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "2353382b983ff9f4b489e4205b77197278105735ef4ea255f156525afcb912ff"
+    },
+    {
+      "id": "clay_068",
+      "filename": "clay_068.webp",
+      "originalFile": "068.jpg",
+      "optimizedUrl": "/cards/optimized/clay_068.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_068.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "8dccd20c7a821fed95fa0ce3b5fb2a84d83a056ba8d3448a9a362d332591347d"
+    },
+    {
+      "id": "clay_069",
+      "filename": "clay_069.webp",
+      "originalFile": "069.jpg",
+      "optimizedUrl": "/cards/optimized/clay_069.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_069.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "1b6777a8ad90db05395ce397c6dfcc4591bc87848d60b465115c2537812c2c8a"
+    },
+    {
+      "id": "clay_070",
+      "filename": "clay_070.webp",
+      "originalFile": "070.jpg",
+      "optimizedUrl": "/cards/optimized/clay_070.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_070.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "e0ef3c58c64f040065a79123a40440d9c64082c0f1d683d8206c742488a7ee58"
+    },
+    {
+      "id": "clay_071",
+      "filename": "clay_071.webp",
+      "originalFile": "071.jpg",
+      "optimizedUrl": "/cards/optimized/clay_071.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_071.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "d0029f76018d4251223344ebcce2b16320bf183d8106e6d7d8fe9119d7307023"
+    },
+    {
+      "id": "clay_072",
+      "filename": "clay_072.webp",
+      "originalFile": "072.jpg",
+      "optimizedUrl": "/cards/optimized/clay_072.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_072.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "6e4b40ad8ad0bfb1046b8f20c8c679c718501f9d95d672136f11de9e9f1d2031"
+    },
+    {
+      "id": "clay_073",
+      "filename": "clay_073.webp",
+      "originalFile": "073.jpg",
+      "optimizedUrl": "/cards/optimized/clay_073.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_073.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "087ec2af471757421e39b7473f89cd42be4f78316d8a8b4efecea4f01ef36f3f"
+    },
+    {
+      "id": "clay_074",
+      "filename": "clay_074.webp",
+      "originalFile": "074.jpg",
+      "optimizedUrl": "/cards/optimized/clay_074.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_074.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "0ea3f928d0392ad3a2a6e8d82ddcfbe09fbb60a849141eed00b5dd9763f992c9"
+    },
+    {
+      "id": "clay_075",
+      "filename": "clay_075.webp",
+      "originalFile": "075.jpg",
+      "optimizedUrl": "/cards/optimized/clay_075.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_075.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "51acc47ebd59b82abf8223757ce041b494300dd7626684ef3bc31f4603aeaba8"
+    },
+    {
+      "id": "clay_076",
+      "filename": "clay_076.webp",
+      "originalFile": "076.jpg",
+      "optimizedUrl": "/cards/optimized/clay_076.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_076.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "33f2c4b9fa7c817f99309ba41c983fdfdf8237c24e84680fd547beaff01ce32f"
+    },
+    {
+      "id": "clay_077",
+      "filename": "clay_077.webp",
+      "originalFile": "077.jpg",
+      "optimizedUrl": "/cards/optimized/clay_077.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_077.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "da161c3d9d41af2bad158186011657e1db2cfbb8de32eeba866f772d4ad78f0c"
+    },
+    {
+      "id": "clay_078",
+      "filename": "clay_078.webp",
+      "originalFile": "078.jpg",
+      "optimizedUrl": "/cards/optimized/clay_078.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_078.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "4076d45f550f75f9dfb4b370502ae2ecc1812a8542072d9fa21f8fd783d871dd"
+    },
+    {
+      "id": "clay_079",
+      "filename": "clay_079.webp",
+      "originalFile": "079.jpg",
+      "optimizedUrl": "/cards/optimized/clay_079.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_079.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "329cfc036e7283af5bd3cb9b0672b114250ee85e9e6c1267b509f7fab2836ada"
+    },
+    {
+      "id": "clay_080",
+      "filename": "clay_080.webp",
+      "originalFile": "080.jpg",
+      "optimizedUrl": "/cards/optimized/clay_080.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_080.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "61d921a58afcf21dc82c243f9de5757cddbd5cda5b85166f49757ffbf4e1d9ae"
+    },
+    {
+      "id": "clay_081",
+      "filename": "clay_081.webp",
+      "originalFile": "081.jpg",
+      "optimizedUrl": "/cards/optimized/clay_081.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_081.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "d21b6b5838507f2cab35d4ed090987793486928b732eafbe64d4624cb3465939"
+    },
+    {
+      "id": "clay_082",
+      "filename": "clay_082.webp",
+      "originalFile": "082.jpg",
+      "optimizedUrl": "/cards/optimized/clay_082.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_082.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "2e4afcdd1bbd20afd26a694438b6f2155928d9b5b0862ff80b77b935bca0b1a1"
+    },
+    {
+      "id": "clay_083",
+      "filename": "clay_083.webp",
+      "originalFile": "083.jpg",
+      "optimizedUrl": "/cards/optimized/clay_083.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_083.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "d98e799299ba1059baeab99c56235275947a6f7f29450f08c0697b97dacb78d9"
+    },
+    {
+      "id": "clay_084",
+      "filename": "clay_084.webp",
+      "originalFile": "084.jpg",
+      "optimizedUrl": "/cards/optimized/clay_084.webp",
+      "thumbnailUrl": "/cards/thumbnails/clay_084.webp",
+      "width": 800,
+      "height": 1200,
+      "sha256": "3ded3cf7844c69205d9faa302c4c8a814ee01c05400a8585d49e8bce75699d8a"
     }
   ]
 }

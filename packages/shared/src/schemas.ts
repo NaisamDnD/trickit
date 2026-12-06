@@ -3,6 +3,7 @@ import {
   BOT_DIFFICULTIES,
   CHAT_MAX_LENGTH,
   CLUE_MAX_LENGTH,
+  DECK_IDS,
   DEFAULT_AVATAR_ID,
   DISPLAY_NAME_MAX_LENGTH,
   MAX_PLAYERS,
@@ -90,6 +91,7 @@ const roomSettingsPartialSchema = z.object({
   botDifficulty: z.enum(BOT_DIFFICULTIES).optional(),
   blitz: z.boolean().optional(),
   teams: z.boolean().optional(),
+  deck: z.enum(DECK_IDS).optional(),
 });
 
 export const createRoomSchema = z.object({

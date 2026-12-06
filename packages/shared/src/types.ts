@@ -1,4 +1,4 @@
-import type { BotDifficulty } from './rules.js';
+import type { BotDifficulty, DeckId } from './rules.js';
 import type { RoomErrorCode } from './events.js';
 
 export type GamePhase =
@@ -24,6 +24,7 @@ export interface RoomSettings {
   botDifficulty: BotDifficulty;
   blitz: boolean;
   teams: boolean;
+  deck: DeckId;
 }
 
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
@@ -37,6 +38,7 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
   botDifficulty: 'normal',
   blitz: false,
   teams: false,
+  deck: 'classic',
 };
 
 export interface CardAsset {
@@ -170,6 +172,7 @@ export interface PublicRoomSummary {
   winningScore: number;
   blitz: boolean;
   teams: boolean;
+  deck: DeckId;
 }
 
 export interface ChatMessage {

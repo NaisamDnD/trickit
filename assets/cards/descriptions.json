@@ -6001,6 +6001,1668 @@
         "frozen youth",
         "pocket wonderland"
       ]
+    },
+    "clay_001": {
+      "description": "A tiny clay fox detective with a lantern searching inside a giant teapot, in a handmade claymation miniature set.",
+      "mood": "curious suspense",
+      "keywords": [
+        "fox",
+        "detective",
+        "lantern",
+        "searching",
+        "inside",
+        "teapot"
+      ],
+      "themes": [
+        "mystery",
+        "investigation",
+        "hidden truth",
+        "curiosity",
+        "searching"
+      ]
+    },
+    "clay_002": {
+      "description": "A small clay girl watering a cloud in a flowerpot, and the cloud is raining on her, in a handmade claymation miniature set.",
+      "mood": "gentle irony",
+      "keywords": [
+        "girl",
+        "watering",
+        "cloud",
+        "flowerpot",
+        "raining"
+      ],
+      "themes": [
+        "care",
+        "nurture",
+        "consequences",
+        "patience",
+        "growth"
+      ]
+    },
+    "clay_003": {
+      "description": "A whale made of clay swimming through a living room, a cat watching it from the sofa, in a handmade claymation miniature set.",
+      "mood": "quiet wonder",
+      "keywords": [
+        "whale",
+        "made",
+        "swimming",
+        "through",
+        "living",
+        "room",
+        "cat",
+        "watching",
+        "sofa"
+      ],
+      "themes": [
+        "the impossible at home",
+        "dreams",
+        "calm acceptance",
+        "imagination",
+        "scale"
+      ]
+    },
+    "clay_004": {
+      "description": "A tiny clay king alone on a giant chessboard, all other pieces walking away into fog, in a handmade claymation miniature set.",
+      "mood": "lonely melancholy",
+      "keywords": [
+        "king",
+        "alone",
+        "chessboard",
+        "pieces",
+        "walking",
+        "away"
+      ],
+      "themes": [
+        "abandonment",
+        "power",
+        "solitude",
+        "endings",
+        "loyalty"
+      ]
+    },
+    "clay_005": {
+      "description": "A staircase of stacked books leading up to a glowing crescent moon, a clay boy climbing it with a suitcase, in a handmade claymation miniature set.",
+      "mood": "hopeful ascent",
+      "keywords": [
+        "staircase",
+        "stacked",
+        "books",
+        "leading",
+        "glowing",
+        "crescent",
+        "moon",
+        "boy",
+        "climbing"
+      ],
+      "themes": [
+        "ambition",
+        "knowledge",
+        "journey",
+        "dreams",
+        "leaving home"
+      ]
+    },
+    "clay_006": {
+      "description": "A clay snail carrying a whole lit-up house on its back through a rainy night street, in a handmade claymation miniature set.",
+      "mood": "cozy perseverance",
+      "keywords": [
+        "snail",
+        "carrying",
+        "whole",
+        "lit",
+        "house",
+        "back",
+        "through",
+        "rainy",
+        "night"
+      ],
+      "themes": [
+        "home",
+        "burden",
+        "slowness",
+        "shelter",
+        "belonging"
+      ]
+    },
+    "clay_007": {
+      "description": "Two clay hands from opposite sides of a cracked wall passing a single red balloon through the crack, in a handmade claymation miniature set.",
+      "mood": "tender hope",
+      "keywords": [
+        "two",
+        "hands",
+        "opposite",
+        "sides",
+        "cracked",
+        "wall",
+        "passing",
+        "single",
+        "red"
+      ],
+      "themes": [
+        "connection",
+        "division",
+        "friendship",
+        "kindness",
+        "reaching out"
+      ]
+    },
+    "clay_008": {
+      "description": "A clay lighthouse keeper fishing stars out of the night sea with a net, in a handmade claymation miniature set.",
+      "mood": "starry wonder",
+      "keywords": [
+        "lighthouse",
+        "keeper",
+        "fishing",
+        "stars",
+        "night",
+        "sea",
+        "net"
+      ],
+      "themes": [
+        "catching dreams",
+        "ambition",
+        "solitude",
+        "night",
+        "wishes"
+      ]
+    },
+    "clay_009": {
+      "description": "A small clay tin robot holding a leaf over a sleeping daisy in the rain, in a handmade claymation miniature set.",
+      "mood": "quiet tenderness",
+      "keywords": [
+        "tin",
+        "robot",
+        "holding",
+        "leaf",
+        "sleeping",
+        "daisy",
+        "rain"
+      ],
+      "themes": [
+        "protection",
+        "kindness",
+        "care",
+        "small acts",
+        "fragility"
+      ]
+    },
+    "clay_010": {
+      "description": "A clay grandmother knitting a long scarf that becomes a road winding over hills, in a handmade claymation miniature set.",
+      "mood": "warm nostalgia",
+      "keywords": [
+        "grandmother",
+        "knitting",
+        "long",
+        "scarf",
+        "becomes",
+        "road",
+        "winding",
+        "hills"
+      ],
+      "themes": [
+        "journey",
+        "family",
+        "time",
+        "patience",
+        "connection"
+      ]
+    },
+    "clay_011": {
+      "description": "A clay boy in a paper boat sailing across a puddle that reflects a huge castle, in a handmade claymation miniature set.",
+      "mood": "playful wonder",
+      "keywords": [
+        "boy",
+        "paper",
+        "boat",
+        "sailing",
+        "across",
+        "puddle",
+        "reflects",
+        "huge",
+        "castle"
+      ],
+      "themes": [
+        "imagination",
+        "reflection",
+        "scale",
+        "childhood",
+        "adventure"
+      ]
+    },
+    "clay_012": {
+      "description": "A clay bear sitting alone on a tiny island holding a single lit candle, in a handmade claymation miniature set.",
+      "mood": "lonely calm",
+      "keywords": [
+        "bear",
+        "sitting",
+        "alone",
+        "island",
+        "holding",
+        "single",
+        "lit",
+        "candle"
+      ],
+      "themes": [
+        "solitude",
+        "hope",
+        "isolation",
+        "light in darkness",
+        "endurance"
+      ]
+    },
+    "clay_013": {
+      "description": "A clay girl opening a refrigerator that contains a snowy mountain landscape, in a handmade claymation miniature set.",
+      "mood": "surprised wonder",
+      "keywords": [
+        "girl",
+        "opening",
+        "refrigerator",
+        "contains",
+        "snowy",
+        "mountain",
+        "landscape"
+      ],
+      "themes": [
+        "hidden worlds",
+        "adventure",
+        "discovery",
+        "cold",
+        "unexpected"
+      ]
+    },
+    "clay_014": {
+      "description": "A clay mouse pushing a giant strawberry up a steep hill, in a handmade claymation miniature set.",
+      "mood": "stubborn determination",
+      "keywords": [
+        "mouse",
+        "pushing",
+        "strawberry",
+        "steep",
+        "hill"
+      ],
+      "themes": [
+        "effort",
+        "ambition",
+        "struggle",
+        "perseverance",
+        "reward"
+      ]
+    },
+    "clay_015": {
+      "description": "A clay knight bowing politely to a dragon made of teacups, in a handmade claymation miniature set.",
+      "mood": "polite whimsy",
+      "keywords": [
+        "knight",
+        "bowing",
+        "politely",
+        "dragon",
+        "made",
+        "teacups"
+      ],
+      "themes": [
+        "respect",
+        "fear",
+        "unexpected friendship",
+        "courtesy",
+        "fragility"
+      ]
+    },
+    "clay_016": {
+      "description": "A clay hot air balloon made from a patched sock floating over a sleeping town, in a handmade claymation miniature set.",
+      "mood": "dreamy drift",
+      "keywords": [
+        "hot",
+        "air",
+        "balloon",
+        "made",
+        "patched",
+        "sock",
+        "floating",
+        "sleeping",
+        "town"
+      ],
+      "themes": [
+        "travel",
+        "home",
+        "warmth",
+        "escape",
+        "odd solutions"
+      ]
+    },
+    "clay_017": {
+      "description": "A clay old man planting a lightbulb in a garden and it sprouting glowing flowers, in a handmade claymation miniature set.",
+      "mood": "hopeful invention",
+      "keywords": [
+        "old",
+        "man",
+        "planting",
+        "lightbulb",
+        "garden",
+        "sprouting",
+        "glowing",
+        "flowers"
+      ],
+      "themes": [
+        "ideas",
+        "growth",
+        "creativity",
+        "patience",
+        "inspiration"
+      ]
+    },
+    "clay_018": {
+      "description": "A clay crowd of identical grey figures with one small figure holding a yellow umbrella, in a handmade claymation miniature set.",
+      "mood": "standing out",
+      "keywords": [
+        "crowd",
+        "identical",
+        "grey",
+        "figures",
+        "figure",
+        "holding",
+        "yellow",
+        "umbrella"
+      ],
+      "themes": [
+        "individuality",
+        "hope",
+        "conformity",
+        "courage",
+        "color in grey"
+      ]
+    },
+    "clay_019": {
+      "description": "A clay owl librarian stacking books on the branches of a tree, in a handmade claymation miniature set.",
+      "mood": "scholarly calm",
+      "keywords": [
+        "owl",
+        "librarian",
+        "stacking",
+        "books",
+        "branches",
+        "tree"
+      ],
+      "themes": [
+        "knowledge",
+        "wisdom",
+        "nature",
+        "order",
+        "stories"
+      ]
+    },
+    "clay_020": {
+      "description": "A clay child hiding under a blanket fort lit by a flashlight with shadow monsters on the wall, in a handmade claymation miniature set.",
+      "mood": "cozy fear",
+      "keywords": [
+        "child",
+        "hiding",
+        "under",
+        "blanket",
+        "fort",
+        "lit",
+        "flashlight",
+        "shadow",
+        "monsters"
+      ],
+      "themes": [
+        "childhood",
+        "imagination",
+        "fear",
+        "safety",
+        "night"
+      ]
+    },
+    "clay_021": {
+      "description": "A clay cat sitting on the roof staring at a fish-shaped moon, in a handmade claymation miniature set.",
+      "mood": "longing",
+      "keywords": [
+        "cat",
+        "sitting",
+        "roof",
+        "staring",
+        "fish",
+        "shaped",
+        "moon"
+      ],
+      "themes": [
+        "desire",
+        "dreams",
+        "night",
+        "temptation",
+        "wanting"
+      ]
+    },
+    "clay_022": {
+      "description": "A clay train with lit windows driving across a bridge made of piano keys, in a handmade claymation miniature set.",
+      "mood": "magical journey",
+      "keywords": [
+        "train",
+        "lit",
+        "windows",
+        "driving",
+        "across",
+        "bridge",
+        "made",
+        "piano",
+        "keys"
+      ],
+      "themes": [
+        "music",
+        "travel",
+        "harmony",
+        "night",
+        "adventure"
+      ]
+    },
+    "clay_023": {
+      "description": "A clay girl releasing a jar of fireflies that turn into tiny stars, in a handmade claymation miniature set.",
+      "mood": "gentle release",
+      "keywords": [
+        "girl",
+        "releasing",
+        "jar",
+        "fireflies",
+        "turn",
+        "stars"
+      ],
+      "themes": [
+        "freedom",
+        "letting go",
+        "light",
+        "wishes",
+        "childhood"
+      ]
+    },
+    "clay_024": {
+      "description": "A clay snowman sitting by a campfire, slowly melting but smiling, in a handmade claymation miniature set.",
+      "mood": "bittersweet warmth",
+      "keywords": [
+        "snowman",
+        "sitting",
+        "campfire",
+        "slowly",
+        "melting",
+        "but",
+        "smiling"
+      ],
+      "themes": [
+        "impermanence",
+        "comfort",
+        "acceptance",
+        "friendship",
+        "endings"
+      ]
+    },
+    "clay_025": {
+      "description": "A clay frog prince waiting on a lily pad with a tiny crown and a bouquet, in a handmade claymation miniature set.",
+      "mood": "romantic waiting",
+      "keywords": [
+        "frog",
+        "prince",
+        "waiting",
+        "lily",
+        "pad",
+        "crown",
+        "bouquet"
+      ],
+      "themes": [
+        "love",
+        "hope",
+        "fairy tales",
+        "patience",
+        "transformation"
+      ]
+    },
+    "clay_026": {
+      "description": "A clay astronaut sitting on the edge of a cereal bowl full of planets, in a handmade claymation miniature set.",
+      "mood": "playful cosmic",
+      "keywords": [
+        "astronaut",
+        "sitting",
+        "edge",
+        "cereal",
+        "bowl",
+        "full",
+        "planets"
+      ],
+      "themes": [
+        "curiosity",
+        "breakfast",
+        "scale",
+        "exploration",
+        "wonder"
+      ]
+    },
+    "clay_027": {
+      "description": "A clay pirate ship sailing inside a giant glass bottle on a kitchen table, in a handmade claymation miniature set.",
+      "mood": "contained adventure",
+      "keywords": [
+        "pirate",
+        "ship",
+        "sailing",
+        "inside",
+        "glass",
+        "bottle",
+        "kitchen",
+        "table"
+      ],
+      "themes": [
+        "captivity",
+        "adventure",
+        "imagination",
+        "home",
+        "dreams"
+      ]
+    },
+    "clay_028": {
+      "description": "A clay elephant balancing on a ball on a tightrope high above a circus, in a handmade claymation miniature set.",
+      "mood": "tense balance",
+      "keywords": [
+        "elephant",
+        "balancing",
+        "ball",
+        "tightrope",
+        "high",
+        "above",
+        "circus"
+      ],
+      "themes": [
+        "risk",
+        "performance",
+        "balance",
+        "courage",
+        "spectacle"
+      ]
+    },
+    "clay_029": {
+      "description": "A clay boy with a key-shaped hole in his chest and a girl holding the key, in a handmade claymation miniature set.",
+      "mood": "tender connection",
+      "keywords": [
+        "boy",
+        "key",
+        "shaped",
+        "hole",
+        "chest",
+        "girl",
+        "holding"
+      ],
+      "themes": [
+        "love",
+        "trust",
+        "vulnerability",
+        "keys to the heart",
+        "opening up"
+      ]
+    },
+    "clay_030": {
+      "description": "A clay rabbit magician pulling a smaller magician out of a hat, in a handmade claymation miniature set.",
+      "mood": "absurd magic",
+      "keywords": [
+        "rabbit",
+        "magician",
+        "pulling",
+        "smaller",
+        "hat"
+      ],
+      "themes": [
+        "tricks",
+        "recursion",
+        "surprise",
+        "identity",
+        "performance"
+      ]
+    },
+    "clay_031": {
+      "description": "A clay hedgehog hugging a balloon, both looking nervous, in a handmade claymation miniature set.",
+      "mood": "anxious companionship",
+      "keywords": [
+        "hedgehog",
+        "hugging",
+        "balloon",
+        "looking",
+        "nervous"
+      ],
+      "themes": [
+        "fragility",
+        "fear",
+        "holding on",
+        "friendship",
+        "nervousness"
+      ]
+    },
+    "clay_032": {
+      "description": "A clay giant sleeping in a field with a whole village built on his belly, in a handmade claymation miniature set.",
+      "mood": "peaceful coexistence",
+      "keywords": [
+        "sleeping",
+        "field",
+        "whole",
+        "village",
+        "built",
+        "belly"
+      ],
+      "themes": [
+        "dependence",
+        "scale",
+        "home",
+        "rest",
+        "community"
+      ]
+    },
+    "clay_033": {
+      "description": "A clay penguin in a desert carrying a small umbrella and a suitcase, in a handmade claymation miniature set.",
+      "mood": "displaced journey",
+      "keywords": [
+        "penguin",
+        "desert",
+        "carrying",
+        "umbrella",
+        "suitcase"
+      ],
+      "themes": [
+        "being out of place",
+        "travel",
+        "adaptation",
+        "determination",
+        "mismatch"
+      ]
+    },
+    "clay_034": {
+      "description": "A clay family of mushrooms having a picnic under a dandelion, in a handmade claymation miniature set.",
+      "mood": "cozy togetherness",
+      "keywords": [
+        "family",
+        "mushrooms",
+        "having",
+        "picnic",
+        "under",
+        "dandelion"
+      ],
+      "themes": [
+        "family",
+        "small joys",
+        "nature",
+        "sharing",
+        "summer"
+      ]
+    },
+    "clay_035": {
+      "description": "A clay mailman delivering letters to birds nesting in mailboxes on a tree, in a handmade claymation miniature set.",
+      "mood": "whimsical delivery",
+      "keywords": [
+        "mailman",
+        "delivering",
+        "letters",
+        "birds",
+        "nesting",
+        "mailboxes",
+        "tree"
+      ],
+      "themes": [
+        "messages",
+        "nature",
+        "community",
+        "home",
+        "communication"
+      ]
+    },
+    "clay_036": {
+      "description": "A clay chef cooking soup in a pot where a tiny ocean storm is happening, in a handmade claymation miniature set.",
+      "mood": "chaotic cooking",
+      "keywords": [
+        "chef",
+        "cooking",
+        "soup",
+        "pot",
+        "where",
+        "ocean",
+        "storm",
+        "happening"
+      ],
+      "themes": [
+        "chaos",
+        "creation",
+        "storms",
+        "control",
+        "kitchen magic"
+      ]
+    },
+    "clay_037": {
+      "description": "A clay ballerina dancing on the hand of a sleeping clock, in a handmade claymation miniature set.",
+      "mood": "graceful timelessness",
+      "keywords": [
+        "ballerina",
+        "dancing",
+        "hand",
+        "sleeping",
+        "clock"
+      ],
+      "themes": [
+        "time",
+        "art",
+        "dreams",
+        "balance",
+        "music"
+      ]
+    },
+    "clay_038": {
+      "description": "A clay king and queen of chess sitting together on a park bench after the game, in a handmade claymation miniature set.",
+      "mood": "peaceful truce",
+      "keywords": [
+        "king",
+        "queen",
+        "chess",
+        "sitting",
+        "together",
+        "park",
+        "bench",
+        "game"
+      ],
+      "themes": [
+        "after the battle",
+        "partnership",
+        "rest",
+        "rivalry",
+        "love"
+      ]
+    },
+    "clay_039": {
+      "description": "A clay ladder rising out of a well up into the clouds with a boy climbing down, in a handmade claymation miniature set.",
+      "mood": "uncertain descent",
+      "keywords": [
+        "ladder",
+        "rising",
+        "well",
+        "clouds",
+        "boy",
+        "climbing"
+      ],
+      "themes": [
+        "escape",
+        "return",
+        "choices",
+        "dreams",
+        "heights"
+      ]
+    },
+    "clay_040": {
+      "description": "A clay turtle with a small forest and a waterfall growing on its shell, in a handmade claymation miniature set.",
+      "mood": "lush harmony",
+      "keywords": [
+        "turtle",
+        "forest",
+        "waterfall",
+        "growing",
+        "shell"
+      ],
+      "themes": [
+        "nature",
+        "carrying a world",
+        "slowness",
+        "life",
+        "ecosystem"
+      ]
+    },
+    "clay_041": {
+      "description": "A clay girl painting the sunrise onto the sky with a giant brush, in a handmade claymation miniature set.",
+      "mood": "creative dawn",
+      "keywords": [
+        "girl",
+        "painting",
+        "sunrise",
+        "sky",
+        "brush"
+      ],
+      "themes": [
+        "creation",
+        "new beginnings",
+        "art",
+        "hope",
+        "morning"
+      ]
+    },
+    "clay_042": {
+      "description": "A clay wolf in a grandma nightcap reading a bedtime story to three little pigs, in a handmade claymation miniature set.",
+      "mood": "twisted fairy tale",
+      "keywords": [
+        "wolf",
+        "grandma",
+        "nightcap",
+        "reading",
+        "bedtime",
+        "story",
+        "three",
+        "pigs"
+      ],
+      "themes": [
+        "deception",
+        "kindness",
+        "role reversal",
+        "bedtime",
+        "trust"
+      ]
+    },
+    "clay_043": {
+      "description": "A clay deep sea diver discovering a sunken living room with a lamp still on, in a handmade claymation miniature set.",
+      "mood": "eerie nostalgia",
+      "keywords": [
+        "deep",
+        "sea",
+        "diver",
+        "discovering",
+        "sunken",
+        "living",
+        "room",
+        "lamp",
+        "still"
+      ],
+      "themes": [
+        "memory",
+        "loss",
+        "discovery",
+        "home",
+        "depths"
+      ]
+    },
+    "clay_044": {
+      "description": "A clay crow stealing the last shiny star from the night sky, in a handmade claymation miniature set.",
+      "mood": "mischievous theft",
+      "keywords": [
+        "crow",
+        "stealing",
+        "last",
+        "shiny",
+        "star",
+        "night",
+        "sky"
+      ],
+      "themes": [
+        "greed",
+        "darkness",
+        "stealing hope",
+        "night",
+        "loss"
+      ]
+    },
+    "clay_045": {
+      "description": "A clay boy asleep in a bed floating down a river through a jungle, in a handmade claymation miniature set.",
+      "mood": "dreamy drift",
+      "keywords": [
+        "boy",
+        "asleep",
+        "bed",
+        "floating",
+        "river",
+        "through",
+        "jungle"
+      ],
+      "themes": [
+        "dreams",
+        "adventure",
+        "sleep",
+        "travel",
+        "the unknown"
+      ]
+    },
+    "clay_046": {
+      "description": "A clay alarm clock running away on legs from a sleepy man, in a handmade claymation miniature set.",
+      "mood": "comic chaos",
+      "keywords": [
+        "alarm",
+        "clock",
+        "running",
+        "away",
+        "legs",
+        "sleepy",
+        "man"
+      ],
+      "themes": [
+        "time",
+        "avoidance",
+        "mornings",
+        "procrastination",
+        "escape"
+      ]
+    },
+    "clay_047": {
+      "description": "A clay garden where all the flowers are tiny ringing telephones, in a handmade claymation miniature set.",
+      "mood": "noisy whimsy",
+      "keywords": [
+        "garden",
+        "where",
+        "flowers",
+        "are",
+        "ringing",
+        "telephones"
+      ],
+      "themes": [
+        "communication",
+        "nature",
+        "overload",
+        "calls",
+        "growth"
+      ]
+    },
+    "clay_048": {
+      "description": "A clay tightrope walker crossing between two skyscrapers on a strand of spaghetti, in a handmade claymation miniature set.",
+      "mood": "perilous balance",
+      "keywords": [
+        "tightrope",
+        "walker",
+        "crossing",
+        "between",
+        "two",
+        "skyscrapers",
+        "strand",
+        "spaghetti"
+      ],
+      "themes": [
+        "risk",
+        "fragility",
+        "ambition",
+        "balance",
+        "absurdity"
+      ]
+    },
+    "clay_049": {
+      "description": "A clay baker pulling a sun out of an oven like a loaf of bread, in a handmade claymation miniature set.",
+      "mood": "warm abundance",
+      "keywords": [
+        "baker",
+        "pulling",
+        "sun",
+        "oven",
+        "loaf",
+        "bread"
+      ],
+      "themes": [
+        "morning",
+        "creation",
+        "warmth",
+        "nourishment",
+        "new day"
+      ]
+    },
+    "clay_050": {
+      "description": "A clay snail racing a rocket on a track and winning, in a handmade claymation miniature set.",
+      "mood": "triumphant underdog",
+      "keywords": [
+        "snail",
+        "racing",
+        "rocket",
+        "track",
+        "winning"
+      ],
+      "themes": [
+        "patience",
+        "slow and steady",
+        "surprise",
+        "competition",
+        "victory"
+      ]
+    },
+    "clay_051": {
+      "description": "A clay girl with a goldfish bowl as a helmet walking on the moon, in a handmade claymation miniature set.",
+      "mood": "curious exploration",
+      "keywords": [
+        "girl",
+        "goldfish",
+        "bowl",
+        "helmet",
+        "walking",
+        "moon"
+      ],
+      "themes": [
+        "curiosity",
+        "protection",
+        "exploration",
+        "childhood",
+        "adventure"
+      ]
+    },
+    "clay_052": {
+      "description": "A clay bus stop in the middle of the ocean with a little figure waiting, in a handmade claymation miniature set.",
+      "mood": "patient solitude",
+      "keywords": [
+        "bus",
+        "stop",
+        "middle",
+        "ocean",
+        "figure",
+        "waiting"
+      ],
+      "themes": [
+        "waiting",
+        "isolation",
+        "hope",
+        "journey",
+        "the impossible"
+      ]
+    },
+    "clay_053": {
+      "description": "A clay lion wearing glasses reading a newspaper in a cozy armchair, in a handmade claymation miniature set.",
+      "mood": "cozy routine",
+      "keywords": [
+        "lion",
+        "wearing",
+        "glasses",
+        "reading",
+        "newspaper",
+        "cozy",
+        "armchair"
+      ],
+      "themes": [
+        "calm",
+        "knowledge",
+        "comfort",
+        "habits",
+        "maturity"
+      ]
+    },
+    "clay_054": {
+      "description": "A clay origami-like paper crane carrying a tiny boy over mountains, in a handmade claymation miniature set.",
+      "mood": "soaring journey",
+      "keywords": [
+        "origami",
+        "paper",
+        "crane",
+        "carrying",
+        "boy",
+        "mountains"
+      ],
+      "themes": [
+        "freedom",
+        "flight",
+        "adventure",
+        "fragility",
+        "guidance"
+      ]
+    },
+    "clay_055": {
+      "description": "A clay octopus playing four pianos at once in a concert hall, in a handmade claymation miniature set.",
+      "mood": "virtuosic joy",
+      "keywords": [
+        "octopus",
+        "playing",
+        "four",
+        "pianos",
+        "once",
+        "concert",
+        "hall"
+      ],
+      "themes": [
+        "talent",
+        "multitasking",
+        "music",
+        "abundance",
+        "performance"
+      ]
+    },
+    "clay_056": {
+      "description": "A clay figure standing at a crossroads with signposts pointing in every direction including up, in a handmade claymation miniature set.",
+      "mood": "confused choice",
+      "keywords": [
+        "figure",
+        "standing",
+        "crossroads",
+        "signposts",
+        "pointing",
+        "direction"
+      ],
+      "themes": [
+        "decisions",
+        "possibilities",
+        "direction",
+        "uncertainty",
+        "crossroads"
+      ]
+    },
+    "clay_057": {
+      "description": "A clay mole popping out of the ground in the middle of a fancy dinner party, in a handmade claymation miniature set.",
+      "mood": "comic interruption",
+      "keywords": [
+        "mole",
+        "popping",
+        "ground",
+        "middle",
+        "fancy",
+        "dinner",
+        "party"
+      ],
+      "themes": [
+        "surprise",
+        "intrusion",
+        "awkwardness",
+        "class",
+        "nature"
+      ]
+    },
+    "clay_058": {
+      "description": "A clay girl and a giant shadow of a dragon behind her on the wall, she is unafraid, in a handmade claymation miniature set.",
+      "mood": "brave calm",
+      "keywords": [
+        "girl",
+        "shadow",
+        "dragon",
+        "behind",
+        "wall",
+        "unafraid"
+      ],
+      "themes": [
+        "courage",
+        "fear",
+        "inner strength",
+        "shadows",
+        "confidence"
+      ]
+    },
+    "clay_059": {
+      "description": "A clay old couple dancing in a kitchen while the kettle whistles, in a handmade claymation miniature set.",
+      "mood": "tender joy",
+      "keywords": [
+        "old",
+        "couple",
+        "dancing",
+        "kitchen",
+        "kettle",
+        "whistles"
+      ],
+      "themes": [
+        "love",
+        "old age",
+        "home",
+        "music",
+        "routine"
+      ]
+    },
+    "clay_060": {
+      "description": "A clay robot crying a single drop of oil while watching a sunset, in a handmade claymation miniature set.",
+      "mood": "quiet sorrow",
+      "keywords": [
+        "robot",
+        "crying",
+        "single",
+        "drop",
+        "oil",
+        "watching",
+        "sunset"
+      ],
+      "themes": [
+        "emotion",
+        "humanity",
+        "beauty",
+        "endings",
+        "loneliness"
+      ]
+    },
+    "clay_061": {
+      "description": "A clay bee carrying a jar of honey bigger than itself on a delivery bicycle, in a handmade claymation miniature set.",
+      "mood": "busy diligence",
+      "keywords": [
+        "bee",
+        "carrying",
+        "jar",
+        "honey",
+        "bigger",
+        "than",
+        "itself",
+        "delivery",
+        "bicycle"
+      ],
+      "themes": [
+        "work",
+        "delivery",
+        "effort",
+        "sweetness",
+        "small but strong"
+      ]
+    },
+    "clay_062": {
+      "description": "A clay boy fishing in a bathtub and pulling out a boot with a flower in it, in a handmade claymation miniature set.",
+      "mood": "humble surprise",
+      "keywords": [
+        "boy",
+        "fishing",
+        "bathtub",
+        "pulling",
+        "boot",
+        "flower"
+      ],
+      "themes": [
+        "luck",
+        "small treasures",
+        "expectations",
+        "patience",
+        "hope"
+      ]
+    },
+    "clay_063": {
+      "description": "A clay sheep counting tiny people jumping over a fence to fall asleep, in a handmade claymation miniature set.",
+      "mood": "sleepy whimsy",
+      "keywords": [
+        "sheep",
+        "counting",
+        "people",
+        "jumping",
+        "fence",
+        "fall",
+        "asleep"
+      ],
+      "themes": [
+        "sleep",
+        "counting",
+        "dreams",
+        "role reversal",
+        "routine"
+      ]
+    },
+    "clay_064": {
+      "description": "A clay knight armored entirely in kitchen pots and pans facing a toaster, in a handmade claymation miniature set.",
+      "mood": "comic bravery",
+      "keywords": [
+        "knight",
+        "armored",
+        "entirely",
+        "kitchen",
+        "pots",
+        "pans",
+        "facing",
+        "toaster"
+      ],
+      "themes": [
+        "courage",
+        "everyday enemies",
+        "kitchen",
+        "imagination",
+        "battle"
+      ]
+    },
+    "clay_065": {
+      "description": "A clay girl in a raincoat walking a cloud on a leash, in a handmade claymation miniature set.",
+      "mood": "playful companionship",
+      "keywords": [
+        "girl",
+        "raincoat",
+        "walking",
+        "cloud",
+        "leash"
+      ],
+      "themes": [
+        "pets",
+        "weather",
+        "mood",
+        "companionship",
+        "odd friendships"
+      ]
+    },
+    "clay_066": {
+      "description": "A clay hourglass with a tiny man shoveling sand back up into the top half, in a handmade claymation miniature set.",
+      "mood": "endless toil",
+      "keywords": [
+        "hourglass",
+        "man",
+        "shoveling",
+        "sand",
+        "back",
+        "top",
+        "half"
+      ],
+      "themes": [
+        "time",
+        "effort",
+        "futility",
+        "persistence",
+        "turning back the clock"
+      ]
+    },
+    "clay_067": {
+      "description": "A clay bridge of hands holding each other across a gap between two cliffs, in a handmade claymation miniature set.",
+      "mood": "united support",
+      "keywords": [
+        "bridge",
+        "hands",
+        "holding",
+        "each",
+        "across",
+        "gap",
+        "between",
+        "two"
+      ],
+      "themes": [
+        "cooperation",
+        "trust",
+        "unity",
+        "bridging gaps",
+        "help"
+      ]
+    },
+    "clay_068": {
+      "description": "A clay giraffe with its head above the clouds having tea with a bird, in a handmade claymation miniature set.",
+      "mood": "lofty friendship",
+      "keywords": [
+        "giraffe",
+        "head",
+        "above",
+        "clouds",
+        "having",
+        "tea",
+        "bird"
+      ],
+      "themes": [
+        "perspective",
+        "friendship",
+        "height",
+        "tea time",
+        "difference"
+      ]
+    },
+    "clay_069": {
+      "description": "A clay paper airplane carrying a love letter through a thunderstorm, in a handmade claymation miniature set.",
+      "mood": "determined romance",
+      "keywords": [
+        "paper",
+        "airplane",
+        "carrying",
+        "love",
+        "letter",
+        "through",
+        "thunderstorm"
+      ],
+      "themes": [
+        "love",
+        "messages",
+        "storms",
+        "delivery",
+        "hope"
+      ]
+    },
+    "clay_070": {
+      "description": "A clay door at the bottom of the sea with a welcome mat and seaweed wreath, in a handmade claymation miniature set.",
+      "mood": "inviting mystery",
+      "keywords": [
+        "door",
+        "bottom",
+        "sea",
+        "welcome",
+        "mat",
+        "seaweed",
+        "wreath"
+      ],
+      "themes": [
+        "home",
+        "the deep",
+        "welcome",
+        "secrets",
+        "discovery"
+      ]
+    },
+    "clay_071": {
+      "description": "A clay tiny painter painting the spots onto a giant ladybug, in a handmade claymation miniature set.",
+      "mood": "meticulous artistry",
+      "keywords": [
+        "painter",
+        "painting",
+        "spots",
+        "ladybug"
+      ],
+      "themes": [
+        "detail",
+        "creation",
+        "nature",
+        "patience",
+        "art"
+      ]
+    },
+    "clay_072": {
+      "description": "A clay child holding the string of a kite that is a whole flying castle, in a handmade claymation miniature set.",
+      "mood": "soaring imagination",
+      "keywords": [
+        "child",
+        "holding",
+        "string",
+        "kite",
+        "whole",
+        "flying",
+        "castle"
+      ],
+      "themes": [
+        "dreams",
+        "ambition",
+        "childhood",
+        "control",
+        "adventure"
+      ]
+    },
+    "clay_073": {
+      "description": "A clay vending machine in a forest selling seasons in little bottles, in a handmade claymation miniature set.",
+      "mood": "whimsical commerce",
+      "keywords": [
+        "vending",
+        "machine",
+        "forest",
+        "selling",
+        "seasons",
+        "bottles"
+      ],
+      "themes": [
+        "seasons",
+        "nature",
+        "choice",
+        "time",
+        "magic"
+      ]
+    },
+    "clay_074": {
+      "description": "A clay mermaid sitting in a bathtub in an ordinary apartment watching TV, in a handmade claymation miniature set.",
+      "mood": "mundane magic",
+      "keywords": [
+        "mermaid",
+        "sitting",
+        "bathtub",
+        "ordinary",
+        "apartment",
+        "watching"
+      ],
+      "themes": [
+        "ordinary life",
+        "fantasy",
+        "belonging",
+        "fitting in",
+        "humor"
+      ]
+    },
+    "clay_075": {
+      "description": "A clay mountain climber reaching the top of a giant ice cream cone, in a handmade claymation miniature set.",
+      "mood": "ambitious sweetness",
+      "keywords": [
+        "mountain",
+        "climber",
+        "reaching",
+        "top",
+        "ice",
+        "cream",
+        "cone"
+      ],
+      "themes": [
+        "achievement",
+        "desire",
+        "climbing",
+        "reward",
+        "indulgence"
+      ]
+    },
+    "clay_076": {
+      "description": "A clay moon with a crack in it and a tiny repairman fixing it with tape, in a handmade claymation miniature set.",
+      "mood": "caring repair",
+      "keywords": [
+        "moon",
+        "crack",
+        "repairman",
+        "fixing",
+        "tape"
+      ],
+      "themes": [
+        "fixing",
+        "care",
+        "broken things",
+        "night",
+        "responsibility"
+      ]
+    },
+    "clay_077": {
+      "description": "A clay little ghost trying on sheets in a clothing store mirror, in a handmade claymation miniature set.",
+      "mood": "playful identity",
+      "keywords": [
+        "ghost",
+        "trying",
+        "sheets",
+        "clothing",
+        "store",
+        "mirror"
+      ],
+      "themes": [
+        "self-image",
+        "fitting in",
+        "choosing",
+        "appearance",
+        "humor"
+      ]
+    },
+    "clay_078": {
+      "description": "A clay maze shaped like a brain with a small figure lost inside, in a handmade claymation miniature set.",
+      "mood": "lost confusion",
+      "keywords": [
+        "maze",
+        "shaped",
+        "brain",
+        "figure",
+        "lost",
+        "inside"
+      ],
+      "themes": [
+        "thinking",
+        "confusion",
+        "the mind",
+        "overthinking",
+        "finding a way"
+      ]
+    },
+    "clay_079": {
+      "description": "A clay boat made from a walnut shell crossing a cup of coffee, in a handmade claymation miniature set.",
+      "mood": "cozy voyage",
+      "keywords": [
+        "boat",
+        "made",
+        "walnut",
+        "shell",
+        "crossing",
+        "cup",
+        "coffee"
+      ],
+      "themes": [
+        "small journeys",
+        "morning",
+        "coffee",
+        "adventure",
+        "scale"
+      ]
+    },
+    "clay_080": {
+      "description": "A clay bird teaching a cat to fly on a branch, in a handmade claymation miniature set.",
+      "mood": "encouraging lesson",
+      "keywords": [
+        "bird",
+        "teaching",
+        "cat",
+        "fly",
+        "branch"
+      ],
+      "themes": [
+        "teaching",
+        "trust",
+        "friendship",
+        "unlikely allies",
+        "courage"
+      ]
+    },
+    "clay_081": {
+      "description": "A clay traffic jam of snails on a leaf highway, in a handmade claymation miniature set.",
+      "mood": "slow frustration",
+      "keywords": [
+        "traffic",
+        "jam",
+        "snails",
+        "leaf",
+        "highway"
+      ],
+      "themes": [
+        "waiting",
+        "patience",
+        "traffic",
+        "slowness",
+        "crowds"
+      ]
+    },
+    "clay_082": {
+      "description": "A clay fox detective examining a giant footprint in the snow with a magnifying glass, in a handmade claymation miniature set.",
+      "mood": "investigative curiosity",
+      "keywords": [
+        "fox",
+        "detective",
+        "examining",
+        "footprint",
+        "snow",
+        "magnifying",
+        "glass"
+      ],
+      "themes": [
+        "clues",
+        "the unknown",
+        "investigation",
+        "giants",
+        "mystery"
+      ]
+    },
+    "clay_083": {
+      "description": "A clay girl blowing out birthday candles and the flames flying away as birds, in a handmade claymation miniature set.",
+      "mood": "celebratory release",
+      "keywords": [
+        "girl",
+        "blowing",
+        "birthday",
+        "candles",
+        "flames",
+        "flying",
+        "away",
+        "birds"
+      ],
+      "themes": [
+        "wishes",
+        "birthdays",
+        "freedom",
+        "growing up",
+        "letting go"
+      ]
+    },
+    "clay_084": {
+      "description": "A clay empty theater stage with a single spotlight on a pair of tiny shoes, in a handmade claymation miniature set.",
+      "mood": "lonely spotlight",
+      "keywords": [
+        "empty",
+        "theater",
+        "stage",
+        "single",
+        "spotlight",
+        "pair",
+        "shoes"
+      ],
+      "themes": [
+        "absence",
+        "memory",
+        "performance",
+        "ending",
+        "loneliness"
+      ]
     }
   }
 }

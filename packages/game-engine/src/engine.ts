@@ -1,9 +1,11 @@
 import { randomInt } from 'node:crypto';
 import {
   BOT_DIFFICULTIES,
+  CARD_DECKS,
   DEFAULT_ROOM_SETTINGS,
   FREE_MAX_PLAYERS,
   getMaxPlayersCap,
+  isCardInDeck,
   MAX_PLAYERS,
   MIN_PLAYERS,
   SETTINGS_LIMITS,
@@ -249,6 +251,10 @@ function validateRoomSettings(settings: RoomSettings): void {
     assertIntegerInRange('maxRounds', settings.maxRounds);
   }
 
+  if (!Object.hasOwn(CARD_DECKS, settings.deck)) {
+    throw new GameError('INVALID_SETTINGS', `deck must be one of ${Object.keys(CARD_DECKS).join(', ')}.`);
+  }
+
   if (!BOT_DIFFICULTIES.includes(settings.botDifficulty)) {
     throw new GameError(
       'INVALID_SETTINGS',
@@ -257,13 +263,20 @@ function validateRoomSettings(settings: RoomSettings): void {
   }
 }
 
-function assertMaxPlayersAllowed(settings: RoomSettings, host: InternalPlayer): void {
+function assertPremiumSettingsAllowed(settings: RoomSettings, host: InternalPlayer): void {
   if (settings.maxPlayers > getMaxPlayersCap(host.isPremium)) {
     throw new GameError(
       'PREMIUM_REQUIRED',
       `Rooms over ${FREE_MAX_PLAYERS} players need a premium host.`,
     );
   }
+  if (CARD_DECKS[settings.deck].premium && !host.isPremium) {
+    throw new GameError('PREMIUM_REQUIRED', `The ${CARD_DECKS[settings.deck].name} deck needs a premium host.`);
+  }
+}
+
+function cardsInDeck(cardIds: string[], settings: RoomSettings): string[] {
+  return cardIds.filter((id) => isCardInDeck(id, settings.deck));
 }
 
 function assertIntegerInRange(key: keyof typeof SETTINGS_LIMITS, value: number): void {
@@ -316,7 +329,7 @@ export function createGameState(options: CreateGameOptions): GameState {
     isBot: false,
     isPremium: Boolean(options.host.isPremium),
   };
-  assertMaxPlayersAllowed(settings, hostPlayer);
+  assertPremiumSettingsAllowed(settings, hostPlayer);
 
   return {
     roomId: options.roomId,
@@ -329,7 +342,7 @@ export function createGameState(options: CreateGameOptions): GameState {
     storytellerId: null,
     clue: null,
     storytellerCardId: null,
-    deck: uniqueDeck,
+    deck: cardsInDeck(uniqueDeck, settings),
     discardPile: [],
     allCardIds: [...uniqueDeck],
     submissions: {},
@@ -583,7 +596,7 @@ export function updateRoomSettings(
   };
 
   validateRoomSettings(merged);
-  assertMaxPlayersAllowed(merged, requester);
+  assertPremiumSettingsAllowed(merged, requester);
 
   if (merged.maxPlayers < getActivePlayers(next).length) {
     throw new GameError(
@@ -593,6 +606,7 @@ export function updateRoomSettings(
   }
 
   next.settings = merged;
+  next.deck = cardsInDeck(next.allCardIds, merged);
   return next;
 }
 
@@ -656,7 +670,7 @@ function dealInitialHands(state: GameState, rng: RngFn): void {
   const handSize = getHandSize(activePlayers.length);
   const totalNeeded = activePlayers.length * handSize;
 
-  const shuffledDeck = shuffleArray(deduplicateCardIds(state.allCardIds), rng);
+  const shuffledDeck = shuffleArray(cardsInDeck(deduplicateCardIds(state.allCardIds), state.settings), rng);
   if (shuffledDeck.length < totalNeeded) {
     throw new GameError(
       'INSUFFICIENT_CARDS',
@@ -1184,7 +1198,7 @@ export function playAgain(
 
   const deckSource = newDeckCardIds ? deduplicateCardIds(newDeckCardIds) : [...next.allCardIds];
   next.allCardIds = deckSource;
-  next.deck = [...deckSource];
+  next.deck = cardsInDeck(deckSource, next.settings);
   next.discardPile = [];
   next.roundNumber = 0;
   next.storytellerIndex = -1;
@@ -1402,5 +1416,6 @@ export function getPublicRoomSummary(state: GameState): PublicRoomSummary {
     winningScore: state.settings.winningScore,
     blitz: state.settings.blitz,
     teams: state.settings.teams,
+    deck: state.settings.deck,
   };
 }

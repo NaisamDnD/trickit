@@ -56,7 +56,7 @@ import {
 import { getLocalCardFallbackUrl } from '@/lib/card-fallback';
 import { useReducedMotion } from '@/lib/app-providers';
 import { useServerReachability, wakeServer } from '@/lib/server-reachability';
-import { GameModeToggles } from '@/components/GameModeToggles';
+import { DeckPicker, GameModeToggles } from '@/components/GameModeToggles';
 
 const SHOWCASE_CARDS = [
   { id: 'card_001', rotate: -18, y: 26, z: 1, floatDelay: 0 },
@@ -135,6 +135,7 @@ export default function HomePage() {
   const [modes, setModes] = useState({
     blitz: DEFAULT_ROOM_SETTINGS.blitz,
     teams: DEFAULT_ROOM_SETTINGS.teams,
+    deck: DEFAULT_ROOM_SETTINGS.deck,
   });
 
   const [activeTab, setActiveTab] = useState<'create' | 'join'>('create');
@@ -753,6 +754,15 @@ export default function HomePage() {
                                 </button>
                               );
                             })}
+                          </div>
+                        </div>
+
+                        <div>
+                          <span className="block font-sans text-[13px] font-semibold text-[#5F4D3E]">
+                            Deck
+                          </span>
+                          <div className="mt-1.5">
+                            <DeckPicker value={modes.deck} onChange={(deck) => setModes({ ...modes, deck })} />
                           </div>
                         </div>
 
