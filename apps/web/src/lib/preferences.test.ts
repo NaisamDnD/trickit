@@ -27,6 +27,7 @@ describe('preferences', () => {
       volume: 1.7,
       musicEnabled: false,
       musicVolume: -0.2,
+      vesperVoice: true,
       reducedMotion: true,
       highContrast: true,
     });
@@ -35,6 +36,7 @@ describe('preferences', () => {
       volume: 1,
       musicEnabled: false,
       musicVolume: 0,
+      vesperVoice: true,
       reducedMotion: true,
       highContrast: true,
     });

@@ -14,6 +14,8 @@ import {
   vesperArt,
   vesperEntrance,
   vesperReducer,
+  vesperVoiceSrc,
+  type VesperEvent,
   type VesperState,
 } from './vesper';
 
@@ -169,6 +171,20 @@ describe('vesperArt', () => {
     expect(vesperArt('excited', new Set())).toBe(VESPER_ART.excited);
     expect(vesperArt('excited', new Set(['excited']))).toBe(VESPER_ART.idle);
     expect(vesperArt('excited', new Set(['excited', 'idle']))).toBeNull();
+  });
+});
+
+describe('vesperVoiceSrc', () => {
+  it('has a recorded voice clip for every line, and the reducer remembers which line it chose', () => {
+    for (const [event, reaction] of Object.entries(VESPER_REACTIONS) as [VesperEvent, { lines: readonly string[] }][]) {
+      reaction.lines.forEach((_, line) => {
+        expect(existsSync(new URL(`../../public${vesperVoiceSrc(event, line)}`, import.meta.url))).toBe(true);
+      });
+    }
+    const first = vesperReducer(INITIAL_VESPER_STATE, { type: 'event', event: 'new-round', now: 0 });
+    const second = vesperReducer(first, { type: 'event', event: 'new-round', now: 1 });
+    expect([first.line, second.line]).toEqual([0, 1]);
+    expect(VESPER_REACTIONS['new-round'].lines[second.line]).toBe(second.message);
   });
 });
 

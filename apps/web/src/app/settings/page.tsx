@@ -207,6 +207,33 @@ export default function SettingsPage() {
               ))}
             </div>
           </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#C6A76C]/60 bg-[#FFFBF2]/90 p-4">
+            <div>
+              <p className="font-sans text-[13px] font-semibold text-[#172B27]">Vesper&apos;s voice</p>
+              <p className="font-display text-sm text-[#5F4D3E]">Hear Vesper speak his lines during games.</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-label="Toggle Vesper's voice"
+              aria-checked={preferences.vesperVoice}
+              onClick={() => {
+                const vesperVoice = !preferences.vesperVoice;
+                updatePreferences({ vesperVoice });
+                if (vesperVoice) new Audio('/audio/vesper/player-joined-2.mp3').play().catch(() => {});
+              }}
+              className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+                preferences.vesperVoice ? 'border-[#B69A62] bg-[#202A46]' : 'border-[#B69A62]/50 bg-[#D8C5A5]'
+              }`}
+            >
+              <span
+                className={`inline-block h-6 w-6 transform rounded-full shadow-sm transition-transform ${
+                  preferences.vesperVoice ? 'translate-x-7 bg-[#EBD191]' : 'translate-x-1 bg-[#FFFBF2]'
+                }`}
+              />
+            </button>
+          </div>
         </ParchmentSheet>
 
         <ParchmentSheet ornate className="p-6 sm:p-8 space-y-5">

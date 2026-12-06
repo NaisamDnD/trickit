@@ -6,6 +6,7 @@ export const STORAGE_KEYS = {
   soundMuted: 'lickit:sound:muted',
   soundVolume: 'lickit:sound:volume',
   musicEnabled: 'lickit:music:enabled',
+  vesperVoice: 'lickit:vesper:voice',
   musicVolume: 'lickit:music:volume',
   reducedMotion: 'lickit:pref:reducedMotion',
   highContrast: 'lickit:pref:highContrast',

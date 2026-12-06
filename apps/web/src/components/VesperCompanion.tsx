@@ -5,6 +5,7 @@ import { AnimatePresence, m } from 'framer-motion';
 import { X } from 'lucide-react';
 import type { SanitizedGameState } from '@lick-it/shared';
 import { useReducedMotion } from '@/lib/app-providers';
+import { playVesperVoice, stopVesperVoice } from '@/lib/sound';
 import {
   INITIAL_VESPER_STATE,
   VESPER_ART,
@@ -16,6 +17,7 @@ import {
   vesperArt,
   vesperEntrance,
   vesperReducer,
+  vesperVoiceSrc,
   type VesperExpression,
 } from '@/lib/vesper';
 
@@ -32,6 +34,12 @@ function useVesper(gameState: SanitizedGameState | null) {
   }, [gameState]);
 
   useEffect(() => {
+    if (state.event) playVesperVoice(vesperVoiceSrc(state.event, state.line));
+  }, [state.key, state.event, state.line]);
+
+  useEffect(() => stopVesperVoice, []);
+
+  useEffect(() => {
     if (!state.event) return;
     const key = state.key;
     const timer = setTimeout(() => dispatch({ type: 'expire', key }), VESPER_REACTIONS[state.event].durationMs);
@@ -45,7 +53,11 @@ function useVesper(gameState: SanitizedGameState | null) {
     return () => clearTimeout(timer);
   }, [resting, state.key]);
 
-  return { state, dismiss: () => dispatch({ type: 'dismiss' }) };
+  const dismiss = () => {
+    stopVesperVoice();
+    dispatch({ type: 'dismiss' });
+  };
+  return { state, dismiss };
 }
 
 function useArtFallback() {

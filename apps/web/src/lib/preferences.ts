@@ -5,6 +5,7 @@ export interface Preferences {
   volume: number;
   musicEnabled: boolean;
   musicVolume: number;
+  vesperVoice: boolean;
   reducedMotion: boolean;
   highContrast: boolean;
 }
@@ -14,6 +15,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   volume: 0.65,
   musicEnabled: true,
   musicVolume: 0.18,
+  vesperVoice: false,
   reducedMotion: false,
   highContrast: false,
 };
@@ -23,6 +25,7 @@ const PREFERENCE_KEYS: Record<keyof Preferences, string> = {
   volume: STORAGE_KEYS.soundVolume,
   musicEnabled: STORAGE_KEYS.musicEnabled,
   musicVolume: STORAGE_KEYS.musicVolume,
+  vesperVoice: STORAGE_KEYS.vesperVoice,
   reducedMotion: STORAGE_KEYS.reducedMotion,
   highContrast: STORAGE_KEYS.highContrast,
 };
@@ -48,6 +51,7 @@ export function loadPreferences(): Preferences {
     volume: loadVolume('volume', d.volume),
     musicEnabled: loadFlag('musicEnabled', d.musicEnabled),
     musicVolume: loadVolume('musicVolume', d.musicVolume),
+    vesperVoice: loadFlag('vesperVoice', d.vesperVoice),
     reducedMotion: loadFlag('reducedMotion', d.reducedMotion),
     highContrast: loadFlag('highContrast', d.highContrast),
   };

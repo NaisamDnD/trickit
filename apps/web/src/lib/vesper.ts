@@ -165,6 +165,10 @@ export const VESPER_REACTIONS: Record<VesperEvent, Reaction> = {
   },
 };
 
+export function vesperVoiceSrc(event: VesperEvent, line: number): string {
+  return `/audio/vesper/${event}-${line + 1}.mp3`;
+}
+
 export const VESPER_DOZE_AFTER_MS = 120_000;
 
 /**
@@ -215,6 +219,7 @@ export interface VesperState {
   expression: VesperExpression;
   message: string | null;
   event: VesperEvent | null;
+  line: number;
   /** Increments per shown reaction so timers can tell stale expirations apart. */
   key: number;
   lastShownAt: Partial<Record<VesperEvent, number>>;
@@ -225,6 +230,7 @@ export const INITIAL_VESPER_STATE: VesperState = {
   expression: 'idle',
   message: null,
   event: null,
+  line: 0,
   key: 0,
   lastShownAt: {},
   lineCursor: {},
@@ -243,10 +249,12 @@ export function vesperReducer(state: VesperState, action: VesperAction): VesperS
       const last = state.lastShownAt[action.event];
       if (last !== undefined && action.now - last < reaction.cooldownMs) return state;
       const cursor = state.lineCursor[action.event] ?? 0;
+      const line = cursor % reaction.lines.length;
       return {
         expression: reaction.expression,
-        message: reaction.lines[cursor % reaction.lines.length]!,
+        message: reaction.lines[line]!,
         event: action.event,
+        line,
         key: state.key + 1,
         lastShownAt: { ...state.lastShownAt, [action.event]: action.now },
         lineCursor: { ...state.lineCursor, [action.event]: cursor + 1 },

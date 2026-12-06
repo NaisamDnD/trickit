@@ -137,3 +137,20 @@ export function playSound(effect: SoundEffect, forceUnmuted = false): void {
     }
   }
 }
+
+let voice: HTMLAudioElement | null = null;
+
+/** One Vesper line at a time; only when the player opted in, sound is on and the tab is visible. */
+export function playVesperVoice(src: string): void {
+  const { muted, volume, vesperVoice } = loadPreferences();
+  if (!vesperVoice || muted || volume <= 0.001 || document.visibilityState !== 'visible') return;
+  voice?.pause();
+  voice = new Audio(src);
+  voice.volume = Math.min(1, volume * 1.2);
+  void voice.play().catch(() => {});
+}
+
+export function stopVesperVoice(): void {
+  voice?.pause();
+  voice = null;
+}

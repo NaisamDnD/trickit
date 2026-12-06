@@ -40,6 +40,8 @@ export default defineConfig({
         CORS_ORIGIN: WEB_URL,
         CARD_REVEAL_DELAY_MS: '200',
         BOT_AI_ENABLED: 'false',
+        // Every spec opens its own table from the same IP; the production default is 5.
+        MAX_ACTIVE_ROOMS_PER_IP: '50',
       },
     },
     {
