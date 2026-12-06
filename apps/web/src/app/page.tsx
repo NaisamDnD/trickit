@@ -53,6 +53,7 @@ import {
 import { getLocalCardFallbackUrl } from '@/lib/card-fallback';
 import { useReducedMotion } from '@/lib/app-providers';
 import { useServerReachability, wakeServer } from '@/lib/server-reachability';
+import { GameModeToggles } from '@/components/GameModeToggles';
 
 const SHOWCASE_CARDS = [
   { id: 'card_001', rotate: -18, y: 26, z: 1, floatDelay: 0 },
@@ -127,6 +128,10 @@ export default function HomePage() {
   const [visibility, setVisibility] = useState<RoomVisibility>('public');
   const [maxPlayers, setMaxPlayers] = useState<number>(DEFAULT_ROOM_SETTINGS.maxPlayers);
   const [winningScore, setWinningScore] = useState<number>(DEFAULT_ROOM_SETTINGS.winningScore);
+  const [modes, setModes] = useState({
+    blitz: DEFAULT_ROOM_SETTINGS.blitz,
+    teams: DEFAULT_ROOM_SETTINGS.teams,
+  });
 
   const [activeTab, setActiveTab] = useState<'create' | 'join'>('create');
   const [submitting, setSubmitting] = useState(false);
@@ -203,6 +208,7 @@ export default function HomePage() {
         visibility,
         maxPlayers,
         winningScore,
+        ...modes,
       },
       { playerName: trimmedName, avatar: avatarId },
     );
@@ -743,6 +749,15 @@ export default function HomePage() {
                                 </button>
                               );
                             })}
+                          </div>
+                        </div>
+
+                        <div>
+                          <span className="block font-sans text-[13px] font-semibold text-[#5F4D3E]">
+                            Modes
+                          </span>
+                          <div className="mt-1.5">
+                            <GameModeToggles value={modes} onChange={setModes} />
                           </div>
                         </div>
 

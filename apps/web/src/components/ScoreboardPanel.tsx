@@ -2,7 +2,7 @@
 
 import React, { useCallback, useState } from 'react';
 import { Compass } from 'lucide-react';
-import type { GamePhase, PlayerPublicState, RoundSummary } from '@lick-it/shared';
+import type { GamePhase, PlayerPublicState, RoundSummary, Team } from '@lick-it/shared';
 import { ParchmentSheet } from './StorybookOrnaments';
 import {
   LanternTrailBoard,
@@ -20,6 +20,7 @@ export interface ScoreboardPanelProps {
   roundHistory: RoundSummary[];
   phase: GamePhase;
   winnerIds?: string[];
+  teams?: Team[];
   variant?: 'sidebar' | 'featured';
   /** Only one visible board instance should pass true so hop sounds never double */
   playSounds?: boolean;
@@ -39,6 +40,7 @@ export function ScoreboardPanel({
   roundHistory,
   phase,
   winnerIds = [],
+  teams = [],
   variant = 'sidebar',
   playSounds = false,
   disableAnimation = false,
@@ -53,10 +55,12 @@ export function ScoreboardPanel({
   }, []);
 
   const finishMarker = getFinishMarker(winningScore);
+  const goalPrefix = teams.length > 0 ? 'Team goal' : 'Goal';
   const goalLabel =
     winningScore > BOARD_TRACK_SPACES
-      ? `Goal ${winningScore} · Lap ${finishMarker.targetLap + 1}`
-      : `Goal ${winningScore}`;
+      ? `${goalPrefix} ${winningScore} · Lap ${finishMarker.targetLap + 1}`
+      : `${goalPrefix} ${winningScore}`;
+  const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? 'Departed';
 
   const isFeatured = variant === 'featured';
 
@@ -89,6 +93,26 @@ export function ScoreboardPanel({
       </div>
 
       <div className="gold-hairline mb-3" />
+
+      {teams.length > 0 && (
+        <ul aria-label="Team scores" className="mb-3 grid gap-1.5">
+          {[...teams]
+            .sort((a, b) => b.score - a.score)
+            .map((team) => (
+              <li
+                key={team.playerIds.join()}
+                className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${
+                  team.playerIds.includes(myPlayerId)
+                    ? 'border-[#713D46]/60 bg-[#FFF3E0] font-bold'
+                    : 'border-[#C6A76C]/60 bg-[#FFFBF2]'
+                } text-[#2E221A]`}
+              >
+                <span className="truncate">{team.playerIds.map(nameOf).join(' & ')}</span>
+                <span className="font-code font-bold tabular-nums">{team.score}</span>
+              </li>
+            ))}
+        </ul>
+      )}
 
       {isFeatured ? (
         <div className="grid gap-5 md:grid-cols-12 items-start">

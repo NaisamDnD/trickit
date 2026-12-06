@@ -22,6 +22,8 @@ export interface RoomSettings {
   allowLateJoin: boolean;
   turnTimeoutSeconds: number;
   botDifficulty: BotDifficulty;
+  blitz: boolean;
+  teams: boolean;
 }
 
 export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
@@ -33,6 +35,8 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
   allowLateJoin: false,
   turnTimeoutSeconds: 90,
   botDifficulty: 'normal',
+  blitz: false,
+  teams: false,
 };
 
 export interface CardAsset {
@@ -95,6 +99,11 @@ export interface RevealedSubmission {
   voterIds?: string[];
 }
 
+export interface Team {
+  playerIds: string[];
+  score: number;
+}
+
 export type ScoringOutcome = 'ALL_GUESSED' | 'NONE_GUESSED' | 'SOME_GUESSED';
 
 export interface RoundScoreBreakdown {
@@ -144,6 +153,7 @@ export interface SanitizedGameState {
   gameEndReason: GameEndReason;
   deckRemaining: number;
   phaseDeadlineAt: number | null;
+  teams: Team[];
 }
 
 export interface PublicRoomSummary {
@@ -157,6 +167,8 @@ export interface PublicRoomSummary {
   inProgress: boolean;
   allowLateJoin: boolean;
   winningScore: number;
+  blitz: boolean;
+  teams: boolean;
 }
 
 export interface ChatMessage {

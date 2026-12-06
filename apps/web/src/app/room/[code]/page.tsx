@@ -40,6 +40,8 @@ import {
   MIN_PLAYERS,
   ROOM_NAME_MAX_LENGTH,
   SETTINGS_LIMITS,
+  canFormTeams,
+  getTurnSeconds,
   isLobbyPhase,
   isResultsPhase,
   type BotDifficulty,
@@ -58,6 +60,7 @@ import {
 import { AvatarBadge } from '@/components/AvatarBadge';
 import { CardTile } from '@/components/CardTile';
 import { ScoreboardPanel } from '@/components/ScoreboardPanel';
+import { GameModeToggles, describeModes } from '@/components/GameModeToggles';
 import type { LiveRoundTransition } from '@/components/board/LanternTrailBoard';
 import { RoomChatPanel } from '@/components/RoomChatPanel';
 import { LoadingScreen } from '@/components/LoadingScreen';
@@ -206,6 +209,10 @@ export default function RoomPage() {
     DEFAULT_ROOM_SETTINGS.allowLateJoin,
   );
   const [settingsTimeout, setSettingsTimeout] = useState(DEFAULT_ROOM_SETTINGS.turnTimeoutSeconds);
+  const [settingsModes, setSettingsModes] = useState({
+    blitz: DEFAULT_ROOM_SETTINGS.blitz,
+    teams: DEFAULT_ROOM_SETTINGS.teams,
+  });
   const [settingsBotDifficulty, setSettingsBotDifficulty] = useState<BotDifficulty>(
     DEFAULT_ROOM_SETTINGS.botDifficulty,
   );
@@ -309,6 +316,7 @@ export default function RoomPage() {
     );
     setSettingsAllowLateJoin(gameState.settings.allowLateJoin);
     setSettingsTimeout(gameState.settings.turnTimeoutSeconds);
+    setSettingsModes({ blitz: gameState.settings.blitz, teams: gameState.settings.teams });
     setSettingsBotDifficulty(gameState.settings.botDifficulty);
   }, [gameState?.settings]);
 
@@ -466,6 +474,7 @@ export default function RoomPage() {
       allowLateJoin: settingsAllowLateJoin,
       turnTimeoutSeconds: settingsTimeout,
       botDifficulty: settingsBotDifficulty,
+      ...settingsModes,
     });
     if (res.ok) {
       pushToast('Room settings updated', 'success');
@@ -817,7 +826,9 @@ export default function RoomPage() {
   const votedCount = nonStorytellers.filter((p) => p.hasVoted).length;
   const isLobby = isLobbyPhase(phase);
   const inResults = isResultsPhase(phase);
-  const canStart = activePlayers.length >= MIN_PLAYERS;
+  const teamsBlockStart =
+    gameState.settings.teams && !canFormTeams(activePlayers.length);
+  const canStart = activePlayers.length >= MIN_PLAYERS && !teamsBlockStart;
   const isTableFull = activePlayers.length >= gameState.settings.maxPlayers;
 
   const isClueActionActive =
@@ -1246,7 +1257,9 @@ export default function RoomPage() {
                               ? 'Starting...'
                               : canStart
                                 ? 'Start Game'
-                                : `Waiting for ${MIN_PLAYERS - activePlayers.length} more...`}
+                                : teamsBlockStart
+                                  ? 'Teams need an even number of players (min 4)'
+                                  : `Waiting for ${MIN_PLAYERS - activePlayers.length} more...`}
                           </button>
                         )}
                       </div>
@@ -1386,11 +1399,12 @@ export default function RoomPage() {
                                   htmlFor="settings-turn-timer"
                                   className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5F4D3E]"
                                 >
-                                  Turn Timer ({settingsTimeout}s)
+                                  Turn Timer ({getTurnSeconds({ ...settingsModes, turnTimeoutSeconds: settingsTimeout })}s)
                                 </label>
                                 <input
                                   id="settings-turn-timer"
                                   type="range"
+                                  disabled={settingsModes.blitz}
                                   min={TURN_TIMER_SLIDER.min}
                                   max={TURN_TIMER_SLIDER.max}
                                   step={TURN_TIMER_SLIDER.step}
@@ -1433,6 +1447,8 @@ export default function RoomPage() {
                               />
                               Allow late join as spectator / next round
                             </label>
+
+                            <GameModeToggles value={settingsModes} onChange={setSettingsModes} />
                           </div>
                         </form>
                       ) : (
@@ -1466,7 +1482,13 @@ export default function RoomPage() {
                             <div className="flex justify-between border-b border-[#D8C5A5]/60 pb-2">
                               <dt className="text-[#5F4D3E]">Turn Timer</dt>
                               <dd className="font-code font-bold text-[#2E221A]">
-                                {gameState.settings.turnTimeoutSeconds}s
+                                {getTurnSeconds(gameState.settings)}s
+                              </dd>
+                            </div>
+                            <div className="flex justify-between border-b border-[#D8C5A5]/60 pb-2">
+                              <dt className="text-[#5F4D3E]">Modes</dt>
+                              <dd className="font-bold text-[#2E221A]">
+                                {describeModes(gameState.settings)}
                               </dd>
                             </div>
                             <div className="flex justify-between">
@@ -1952,6 +1974,7 @@ export default function RoomPage() {
                     roundHistory={gameState.roundHistory}
                     phase={phase}
                     winnerIds={gameState.winnerIds}
+                    teams={gameState.teams}
                     playSounds
                     liveRoundTransition={liveRoundTransition}
                   />
@@ -2091,6 +2114,7 @@ export default function RoomPage() {
                           roundHistory={gameState.roundHistory}
                           phase={phase}
                           winnerIds={gameState.winnerIds}
+                          teams={gameState.teams}
                           playSounds
                           liveRoundTransition={liveRoundTransition}
                         />
@@ -2162,6 +2186,7 @@ export default function RoomPage() {
                 roundHistory={gameState.roundHistory}
                 phase={phase}
                 winnerIds={gameState.winnerIds}
+                teams={gameState.teams}
                 playSounds={false}
                 disableAnimation={false}
                 liveRoundTransition={liveRoundTransition}
@@ -2302,6 +2327,7 @@ export default function RoomPage() {
                     roundHistory={gameState.roundHistory}
                     phase={phase}
                     winnerIds={gameState.winnerIds}
+                    teams={gameState.teams}
                     playSounds={false}
                     disableAnimation
                   />

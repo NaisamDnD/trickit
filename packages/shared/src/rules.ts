@@ -22,6 +22,16 @@ export type BotDifficulty = (typeof BOT_DIFFICULTIES)[number];
 
 export const DEFAULT_AVATAR_ID = 'fox';
 
+export const BLITZ_TURN_SECONDS = 20;
+
+export function getTurnSeconds(settings: { blitz: boolean; turnTimeoutSeconds: number }): number {
+  return settings.blitz ? BLITZ_TURN_SECONDS : settings.turnTimeoutSeconds;
+}
+
+export function canFormTeams(playerCount: number): boolean {
+  return playerCount >= 4 && playerCount % 2 === 0;
+}
+
 export function isLobbyPhase(phase: GamePhase): boolean {
   return phase === 'WAITING_FOR_PLAYERS' || phase === 'LOBBY';
 }

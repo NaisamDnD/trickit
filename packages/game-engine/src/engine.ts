@@ -5,6 +5,8 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS,
   SETTINGS_LIMITS,
+  canFormTeams,
+  getTurnSeconds,
   isLobbyPhase,
   isMidRoundPhase,
   isResultsPhase,
@@ -18,6 +20,7 @@ import {
   type RoundScoreBreakdown,
   type RoundSummary,
   type SanitizedGameState,
+  type Team,
   type ScoringOutcome,
 } from '@lick-it/shared';
 
@@ -78,6 +81,7 @@ export interface GameState {
   winnerIds: string[];
   gameEndReason: GameEndReason;
   phaseDeadlineAt: number | null;
+  teams: Team[];
 }
 
 export interface EngineOptions {
@@ -197,6 +201,7 @@ function cloneState(state: GameState): GameState {
       scoreBreakdowns: r.scoreBreakdowns.map((b) => ({ ...b })),
     })),
     winnerIds: [...state.winnerIds],
+    teams: state.teams.map((t) => ({ ...t, playerIds: [...t.playerIds] })),
   };
 }
 
@@ -206,7 +211,7 @@ function transitionTo(state: GameState, nextPhase: GamePhase): void {
 }
 
 function computeDeadline(settings: RoomSettings, now: number): number {
-  return now + settings.turnTimeoutSeconds * 1000;
+  return now + getTurnSeconds(settings) * 1000;
 }
 
 function deduplicateCardIds(cardIds: readonly string[]): string[] {
@@ -320,6 +325,7 @@ export function createGameState(options: CreateGameOptions): GameState {
     winnerIds: [],
     gameEndReason: null,
     phaseDeadlineAt: null,
+    teams: [],
   };
 }
 
@@ -692,6 +698,9 @@ export function startGame(
       `Need between ${MIN_PLAYERS} and ${next.settings.maxPlayers} players to start.`,
     );
   }
+  if (next.settings.teams && !canFormTeams(activePlayers.length)) {
+    throw new GameError('INVALID_PLAYER_COUNT', 'Teams of 2 need an even number of players (at least 4).');
+  }
 
   next.roundNumber = 0;
   next.storytellerIndex = -1;
@@ -700,6 +709,13 @@ export function startGame(
   next.roundHistory = [];
   next.winnerIds = [];
   next.gameEndReason = null;
+  next.teams = [];
+  if (next.settings.teams) {
+    const shuffled = shuffleArray(activePlayers, rng);
+    for (let i = 0; i < shuffled.length; i += 2) {
+      next.teams.push({ playerIds: [shuffled[i]!.id, shuffled[i + 1]!.id], score: 0 });
+    }
+  }
 
   dealInitialHands(next, rng);
   beginNextRoundInternal(next, now);
@@ -939,6 +955,8 @@ function calculateRoundScores(state: GameState): void {
 
     const totalDelta = basePoints + bonusPoints;
     player.score += totalDelta;
+    const team = state.teams.find((t) => t.playerIds.includes(player.id));
+    if (team) team.score += totalDelta;
 
     scoreBreakdowns.push({
       playerId: player.id,
@@ -1042,7 +1060,8 @@ export function checkGameEndCondition(
     return 'NOT_ENOUGH_PLAYERS';
   }
 
-  if (activePlayers.some((p) => p.score >= state.settings.winningScore)) {
+  const scores = state.teams.length > 0 ? state.teams : activePlayers;
+  if (scores.some((s) => s.score >= state.settings.winningScore)) {
     return 'WINNING_SCORE';
   }
 
@@ -1064,8 +1083,16 @@ export function checkGameEndCondition(
 
 function finalizeGame(state: GameState, reason: GameEndReason): void {
   const activePlayers = getActivePlayers(state);
-  const highestScore = activePlayers.reduce((max, p) => Math.max(max, p.score), -Infinity);
-  state.winnerIds = activePlayers.filter((p) => p.score === highestScore).map((p) => p.id);
+  if (state.teams.length > 0) {
+    const activeIds = new Set(activePlayers.map((p) => p.id));
+    const highestTeamScore = Math.max(...state.teams.map((t) => t.score));
+    state.winnerIds = state.teams
+      .filter((t) => t.score === highestTeamScore)
+      .flatMap((t) => t.playerIds.filter((id) => activeIds.has(id)));
+  } else {
+    const highestScore = activePlayers.reduce((max, p) => Math.max(max, p.score), -Infinity);
+    state.winnerIds = activePlayers.filter((p) => p.score === highestScore).map((p) => p.id);
+  }
   state.gameEndReason = reason;
   transitionTo(state, 'GAME_RESULTS');
   state.phaseDeadlineAt = null;
@@ -1150,6 +1177,7 @@ export function playAgain(
   next.winnerIds = [];
   next.gameEndReason = null;
   next.phaseDeadlineAt = null;
+  next.teams = [];
 
   for (const player of next.players) {
     player.score = 0;
@@ -1335,6 +1363,7 @@ export function getPlayerView(
     gameEndReason: state.gameEndReason,
     deckRemaining: state.deck.length,
     phaseDeadlineAt: state.phaseDeadlineAt,
+    teams: state.teams.map((t) => ({ playerIds: [...t.playerIds], score: t.score })),
   };
 }
 
@@ -1353,5 +1382,7 @@ export function getPublicRoomSummary(state: GameState): PublicRoomSummary {
     inProgress,
     allowLateJoin: state.settings.allowLateJoin,
     winningScore: state.settings.winningScore,
+    blitz: state.settings.blitz,
+    teams: state.settings.teams,
   };
 }

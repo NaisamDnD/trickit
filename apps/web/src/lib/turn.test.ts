@@ -57,6 +57,7 @@ function makeState(overrides: Partial<SanitizedGameState> = {}): SanitizedGameSt
     gameEndReason: null,
     deckRemaining: 100,
     phaseDeadlineAt: null,
+    teams: [],
     ...overrides,
   };
 }

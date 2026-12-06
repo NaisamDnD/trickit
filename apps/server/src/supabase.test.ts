@@ -147,6 +147,7 @@ function makeCompletedGameState(overrides: Partial<GameState> = {}): GameState {
     winnerIds: ['p-host'],
     gameEndReason: 'WINNING_SCORE',
     phaseDeadlineAt: null,
+    teams: [],
     ...overrides,
   };
 }

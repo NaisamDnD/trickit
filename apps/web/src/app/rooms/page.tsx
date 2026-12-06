@@ -34,6 +34,7 @@ import {
 } from '@/components/StorybookOrnaments';
 import { AmbientFireflies, RealmBackdrop } from '@/components/FantasyAtmosphere';
 import { playSound } from '@/lib/sound';
+import { describeModes } from '@/components/GameModeToggles';
 
 function pickHostAvatarId(seed: string): string {
   let hash = 0;
@@ -308,7 +309,7 @@ export default function PublicRoomsPage() {
                         </span>
                         <span className="inline-flex items-center gap-1.5">
                           <Trophy className="h-3.5 w-3.5 text-[#B69A62]" />
-                          {room.winningScore} pts
+                          {room.winningScore} pts · {describeModes(room)}
                         </span>
                       </div>
                       <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full border border-[#B69A62]/50 bg-[#D8C5A5]/65">

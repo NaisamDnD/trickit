@@ -88,6 +88,8 @@ const roomSettingsPartialSchema = z.object({
     .max(SETTINGS_LIMITS.turnTimeoutSeconds.max)
     .optional(),
   botDifficulty: z.enum(BOT_DIFFICULTIES).optional(),
+  blitz: z.boolean().optional(),
+  teams: z.boolean().optional(),
 });
 
 export const createRoomSchema = z.object({

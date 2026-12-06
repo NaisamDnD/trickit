@@ -993,3 +993,54 @@ describe('Audit Regression Tests (E1, E2, E4, E7, E8, E9)', () => {
     }
   });
 });
+
+describe('Game modes', () => {
+  function playRound(state: GameState, rng: RngFn): GameState {
+    let s = handleTimeoutAction(state, { rng, now: 1000 });
+    s = handleTimeoutAction(s, { rng, now: 2000 });
+    return handleTimeoutAction(s, { rng, now: 3000 });
+  }
+
+  it('Blitz uses 20-second turns regardless of turnTimeoutSeconds', () => {
+    const state = startGame(setupLobby(4, 120, { blitz: true, turnTimeoutSeconds: 90 }), 'p1', {
+      rng: createSeededRng(),
+      now: 0,
+    });
+    expect(state.phaseDeadlineAt).toBe(20_000);
+  });
+
+  it('Teams of 2 needs an even player count of at least 4', () => {
+    expect(() => startGame(setupLobby(5, 120, { teams: true }), 'p1')).toThrow(
+      expect.objectContaining({ code: 'INVALID_PLAYER_COUNT' }),
+    );
+    expect(() => startGame(setupLobby(3, 120, { teams: true }), 'p1')).toThrow(
+      expect.objectContaining({ code: 'INVALID_PLAYER_COUNT' }),
+    );
+  });
+
+  it('pairs every player once, sums partner points and lets the top team win', () => {
+    const rng = createSeededRng(7);
+    let state = startGame(setupLobby(6, 120, { teams: true, winningScore: 5 }), 'p1', { rng });
+    expect(state.teams).toHaveLength(3);
+    expect(state.teams.flatMap((t) => t.playerIds).sort()).toEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6']);
+
+    while (state.phase !== 'GAME_RESULTS') {
+      state = playRound(state, rng);
+      for (const team of state.teams) {
+        const sum = team.playerIds.reduce((n, id) => n + state.players.find((p) => p.id === id)!.score, 0);
+        expect(team.score).toBe(sum);
+      }
+      state = nextRound(state, 'p1', { rng, reshuffleDiscards: true });
+    }
+
+    const best = Math.max(...state.teams.map((t) => t.score));
+    expect(best).toBeGreaterThanOrEqual(5);
+    expect(state.winnerIds.sort()).toEqual(
+      state.teams.filter((t) => t.score === best).flatMap((t) => t.playerIds).sort(),
+    );
+    expect(getPlayerView(state, 'p2').teams).toEqual(state.teams);
+
+    state = playAgain(state, 'p1');
+    expect(state.teams).toEqual([]);
+  });
+});
