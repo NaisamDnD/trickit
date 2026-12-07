@@ -1,12 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, Shield } from 'lucide-react';
-import {
-  ChapterDivider,
-  MidnightPanel,
-  PageTurnShell,
-  ParchmentSheet,
-} from '@/components/StorybookOrnaments';
+import { ChapterDivider, MidnightPanel, ParchmentSheet } from '@/components/StorybookOrnaments';
 import { RealmBackdrop } from '@/components/FantasyAtmosphere';
 
 export const metadata: Metadata = {
@@ -17,10 +12,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <PageTurnShell
-      chapterKey="privacy"
-      className="relative min-h-viewport-main overflow-x-hidden"
-    >
+    <div className="relative min-h-viewport-main overflow-x-hidden">
       <RealmBackdrop environment="library" fixed />
 
       <div className="relative z-10 mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-6">
@@ -31,20 +23,20 @@ export default function PrivacyPage() {
             className="max-w-md mx-auto sm:mx-0"
           />
           <div className="mt-4 flex items-center gap-3">
-            <Shield className="h-7 w-7 text-[#EBD191] shrink-0" aria-hidden="true" />
-            <h1 className="font-fantasy text-3xl sm:text-4xl font-bold text-[#FFF8E8] text-shadow-realm">
+            <Shield className="h-7 w-7 text-gold-bright shrink-0" aria-hidden="true" />
+            <h1 className="font-fantasy text-3xl sm:text-4xl font-bold text-cream text-shadow-realm">
               Privacy Policy
             </h1>
           </div>
-          <p className="mt-2 max-w-xl font-display text-base sm:text-lg text-[#E6D6BC]">
+          <p className="mt-2 max-w-xl font-display text-base sm:text-lg text-cream-muted">
             Plain-language summary of what Trick It stores and processes when you gather around a
             table.
           </p>
         </MidnightPanel>
 
-        <ParchmentSheet ornate className="p-6 sm:p-8 space-y-6 font-sans text-sm sm:text-base leading-relaxed text-[#2E221A]">
+        <ParchmentSheet ornate className="p-6 sm:p-8 space-y-6 font-sans text-sm sm:text-base leading-relaxed text-ink">
           <section className="space-y-2">
-            <h2 className="font-fantasy text-lg sm:text-xl font-bold text-[#172B27]">
+            <h2 className="font-fantasy text-lg sm:text-xl font-bold text-forest">
               1. Accounts &amp; Match History (Supabase)
             </h2>
             <p>
@@ -57,11 +49,14 @@ export default function PrivacyPage() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="font-fantasy text-lg sm:text-xl font-bold text-[#172B27]">
+            <h2 className="font-fantasy text-lg sm:text-xl font-bold text-forest">
               2. Local Browser Storage (localStorage)
             </h2>
             <p>
-              Trick It uses your browser&apos;s <code className="font-code text-xs px-1.5 py-0.5 rounded bg-[#F0E5CF] text-[#172B27]">localStorage</code>{' '}
+              Trick It uses your browser&apos;s{' '}
+              <code className="font-code text-xs px-1.5 py-0.5 rounded bg-parchment text-forest">
+                localStorage
+              </code>{' '}
               strictly for gameplay continuity and preferences: your guest nickname and avatar,
               short-lived room reconnect tokens so a page refresh returns you to your seat, audio
               and soundtrack volume settings, reduced motion and high contrast toggles, and whether
@@ -71,7 +66,7 @@ export default function PrivacyPage() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="font-fantasy text-lg sm:text-xl font-bold text-[#172B27]">
+            <h2 className="font-fantasy text-lg sm:text-xl font-bold text-forest">
               3. Aggregate Traffic Analytics (Vercel Analytics)
             </h2>
             <p>
@@ -82,7 +77,7 @@ export default function PrivacyPage() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="font-fantasy text-lg sm:text-xl font-bold text-[#172B27]">
+            <h2 className="font-fantasy text-lg sm:text-xl font-bold text-forest">
               4. Error Monitoring (Sentry)
             </h2>
             <p>
@@ -94,7 +89,7 @@ export default function PrivacyPage() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="font-fantasy text-lg sm:text-xl font-bold text-[#172B27]">
+            <h2 className="font-fantasy text-lg sm:text-xl font-bold text-forest">
               5. Premium Payments (Bank of Maldives)
             </h2>
             <p>
@@ -105,7 +100,7 @@ export default function PrivacyPage() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="font-fantasy text-lg sm:text-xl font-bold text-[#172B27]">
+            <h2 className="font-fantasy text-lg sm:text-xl font-bold text-forest">
               6. Advertising (Google AdSense)
             </h2>
             <p>
@@ -119,29 +114,29 @@ export default function PrivacyPage() {
             </p>
           </section>
 
-          <section className="space-y-2 rounded-2xl border border-[#B69A62]/70 bg-[#FFFBF2] p-4 sm:p-5">
-            <h2 className="font-fantasy text-lg sm:text-xl font-bold text-[#713D46]">
+          <section className="space-y-2 rounded-2xl border border-gold/70 bg-paper p-4 sm:p-5">
+            <h2 className="font-fantasy text-lg sm:text-xl font-bold text-burgundy">
               7. Data Deletion &amp; Privacy Requests
             </h2>
             <p>
               To request deletion of your Supabase account, profile, or recorded match history — or
               to ask any privacy question — please contact the site operator at:
             </p>
-            <p className="font-code text-sm font-semibold text-[#172B27] break-all">
+            <p className="font-code text-sm font-semibold text-forest break-all">
               <a href="mailto:nrgnaisam@gmail.com" className="underline underline-offset-2">
                 nrgnaisam@gmail.com
               </a>
             </p>
-            <p className="text-xs sm:text-sm text-[#5F4D3E]">
+            <p className="text-xs sm:text-sm text-ink-muted">
               Include the email address associated with your account so we can locate and remove
               your records. Local guest data can be cleared at any time in your browser settings.
             </p>
           </section>
 
-          <div className="pt-2 border-t border-[#C6A76C]/50">
+          <div className="pt-2 border-t border-gold-border/50">
             <Link
               href="/"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#B69A62]/75 bg-[#FFFBF2] px-5 py-2 text-sm font-semibold text-[#172B27] hover:border-[#713D46] hover:text-[#713D46] transition-colors"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-gold/75 bg-paper px-5 py-2 text-sm font-semibold text-forest hover:border-burgundy hover:text-burgundy transition-colors"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               Back to the Realm
@@ -149,6 +144,6 @@ export default function PrivacyPage() {
           </div>
         </ParchmentSheet>
       </div>
-    </PageTurnShell>
+    </div>
   );
 }

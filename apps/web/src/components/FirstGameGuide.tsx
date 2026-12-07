@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { AnimatePresence, m } from 'framer-motion';
+import { m } from 'framer-motion';
 import { ArrowRight, Check, Layers, Sparkles, Vote, X } from 'lucide-react';
 import { isMidRoundPhase, type GamePhase } from '@trickit/shared';
 import { useReducedMotion } from '@/lib/app-providers';
@@ -10,8 +9,8 @@ import {
   hasCompletedFirstGameGuide,
   markFirstGameGuideCompleted,
 } from '@/lib/preferences';
-import { useDialogFocus } from '@/lib/use-dialog-focus';
 import { ChapterDivider, ParchmentSheet, WaxSealBadge } from './StorybookOrnaments';
+import { Button, Modal } from './ui';
 
 interface GuideStep {
   roman: string;
@@ -29,12 +28,12 @@ const GUIDE_STEPS: readonly GuideStep[] = [
     eyebrow: 'Step 1 of 3',
     title: 'The Whisper',
     icon: Sparkles,
-    iconBgClass: 'bg-[#202A46] text-[#EBD191] border-[#B69A62]/70',
+    iconBgClass: 'bg-midnight-blue text-gold-bright border-gold/70',
     body: (
       <>
-        Each round, the <strong className="font-semibold text-[#172B27]">Storyteller</strong>{' '}
-        secretly picks 1 card from their hand and whispers a clue — a word, phrase, sound, or mood
-        inspired by the artwork.
+        Each round, the <strong className="font-semibold text-forest">Storyteller</strong> secretly
+        picks 1 card from their hand and whispers a clue — a word, phrase, sound, or mood inspired
+        by the artwork.
       </>
     ),
     callout: (
@@ -49,18 +48,18 @@ const GUIDE_STEPS: readonly GuideStep[] = [
     eyebrow: 'Step 2 of 3',
     title: 'The Illusion',
     icon: Layers,
-    iconBgClass: 'bg-[#172B27] text-[#EBD191] border-[#B69A62]/70',
+    iconBgClass: 'bg-forest text-gold-bright border-gold/70',
     body: (
       <>
-        Everyone else slips in <strong className="font-semibold text-[#172B27]">1 decoy card</strong>{' '}
+        Everyone else slips in <strong className="font-semibold text-forest">1 decoy card</strong>{' '}
         from their hand that fits the clue to fool the table. All cards are then shuffled face-up
         anonymously.
       </>
     ),
     callout: (
       <>
-        <strong className="font-semibold text-[#EBD191]">3-player rule:</strong> Non-storytellers
-        each hold 7 cards and slip in <strong className="font-semibold text-[#FFF8E8]">2 cards</strong>{' '}
+        <strong className="font-semibold text-gold-bright">3-player rule:</strong> Non-storytellers
+        each hold 7 cards and slip in <strong className="font-semibold text-cream">2 cards</strong>{' '}
         so 5 appear on the table.
       </>
     ),
@@ -70,7 +69,7 @@ const GUIDE_STEPS: readonly GuideStep[] = [
     eyebrow: 'Step 3 of 3',
     title: 'The Unmasking',
     icon: Vote,
-    iconBgClass: 'bg-[#713D46] text-[#F8F0DF] border-[#D4BA82]/70',
+    iconBgClass: 'bg-burgundy text-parchment-light border-gold-light/70',
     body: (
       <>
         Everyone except the Storyteller secretly votes for the card they believe is the
@@ -79,7 +78,7 @@ const GUIDE_STEPS: readonly GuideStep[] = [
     ),
     callout: (
       <>
-        <strong className="font-semibold text-[#EBD191]">Scoring:</strong> Storyteller (+3) &amp;
+        <strong className="font-semibold text-gold-bright">Scoring:</strong> Storyteller (+3) &amp;
         right guessers (+3) score only if <em>some, not all</em> find it; if all or nobody does,
         everyone else gets +2 — plus +1 per vote your decoy fools.
       </>
@@ -87,37 +86,16 @@ const GUIDE_STEPS: readonly GuideStep[] = [
   },
 ] as const;
 
-export interface FirstGameGuideProps {
-  phase: GamePhase | null | undefined;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-}
-
-export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProps) {
+export function FirstGameGuide({ phase }: { phase: GamePhase | null | undefined }) {
   const reducedMotion = useReducedMotion();
-  const [internalOpen, setInternalOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
   const [step, setStep] = useState(0);
-
   const hasAutoTriggeredRef = useRef(false);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-
-  const isControlled = open !== undefined;
-  const isOpen = isControlled ? open : internalOpen;
-
-  const setOpenState = useCallback(
-    (nextOpen: boolean) => {
-      if (!isControlled) {
-        setInternalOpen(nextOpen);
-      }
-      onOpenChange?.(nextOpen);
-    },
-    [isControlled, onOpenChange],
-  );
 
   const handleDismiss = useCallback(() => {
     markFirstGameGuideCompleted();
-    setOpenState(false);
-  }, [setOpenState]);
+    setIsOpen(false);
+  }, []);
 
   useEffect(() => {
     if (!phase || !(isMidRoundPhase(phase) || phase === 'ROUND_RESULTS')) return;
@@ -129,20 +107,8 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
 
     hasAutoTriggeredRef.current = true;
     setStep(0);
-    setOpenState(true);
-  }, [phase, setOpenState]);
-
-  useEffect(() => {
-    if (open) {
-      setStep(0);
-    }
-  }, [open]);
-
-  useDialogFocus({
-    open: isOpen,
-    onClose: handleDismiss,
-    containerRef: dialogRef,
-  });
+    setIsOpen(true);
+  }, [phase]);
 
   const activeStep = GUIDE_STEPS[step] ?? GUIDE_STEPS[0]!;
   const StepIcon = activeStep.icon;
@@ -156,141 +122,121 @@ export function FirstGameGuide({ phase, open, onOpenChange }: FirstGameGuideProp
     }
   };
 
-  if (typeof document === 'undefined') return null;
+  return (
+    <Modal
+      open={isOpen}
+      onClose={handleDismiss}
+      ariaLabelledBy="first-game-guide-title"
+      ariaDescribedBy="first-game-guide-body"
+      backdropClassName="bg-night-scrim/78 p-3 sm:p-4"
+      panelClassName="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl"
+    >
+      <m.div
+        initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 14, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: reducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <ParchmentSheet ornate className="p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-2">
+            <WaxSealBadge tone="midnight">
+              <Sparkles className="h-3 w-3 text-gold-bright" />
+              Quick Guide
+            </WaxSealBadge>
 
-  return createPortal(
-    <AnimatePresence>
-      {isOpen && (
-        <m.div
-          key="first-game-guide-backdrop"
-          initial={reducedMotion ? { opacity: 1 } : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={reducedMotion ? { opacity: 0 } : { opacity: 0 }}
-          transition={{ duration: reducedMotion ? 0 : 0.2 }}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-[#080F18]/78 backdrop-blur-xs p-3 sm:p-4"
-          onClick={handleDismiss}
-        >
-          <m.div
-            ref={dialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="first-game-guide-title"
-            aria-describedby="first-game-guide-body"
-            tabIndex={-1}
-            initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 14, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
-            transition={{ duration: reducedMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl focus:outline-none"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <ParchmentSheet ornate className="p-5 sm:p-6">
-              <div className="flex items-center justify-between gap-2">
-                <WaxSealBadge tone="midnight">
-                  <Sparkles className="h-3 w-3 text-[#EBD191]" />
-                  Quick Guide
-                </WaxSealBadge>
+            <button
+              type="button"
+              onClick={handleDismiss}
+              aria-label="Close guide"
+              className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-gold/70 bg-paper text-ink hover:border-midnight-blue hover:bg-midnight-blue hover:text-gold-bright transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-midnight-blue"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
 
-                <button
-                  type="button"
-                  onClick={handleDismiss}
-                  aria-label="Close guide"
-                  className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-[#B69A62]/70 bg-[#FFFBF2] text-[#2E221A] hover:border-[#202A46] hover:bg-[#202A46] hover:text-[#EBD191] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202A46]"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+          <ChapterDivider label={activeStep.eyebrow} tone="light" className="mt-4 mb-4" />
+
+          <div className="text-center">
+            <div
+              className={`mx-auto mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border shadow-sm ${activeStep.iconBgClass}`}
+            >
+              <StepIcon className="h-6 w-6" />
+            </div>
+
+            <h2
+              id="first-game-guide-title"
+              className="font-fantasy text-xl sm:text-2xl font-bold text-forest tracking-wide"
+            >
+              {activeStep.roman}. {activeStep.title}
+            </h2>
+
+            <p
+              id="first-game-guide-body"
+              className="mt-2.5 font-display text-[15px] sm:text-base leading-relaxed text-ink"
+            >
+              {activeStep.body}
+            </p>
+
+            {activeStep.callout && (
+              <div className="mt-4 rounded-xl border border-gold/70 bg-midnight-blue px-4 py-3 text-left font-display text-xs sm:text-sm leading-relaxed text-parchment-light shadow-xs">
+                {activeStep.callout}
               </div>
+            )}
+          </div>
 
-              <ChapterDivider label={activeStep.eyebrow} tone="light" className="mt-4 mb-4" />
-
-              <div className="text-center">
-                <div
-                  className={`mx-auto mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border shadow-sm ${activeStep.iconBgClass}`}
-                >
-                  <StepIcon className="h-6 w-6" />
-                </div>
-
-                <h2
-                  id="first-game-guide-title"
-                  className="font-fantasy text-xl sm:text-2xl font-bold text-[#172B27] tracking-wide"
-                >
-                  {activeStep.roman}. {activeStep.title}
-                </h2>
-
-                <p
-                  id="first-game-guide-body"
-                  className="mt-2.5 font-display text-[15px] sm:text-base leading-relaxed text-[#2E221A]"
-                >
-                  {activeStep.body}
-                </p>
-
-                {activeStep.callout && (
-                  <div className="mt-4 rounded-xl border border-[#B69A62]/70 bg-[#202A46] px-4 py-3 text-left font-display text-xs sm:text-sm leading-relaxed text-[#F8F0DF] shadow-xs">
-                    {activeStep.callout}
-                  </div>
-                )}
-              </div>
-
-              <nav
-                className="mt-5 flex items-center justify-center gap-1"
-                aria-label="Guide steps"
-              >
-                {GUIDE_STEPS.map((item, idx) => {
-                  const isCurrent = idx === step;
-                  return (
-                    <button
-                      key={item.title}
-                      type="button"
-                      aria-current={isCurrent ? 'step' : undefined}
-                      aria-label={`Step ${idx + 1} of ${GUIDE_STEPS.length}: ${item.title}`}
-                      onClick={() => setStep(idx)}
-                      className="flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] items-center justify-center px-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202A46] rounded-full"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`block h-2.5 rounded-full transition-all ${
-                          isCurrent
-                            ? 'w-7 bg-[#202A46] border border-[#B69A62]'
-                            : 'w-2.5 bg-[#B69A62]/45 hover:bg-[#B69A62]/80'
-                        }`}
-                      />
-                    </button>
-                  );
-                })}
-              </nav>
-
-              <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#B69A62]/40 pt-4">
+          <nav className="mt-5 flex items-center justify-center gap-1" aria-label="Guide steps">
+            {GUIDE_STEPS.map((item, idx) => {
+              const isCurrent = idx === step;
+              return (
                 <button
+                  key={item.title}
                   type="button"
-                  onClick={handleDismiss}
-                  className="inline-flex min-h-[44px] items-center rounded-full px-4 py-2 text-sm font-semibold text-[#5F4D3E] hover:bg-[#D8C5A5]/45 hover:text-[#2E221A] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202A46]"
+                  aria-current={isCurrent ? 'step' : undefined}
+                  aria-label={`Step ${idx + 1} of ${GUIDE_STEPS.length}: ${item.title}`}
+                  onClick={() => setStep(idx)}
+                  className="flex min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] items-center justify-center px-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-midnight-blue rounded-full"
                 >
-                  Skip
+                  <span
+                    aria-hidden="true"
+                    className={`block h-2.5 rounded-full transition-all ${
+                      isCurrent
+                        ? 'w-7 bg-midnight-blue border border-gold'
+                        : 'w-2.5 bg-gold/45 hover:bg-gold/80'
+                    }`}
+                  />
                 </button>
+              );
+            })}
+          </nav>
 
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  className="wax-seal-btn inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-bold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#202A46]"
-                >
-                  {isLastStep ? (
-                    <>
-                      Got it
-                      <Check className="h-4 w-4 text-[#EBD191]" />
-                    </>
-                  ) : (
-                    <>
-                      Next
-                      <ArrowRight className="h-4 w-4 text-[#EBD191]" />
-                    </>
-                  )}
-                </button>
-              </div>
-            </ParchmentSheet>
-          </m.div>
-        </m.div>
-      )}
-    </AnimatePresence>,
-    document.body,
+          <div className="mt-5 flex items-center justify-between gap-3 border-t border-gold/40 pt-4">
+            <Button
+              variant="ghost"
+              onClick={handleDismiss}
+              className="px-4 py-2 focus-visible:outline-midnight-blue"
+            >
+              Skip
+            </Button>
+
+            <Button
+              variant="wax"
+              onClick={handleNext}
+              className="focus-visible:outline-midnight-blue"
+            >
+              {isLastStep ? (
+                <>
+                  Got it
+                  <Check className="h-4 w-4 text-gold-bright" />
+                </>
+              ) : (
+                <>
+                  Next
+                  <ArrowRight className="h-4 w-4 text-gold-bright" />
+                </>
+              )}
+            </Button>
+          </div>
+        </ParchmentSheet>
+      </m.div>
+    </Modal>
   );
 }

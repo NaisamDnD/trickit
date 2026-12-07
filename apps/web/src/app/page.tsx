@@ -17,7 +17,6 @@ import {
   Users,
 } from 'lucide-react';
 import {
-  AVATAR_PRESETS,
   DEFAULT_AVATAR_ID,
   DEFAULT_ROOM_SETTINGS,
   DISPLAY_NAME_MAX_LENGTH,
@@ -34,7 +33,6 @@ import { AvatarBadge, getAvatarPreset } from '@/components/AvatarBadge';
 import {
   ChapterDivider,
   MidnightPanel,
-  PageTurnShell,
   ParchmentSheet,
   WaxSealBadge,
 } from '@/components/StorybookOrnaments';
@@ -47,7 +45,6 @@ import { HowToPlayModal } from '@/components/HowToPlayModal';
 import { WakingRealmNotice } from '@/components/WakingRealmNotice';
 import { AdSlot } from '@/components/AdSlot';
 import { usePremium } from '@/lib/premium';
-import { playSound } from '@/lib/sound';
 import {
   CARD_THUMBNAIL_HEIGHT,
   CARD_THUMBNAIL_WIDTH,
@@ -57,6 +54,7 @@ import { getLocalCardFallbackUrl } from '@/lib/card-fallback';
 import { useReducedMotion } from '@/lib/app-providers';
 import { useServerReachability, wakeServer } from '@/lib/server-reachability';
 import { DeckPicker, GameModeToggles } from '@/components/GameModeToggles';
+import { AvatarPicker, Button, buttonClasses, Field, Input } from '@/components/ui';
 
 const SHOWCASE_CARDS = [
   { id: 'card_001', rotate: -18, y: 26, z: 1, floatDelay: 0 },
@@ -105,7 +103,7 @@ const REALM_CHAPTERS = [
 const SCORE_PRESETS = [15, 30, 40, 50] as const;
 
 const FOCUS_RING =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]';
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright';
 
 const SCRIM_FEATHER =
   'linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent), linear-gradient(to bottom, transparent, #000 56px, #000 calc(100% - 56px), transparent)';
@@ -260,13 +258,13 @@ export default function HomePage() {
   const activePreset = getAvatarPreset(avatarId);
   const isSubmitDisabled = submitting;
   const submitButtonClass = isSubmitDisabled
-    ? `w-full inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full border border-[#B69A62]/45 bg-[#D8C5A5]/70 px-6 py-3.5 font-fantasy text-base font-bold tracking-[0.08em] text-[#5F4D3E]/70 shadow-none cursor-not-allowed ${FOCUS_RING}`
+    ? `w-full inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full border border-gold/45 bg-aged-paper/70 px-6 py-3.5 font-fantasy text-base font-bold tracking-[0.08em] text-ink-muted/70 shadow-none cursor-not-allowed ${FOCUS_RING}`
     : `royal-play-btn w-full inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full px-6 py-3.5 font-fantasy text-base font-bold tracking-[0.08em] cursor-pointer ${FOCUS_RING}`;
 
   return (
     <>
       {waitingForServer !== null && isSlowConnecting && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-[#0D1B18]">
+        <div className="fixed inset-0 z-50 flex flex-col bg-forest-deep">
           <WakingRealmNotice
             variant="fullscreen"
             actionLabel={
@@ -279,20 +277,20 @@ export default function HomePage() {
         </div>
       )}
 
-      <PageTurnShell chapterKey="home" className="overflow-x-hidden">
-        <section className="relative min-h-viewport-main flex flex-col justify-between overflow-hidden border-b border-[#D4BA82]/40">
+      <div className="overflow-x-hidden">
+        <section className="relative min-h-viewport-main flex flex-col justify-between overflow-hidden border-b border-gold-light/40">
           <RealmBackdrop environment="kingdom" priority />
           <AmbientFireflies count={8} leaves />
 
           <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 lg:pt-14 pb-4">
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 mb-6 lg:mb-8">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#D4BA82]/45 bg-[#131A2F]/75 backdrop-blur-md px-3.5 py-1.5 text-xs font-medium text-[#F8F0DF] shadow-md">
-                <Sparkles className="h-3.5 w-3.5 text-[#EBD191]" />
-                <span className="font-fantasy tracking-[0.14em] uppercase text-[11px] text-[#EBD191]">
+              <div className="inline-flex items-center gap-2 rounded-full border border-gold-light/45 bg-midnight-deep/75 backdrop-blur-md px-3.5 py-1.5 text-xs font-medium text-parchment-light shadow-md">
+                <Sparkles className="h-3.5 w-3.5 text-gold-bright" />
+                <span className="font-fantasy tracking-[0.14em] uppercase text-[11px] text-gold-bright">
                   {CARD_COUNT} Hand-Painted Tales
                 </span>
-                <span className="text-[#B69A62]/70">·</span>
-                <span className="text-[#D8C5A5]">
+                <span className="text-gold/70">·</span>
+                <span className="text-moonlight">
                   {MIN_PLAYERS}–{MAX_PLAYERS} players
                 </span>
               </div>
@@ -315,53 +313,55 @@ export default function HomePage() {
                   }}
                 />
 
-                <p className="font-fantasy text-xs sm:text-sm font-semibold uppercase tracking-[0.26em] text-[#EBD191] text-shadow-realm">
+                <p className="font-fantasy text-xs sm:text-sm font-semibold uppercase tracking-[0.26em] text-gold-bright text-shadow-realm">
                   Enter the Realm of Whispered Tales
                 </p>
 
-                <h1 className="mt-3 font-display text-4xl sm:text-5xl lg:text-[62px] font-semibold tracking-tight text-[#FFF8E8] leading-[1.06] text-shadow-realm">
-                  Every card hides{' '}
-                  <span className="text-[#F2DC9F]">a dream</span>, every whisper begins an
-                  adventure
+                <h1 className="mt-3 font-display text-4xl sm:text-5xl lg:text-[62px] font-semibold tracking-tight text-cream leading-[1.06] text-shadow-realm">
+                  Every card hides <span className="text-gold-pale">a dream</span>, every whisper
+                  begins an adventure
                 </h1>
 
-                <p className="mt-4 max-w-2xl mx-auto lg:mx-0 font-display text-lg sm:text-[19px] leading-relaxed text-[#F8F0DF] [text-shadow:0_2px_12px_rgba(4,10,16,0.95),0_1px_3px_rgba(4,10,16,0.95)]">
+                <p className="mt-4 max-w-2xl mx-auto lg:mx-0 font-display text-lg sm:text-[19px] leading-relaxed text-parchment-light [text-shadow:0_2px_12px_rgba(4,10,16,0.95),0_1px_3px_rgba(4,10,16,0.95)]">
                   Gather companions around the lantern-lit table. Offer one cryptic clue for an
                   illustrated card, slip your decoys into the shadows, and discover who truly sees
                   inside your imagination.
                 </p>
 
                 <div className="mt-7 flex flex-wrap items-center justify-center lg:justify-start gap-3.5">
-                  <button
-                    type="button"
+                  <Button
+                    variant="royal"
                     onClick={() => scrollToGateway('create')}
-                    className={`royal-play-btn inline-flex min-h-[54px] items-center justify-center gap-2.5 rounded-full px-8 sm:px-10 py-3.5 font-fantasy text-base sm:text-lg font-bold tracking-[0.12em] uppercase cursor-pointer ${FOCUS_RING}`}
+                    className={`min-h-[54px] gap-2.5 px-8 sm:px-10 py-3.5 text-base sm:text-lg tracking-[0.12em] uppercase ${FOCUS_RING}`}
                   >
-                    <Play className="h-5 w-5 fill-[#F2DC9F] text-[#F2DC9F]" />
+                    <Play className="h-5 w-5 fill-gold-pale text-gold-pale" />
                     Play Now
-                  </button>
+                  </Button>
 
-                  <button
-                    type="button"
+                  <Button
+                    variant="pill"
                     onClick={() => scrollToGateway('join')}
-                    className={`realm-pill-btn inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full px-6 py-3 text-sm sm:text-base font-semibold cursor-pointer ${FOCUS_RING}`}
+                    className={`min-h-[50px] px-6 py-3 text-sm sm:text-base ${FOCUS_RING}`}
                   >
-                    <DoorOpen className="h-4 w-4 text-[#EBD191]" />
+                    <DoorOpen className="h-4 w-4 text-gold-bright" />
                     Join with Code
-                  </button>
+                  </Button>
 
                   <Link
                     href="/rooms"
-                    className={`realm-pill-btn inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full px-5 py-3 text-sm sm:text-base font-semibold ${FOCUS_RING}`}
+                    className={buttonClasses({
+                      variant: 'pill',
+                      className: `min-h-[50px] px-5 py-3 text-sm sm:text-base ${FOCUS_RING}`,
+                    })}
                   >
-                    <Compass className="h-4 w-4 text-[#EBD191]" />
+                    <Compass className="h-4 w-4 text-gold-bright" />
                     Public Rooms
                   </Link>
 
                   <button
                     type="button"
                     onClick={() => setHowToOpen(true)}
-                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium text-[#EBD191] hover:text-[#FFF8E8] underline decoration-[#D4BA82]/55 underline-offset-4 transition-colors cursor-pointer ${FOCUS_RING}`}
+                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium text-gold-bright hover:text-cream underline decoration-gold-light/55 underline-offset-4 transition-colors cursor-pointer ${FOCUS_RING}`}
                   >
                     <BookOpen className="h-4 w-4" />
                     How to Play
@@ -425,7 +425,7 @@ export default function HomePage() {
                           marginLeft: idx === 0 ? 0 : undefined,
                           transform: `translateY(${card.y}px) rotate(${card.rotate}deg)`,
                         }}
-                        className={`relative -mx-5 sm:-mx-4 w-24 sm:w-36 md:w-40 aspect-[2/3] shrink-0 rounded-[15px] sm:rounded-[18px] overflow-hidden border-2 border-[#EBD191]/85 bg-[#131A2F] shadow-[0_20px_40px_-8px_rgba(4,10,16,0.92),0_0_22px_rgba(235,209,145,0.22)] cursor-pointer transition-shadow hover:border-[#FFF8E8] ${
+                        className={`relative -mx-5 sm:-mx-4 w-24 sm:w-36 md:w-40 aspect-[2/3] shrink-0 rounded-[15px] sm:rounded-[18px] overflow-hidden border-2 border-gold-bright/85 bg-midnight-deep shadow-[0_20px_40px_-8px_rgba(4,10,16,0.92),0_0_22px_rgba(235,209,145,0.22)] cursor-pointer transition-shadow hover:border-cream ${
                           Math.abs(offsetIndex) === 2 ? 'opacity-92 sm:opacity-100' : ''
                         }`}
                       >
@@ -467,7 +467,7 @@ export default function HomePage() {
               <div className="relative z-10 -mt-12 sm:-mt-16 w-[min(92vw,540px)] pointer-events-none select-none">
                 <div
                   aria-hidden="true"
-                  className="animate-lantern-glow absolute left-1/2 top-4 h-24 w-3/4 -translate-x-1/2 rounded-full bg-[#F5CE78]/25 blur-2xl"
+                  className="animate-lantern-glow absolute left-1/2 top-4 h-24 w-3/4 -translate-x-1/2 rounded-full bg-firefly/25 blur-2xl"
                 />
                 <img
                   src="/assets/decorations/storybook-open-tome.webp"
@@ -486,17 +486,17 @@ export default function HomePage() {
 
         <section
           id="adventure-gateway"
-          className="below-fold-section relative overflow-hidden border-b border-[#D4BA82]/35 px-4 sm:px-6 lg:px-8 py-14 sm:py-20"
+          className="below-fold-section relative overflow-hidden border-b border-gold-light/35 px-4 sm:px-6 lg:px-8 py-14 sm:py-20"
         >
           <RealmBackdrop environment="library" />
 
           <div className="relative z-10 mx-auto max-w-5xl">
             <div className="mb-8 text-center">
               <ChapterDivider label="Chapter I · The Grand Archive" tone="dark" />
-              <h2 className="mt-3 font-fantasy text-3xl sm:text-4xl font-bold text-[#FFF8E8] text-shadow-realm">
+              <h2 className="mt-3 font-fantasy text-3xl sm:text-4xl font-bold text-cream text-shadow-realm">
                 Begin Your Next Tale
               </h2>
-              <p className="mx-auto mt-2 max-w-xl font-display text-base sm:text-lg text-[#E6D6BC] text-shadow-realm">
+              <p className="mx-auto mt-2 max-w-xl font-display text-base sm:text-lg text-cream-muted text-shadow-realm">
                 Choose your storybook crest, open a lantern-lit table for friends, or enter an
                 invitation seal.
               </p>
@@ -504,10 +504,10 @@ export default function HomePage() {
 
             <ParchmentSheet ornate className="p-5 sm:p-8 lg:p-10">
               <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
-                <div className="lg:col-span-6 flex flex-col justify-between space-y-6 lg:pr-6 lg:border-r lg:border-[#B69A62]/45">
+                <div className="lg:col-span-6 flex flex-col justify-between space-y-6 lg:pr-6 lg:border-r lg:border-gold/45">
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-fantasy text-xs font-bold uppercase tracking-[0.18em] text-[#713D46]">
+                      <span className="font-fantasy text-xs font-bold uppercase tracking-[0.18em] text-burgundy">
                         I. Your Traveler&apos;s Crest
                       </span>
                       <WaxSealBadge tone="midnight" className="!py-0.5 !px-2.5 !text-[11px]">
@@ -515,7 +515,7 @@ export default function HomePage() {
                       </WaxSealBadge>
                     </div>
 
-                    <div className="mt-4 flex items-center gap-4 rounded-2xl border border-[#C6A76C]/70 bg-[#F8F0DF]/92 p-3.5 shadow-xs">
+                    <div className="mt-4 flex items-center gap-4 rounded-2xl border border-gold-border/70 bg-parchment-light/92 p-3.5 shadow-xs">
                       <AvatarBadge
                         avatarId={avatarId}
                         name={displayName || 'Unnamed traveler'}
@@ -523,79 +523,47 @@ export default function HomePage() {
                         isStoryteller
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="font-fantasy text-[11px] uppercase tracking-[0.16em] text-[#5F4D3E]">
+                        <p className="font-fantasy text-[11px] uppercase tracking-[0.16em] text-ink-muted">
                           Seated as
                         </p>
-                        <p className="truncate font-display text-xl font-semibold text-[#172B27]">
+                        <p className="truncate font-display text-xl font-semibold text-forest">
                           {displayName.trim() || 'Unnamed traveler'}
                         </p>
-                        <p className="font-display text-sm text-[#713D46]">
-                          {activePreset.name}
-                        </p>
+                        <p className="font-display text-sm text-burgundy">{activePreset.name}</p>
                       </div>
                     </div>
 
-                    <div className="mt-5">
-                      <label
-                        htmlFor="home-nickname"
-                        className="block font-sans text-[13px] font-semibold text-[#5F4D3E]"
-                      >
-                        Nickname
-                      </label>
-                      <input
+                    <Field id="home-nickname" label="Nickname" labelVariant="sans" className="mt-5">
+                      <Input
                         id="home-nickname"
                         type="text"
                         maxLength={DISPLAY_NAME_MAX_LENGTH}
                         value={displayName}
                         onChange={(e) => setDisplayName(e.target.value)}
                         placeholder={`Inscribe your name (up to ${DISPLAY_NAME_MAX_LENGTH} characters)`}
-                        className={`mt-2 w-full rounded-xl border border-[#B69A62]/75 bg-[#FFFBF2] px-4 py-3 font-sans text-base font-semibold text-[#2E221A] placeholder:font-normal placeholder:text-[#5F4D3E] focus:border-[#713D46] ${FOCUS_RING}`}
+                        className={`mt-2 font-sans placeholder:font-normal ${FOCUS_RING}`}
                       />
-                    </div>
+                    </Field>
 
                     <div className="mt-5">
                       <div className="flex items-center justify-between">
-                        <span className="font-sans text-[13px] font-semibold text-[#5F4D3E]">
+                        <span className="font-sans text-[13px] font-semibold text-ink-muted">
                           Portrait Medallion
                         </span>
-                        <span className="font-display text-xs text-[#713D46]">
+                        <span className="font-display text-xs text-burgundy">
                           {activePreset.name}
                         </span>
                       </div>
-                      <div
-                        className="mt-3 grid grid-cols-6 gap-2.5 sm:gap-3"
-                        role="radiogroup"
-                        aria-label="Choose portrait"
-                      >
-                        {AVATAR_PRESETS.map((preset) => {
-                          const selected = avatarId === preset.id;
-                          return (
-                            <button
-                              key={preset.id}
-                              type="button"
-                              onClick={() => {
-                                setAvatarId(preset.id);
-                                playSound('cardSelect');
-                              }}
-                              title={preset.name}
-                              aria-label={preset.name}
-                              aria-checked={selected}
-                              role="radio"
-                              className={`flex items-center justify-center rounded-full p-0.5 transition-transform cursor-pointer ${FOCUS_RING} ${
-                                selected
-                                  ? 'scale-110 ring-2 ring-[#713D46] ring-offset-2 ring-offset-[#F0E5CF]'
-                                  : 'opacity-85 hover:opacity-100 hover:scale-105'
-                              }`}
-                            >
-                              <AvatarBadge avatarId={preset.id} name={preset.name} size="md" />
-                            </button>
-                          );
-                        })}
-                      </div>
+                      <AvatarPicker
+                        value={avatarId}
+                        onChange={setAvatarId}
+                        size="md"
+                        className="mt-3 gap-2.5 sm:gap-3"
+                      />
                     </div>
                   </div>
 
-                  <p className="font-display text-sm text-[#5F4D3E] border-t border-[#C6A76C]/50 pt-4 leading-relaxed">
+                  <p className="font-display text-sm text-ink-muted border-t border-gold-border/50 pt-4 leading-relaxed">
                     Plays with 3 players (2-decoy mode) or 4–12 companions on classic storybook
                     rules. Share one invite link and start immediately.
                   </p>
@@ -603,11 +571,11 @@ export default function HomePage() {
 
                 <div className="lg:col-span-6 flex flex-col justify-between">
                   <div>
-                    <span className="font-fantasy text-xs font-bold uppercase tracking-[0.18em] text-[#713D46]">
+                    <span className="font-fantasy text-xs font-bold uppercase tracking-[0.18em] text-burgundy">
                       II. Open or Enter a Table
                     </span>
 
-                    <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl border border-[#C6A76C]/70 bg-[#D8C5A5]/50 p-1">
+                    <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-xl border border-gold-border/70 bg-aged-paper/50 p-1">
                       <button
                         type="button"
                         onClick={() => {
@@ -616,11 +584,11 @@ export default function HomePage() {
                         }}
                         className={`flex min-h-[44px] items-center justify-center gap-2 rounded-lg py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${FOCUS_RING} ${
                           activeTab === 'create'
-                            ? 'bg-gradient-to-b from-[#202A46] to-[#172B27] text-[#F8F0DF] border border-[#D4BA82]/60 shadow-sm'
-                            : 'text-[#5F4D3E] hover:text-[#172B27]'
+                            ? 'bg-gradient-to-b from-midnight-blue to-forest text-parchment-light border border-gold-light/60 shadow-sm'
+                            : 'text-ink-muted hover:text-forest'
                         }`}
                       >
-                        <Plus className="h-4 w-4 text-[#EBD191]" strokeWidth={1.7} />
+                        <Plus className="h-4 w-4 text-gold-bright" strokeWidth={1.7} />
                         New table
                       </button>
                       <button
@@ -631,11 +599,11 @@ export default function HomePage() {
                         }}
                         className={`flex min-h-[44px] items-center justify-center gap-2 rounded-lg py-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer ${FOCUS_RING} ${
                           activeTab === 'join'
-                            ? 'bg-gradient-to-b from-[#202A46] to-[#172B27] text-[#F8F0DF] border border-[#D4BA82]/60 shadow-sm'
-                            : 'text-[#5F4D3E] hover:text-[#172B27]'
+                            ? 'bg-gradient-to-b from-midnight-blue to-forest text-parchment-light border border-gold-light/60 shadow-sm'
+                            : 'text-ink-muted hover:text-forest'
                         }`}
                       >
-                        <DoorOpen className="h-4 w-4 text-[#EBD191]" strokeWidth={1.7} />
+                        <DoorOpen className="h-4 w-4 text-gold-bright" strokeWidth={1.7} />
                         Join by code
                       </button>
                     </div>
@@ -652,7 +620,7 @@ export default function HomePage() {
                     {formError && (
                       <div
                         role="alert"
-                        className="mt-4 rounded-xl border border-[#713D46]/50 bg-[#713D46]/12 px-4 py-2.5 text-sm font-medium text-[#50242D]"
+                        className="mt-4 rounded-xl border border-burgundy/50 bg-burgundy/12 px-4 py-2.5 text-sm font-medium text-burgundy-deep"
                       >
                         {formError}
                       </div>
@@ -660,26 +628,20 @@ export default function HomePage() {
 
                     {activeTab === 'create' ? (
                       <form onSubmit={handleCreateRoom} className="mt-5 space-y-4">
-                        <div>
-                          <label
-                            htmlFor="create-room-name"
-                            className="block font-sans text-[13px] font-semibold text-[#5F4D3E]"
-                          >
-                            Table name
-                          </label>
-                          <input
+                        <Field id="create-room-name" label="Table name" labelVariant="sans">
+                          <Input
                             id="create-room-name"
                             type="text"
                             maxLength={ROOM_NAME_MAX_LENGTH}
                             value={roomName}
                             onChange={(e) => setRoomName(e.target.value)}
-                            className={`mt-1.5 w-full rounded-xl border border-[#B69A62]/75 bg-[#FFFBF2] px-4 py-2.5 font-sans text-sm font-semibold text-[#2E221A] focus:border-[#713D46] ${FOCUS_RING}`}
+                            className={`mt-1.5 py-2.5 font-sans text-sm ${FOCUS_RING}`}
                           />
-                        </div>
+                        </Field>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div>
-                            <span className="block font-sans text-[13px] font-semibold text-[#5F4D3E]">
+                            <span className="block font-sans text-[13px] font-semibold text-ink-muted">
                               Visibility
                             </span>
                             <div className="mt-1.5 grid grid-cols-2 gap-1.5">
@@ -688,11 +650,11 @@ export default function HomePage() {
                                 onClick={() => setVisibility('public')}
                                 className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition-all cursor-pointer ${FOCUS_RING} ${
                                   visibility === 'public'
-                                    ? 'border-[#202A46] bg-[#202A46] text-[#F8F0DF] shadow-xs'
-                                    : 'border-[#C6A76C]/60 bg-[#FFFBF2] text-[#5F4D3E] hover:border-[#B69A62]'
+                                    ? 'border-midnight-blue bg-midnight-blue text-parchment-light shadow-xs'
+                                    : 'border-gold-border/60 bg-paper text-ink-muted hover:border-gold'
                                 }`}
                               >
-                                <Globe className="h-3.5 w-3.5 text-[#EBD191]" strokeWidth={1.6} />
+                                <Globe className="h-3.5 w-3.5 text-gold-bright" strokeWidth={1.6} />
                                 Public
                               </button>
                               <button
@@ -700,11 +662,11 @@ export default function HomePage() {
                                 onClick={() => setVisibility('private')}
                                 className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition-all cursor-pointer ${FOCUS_RING} ${
                                   visibility === 'private'
-                                    ? 'border-[#713D46] bg-[#713D46] text-[#F8F0DF] shadow-xs'
-                                    : 'border-[#C6A76C]/60 bg-[#FFFBF2] text-[#5F4D3E] hover:border-[#B69A62]'
+                                    ? 'border-burgundy bg-burgundy text-parchment-light shadow-xs'
+                                    : 'border-gold-border/60 bg-paper text-ink-muted hover:border-gold'
                                 }`}
                               >
-                                <Lock className="h-3.5 w-3.5 text-[#EBD191]" strokeWidth={1.6} />
+                                <Lock className="h-3.5 w-3.5 text-gold-bright" strokeWidth={1.6} />
                                 Private
                               </button>
                             </div>
@@ -713,10 +675,10 @@ export default function HomePage() {
                           <div>
                             <label
                               htmlFor="create-max-players"
-                              className="flex items-center justify-between font-sans text-[13px] font-semibold text-[#5F4D3E]"
+                              className="flex items-center justify-between font-sans text-[13px] font-semibold text-ink-muted"
                             >
                               <span>Seats</span>
-                              <span className="font-sans text-[13px] font-bold tabular-nums text-[#172B27]">
+                              <span className="font-sans text-[13px] font-bold tabular-nums text-forest">
                                 {maxPlayers} players
                               </span>
                             </label>
@@ -727,13 +689,13 @@ export default function HomePage() {
                               max={getMaxPlayersCap(isPremium)}
                               value={maxPlayers}
                               onChange={(e) => setMaxPlayers(Number(e.target.value))}
-                              className={`mt-3.5 w-full accent-[#713D46] cursor-pointer ${FOCUS_RING}`}
+                              className={`mt-3.5 w-full accent-burgundy cursor-pointer ${FOCUS_RING}`}
                             />
                           </div>
                         </div>
 
                         <div>
-                          <span className="block font-sans text-[13px] font-semibold text-[#5F4D3E]">
+                          <span className="block font-sans text-[13px] font-semibold text-ink-muted">
                             Points to win
                           </span>
                           <div className="mt-1.5 grid grid-cols-4 gap-2">
@@ -746,8 +708,8 @@ export default function HomePage() {
                                   onClick={() => setWinningScore(score)}
                                   className={`min-h-[42px] rounded-xl border text-xs sm:text-sm font-semibold tabular-nums transition-all cursor-pointer ${FOCUS_RING} ${
                                     active
-                                      ? 'border-[#D4BA82] bg-[#172B27] text-[#EBD191] shadow-xs'
-                                      : 'border-[#C6A76C]/60 bg-[#FFFBF2] text-[#5F4D3E] hover:border-[#B69A62]'
+                                      ? 'border-gold-light bg-forest text-gold-bright shadow-xs'
+                                      : 'border-gold-border/60 bg-paper text-ink-muted hover:border-gold'
                                   }`}
                                 >
                                   {score} pts
@@ -758,16 +720,19 @@ export default function HomePage() {
                         </div>
 
                         <div>
-                          <span className="block font-sans text-[13px] font-semibold text-[#5F4D3E]">
+                          <span className="block font-sans text-[13px] font-semibold text-ink-muted">
                             Deck
                           </span>
                           <div className="mt-1.5">
-                            <DeckPicker value={modes.deck} onChange={(deck) => setModes({ ...modes, deck })} />
+                            <DeckPicker
+                              value={modes.deck}
+                              onChange={(deck) => setModes({ ...modes, deck })}
+                            />
                           </div>
                         </div>
 
                         <div>
-                          <span className="block font-sans text-[13px] font-semibold text-[#5F4D3E]">
+                          <span className="block font-sans text-[13px] font-semibold text-ink-muted">
                             Modes
                           </span>
                           <div className="mt-1.5">
@@ -786,21 +751,15 @@ export default function HomePage() {
                               ? 'Lighting the lanterns...'
                               : 'Create table'}
                           <ArrowRight
-                            className={`h-4 w-4 ${isSubmitDisabled ? 'text-[#5F4D3E]/60' : 'text-[#F2DC9F]'}`}
+                            className={`h-4 w-4 ${isSubmitDisabled ? 'text-ink-muted/60' : 'text-gold-pale'}`}
                             strokeWidth={1.8}
                           />
                         </button>
                       </form>
                     ) : (
                       <form onSubmit={handleJoinRoom} className="mt-5 space-y-4">
-                        <div>
-                          <label
-                            htmlFor="join-room-code"
-                            className="block font-sans text-[13px] font-semibold text-[#5F4D3E]"
-                          >
-                            Invitation code
-                          </label>
-                          <input
+                        <Field id="join-room-code" label="Invitation code" labelVariant="sans">
+                          <Input
                             id="join-room-code"
                             type="text"
                             maxLength={ROOM_CODE_MAX_LENGTH}
@@ -809,12 +768,12 @@ export default function HomePage() {
                               setRoomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))
                             }
                             placeholder="e.g. LICK42"
-                            className={`mt-1.5 w-full rounded-xl border border-[#B69A62]/80 bg-[#FFFBF2] px-4 py-3.5 text-center font-code text-2xl font-bold tracking-widest text-[#172B27] placeholder:font-sans placeholder:text-base placeholder:tracking-normal placeholder:font-normal placeholder:text-[#5F4D3E] focus:border-[#713D46] ${FOCUS_RING}`}
+                            className={`mt-1.5 border-gold/80 py-3.5 text-center font-code text-2xl font-bold tracking-widest text-forest placeholder:font-sans placeholder:text-base placeholder:tracking-normal placeholder:font-normal ${FOCUS_RING}`}
                           />
-                          <p className="mt-2 font-sans text-sm text-[#5F4D3E]">
+                          <p className="mt-2 font-sans text-sm text-ink-muted">
                             Ask your host for the 6-character code or open their invite link.
                           </p>
-                        </div>
+                        </Field>
 
                         <button
                           type="submit"
@@ -827,7 +786,7 @@ export default function HomePage() {
                               ? 'Entering clearing...'
                               : 'Join table'}
                           <ArrowRight
-                            className={`h-4 w-4 ${isSubmitDisabled ? 'text-[#5F4D3E]/60' : 'text-[#F2DC9F]'}`}
+                            className={`h-4 w-4 ${isSubmitDisabled ? 'text-ink-muted/60' : 'text-gold-pale'}`}
                             strokeWidth={1.8}
                           />
                         </button>
@@ -835,14 +794,14 @@ export default function HomePage() {
                     )}
                   </div>
 
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#C6A76C]/50 pt-4 text-xs text-[#5F4D3E]">
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-gold-border/50 pt-4 text-xs text-ink-muted">
                     <span className="inline-flex items-center gap-1.5 font-semibold">
-                      <Users className="h-3.5 w-3.5 text-[#713D46]" strokeWidth={1.7} />
+                      <Users className="h-3.5 w-3.5 text-burgundy" strokeWidth={1.7} />
                       {MIN_PLAYERS}–{MAX_PLAYERS} players per table
                     </span>
                     <Link
                       href="/rooms"
-                      className={`inline-flex items-center gap-1 rounded font-semibold text-[#172B27] hover:text-[#713D46] transition-colors ${FOCUS_RING}`}
+                      className={`inline-flex items-center gap-1 rounded font-semibold text-forest hover:text-burgundy transition-colors ${FOCUS_RING}`}
                     >
                       Browse public tables
                       <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.7} />
@@ -855,14 +814,13 @@ export default function HomePage() {
         </section>
 
         <section className="below-fold-section surface-forest relative overflow-hidden px-4 sm:px-6 lg:px-8 py-16 sm:py-22">
-
           <div className="relative z-10 mx-auto max-w-6xl">
             <div className="text-center">
               <ChapterDivider label="Chapter II · How the Magic Unfolds" tone="dark" />
-              <h2 className="mt-3 font-fantasy text-3xl sm:text-4xl font-bold text-[#FFF8E8] text-shadow-realm">
+              <h2 className="mt-3 font-fantasy text-3xl sm:text-4xl font-bold text-cream text-shadow-realm">
                 Three Acts of Every Round
               </h2>
-              <p className="mx-auto mt-2.5 max-w-xl font-display text-base sm:text-lg text-[#D8C5A5]">
+              <p className="mx-auto mt-2.5 max-w-xl font-display text-base sm:text-lg text-moonlight">
                 Every turn is a miniature fairytale woven from intuition, bluff, and painted wonder
               </p>
             </div>
@@ -873,7 +831,7 @@ export default function HomePage() {
                   key={step.numeral}
                   className="group overflow-hidden flex flex-col transition-transform duration-300 hover:-translate-y-1"
                 >
-                  <div className="relative h-44 overflow-hidden border-b border-[#D4BA82]/35">
+                  <div className="relative h-44 overflow-hidden border-b border-gold-light/35">
                     <img
                       src={step.image}
                       alt={step.realmTag}
@@ -886,21 +844,19 @@ export default function HomePage() {
                     />
                     <div
                       aria-hidden="true"
-                      className="absolute inset-0 bg-gradient-to-t from-[#131A2F] via-[#131A2F]/25 to-transparent"
+                      className="absolute inset-0 bg-gradient-to-t from-midnight-deep via-midnight-deep/25 to-transparent"
                     />
-                    <span className="absolute top-3 left-3 rounded-full border border-[#EBD191]/55 bg-[#131A2F]/82 backdrop-blur-xs px-3 py-0.5 font-fantasy text-[11px] font-semibold tracking-[0.14em] text-[#EBD191]">
+                    <span className="absolute top-3 left-3 rounded-full border border-gold-bright/55 bg-midnight-deep/82 backdrop-blur-xs px-3 py-0.5 font-fantasy text-[11px] font-semibold tracking-[0.14em] text-gold-bright">
                       {step.numeral} {step.chapter}
                     </span>
-                    <span className="absolute bottom-2.5 right-3 font-display text-xs text-[#F8F0DF]/85 text-shadow-realm">
+                    <span className="absolute bottom-2.5 right-3 font-display text-xs text-parchment-light/85 text-shadow-realm">
                       {step.realmTag}
                     </span>
                   </div>
 
                   <div className="p-5 sm:p-6 flex-1 flex flex-col">
-                    <h3 className="font-display text-xl font-semibold text-[#FFF8E8]">
-                      {step.title}
-                    </h3>
-                    <p className="mt-2.5 font-sans text-sm sm:text-[15px] leading-relaxed text-[#D8C5A5]/92">
+                    <h3 className="font-display text-xl font-semibold text-cream">{step.title}</h3>
+                    <p className="mt-2.5 font-sans text-sm sm:text-[15px] leading-relaxed text-moonlight/92">
                       {step.body}
                     </p>
                   </div>
@@ -915,15 +871,15 @@ export default function HomePage() {
             <div>
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
                 <div>
-                  <p className="font-fantasy text-xs font-semibold uppercase tracking-[0.2em] text-[#EBD191]">
+                  <p className="font-fantasy text-xs font-semibold uppercase tracking-[0.2em] text-gold-bright">
                     From the {CARD_COUNT}-Card Illuminated Deck
                   </p>
-                  <h3 className="mt-1.5 font-display text-2xl sm:text-3xl font-semibold text-[#FFF8E8]">
+                  <h3 className="mt-1.5 font-display text-2xl sm:text-3xl font-semibold text-cream">
                     Artefacts Waiting Inside the Deck
                   </h3>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="font-display text-sm text-[#D8C5A5]">
+                  <span className="font-display text-sm text-moonlight">
                     Every match deals a brand-new fable
                   </span>
                 </div>
@@ -935,7 +891,7 @@ export default function HomePage() {
                   const localFallbackSrc = getLocalCardFallbackUrl(plate.id, 'thumbnail');
                   return (
                     <figure key={plate.id} className="group flex flex-col items-center">
-                      <div className="relative w-full aspect-[2/3] overflow-hidden rounded-[16px] border border-[#D4BA82]/55 bg-[#131A2F] shadow-card transition-all duration-300 group-hover:-translate-y-1.5 group-hover:border-[#F2DC9F] group-hover:shadow-card-hover">
+                      <div className="relative w-full aspect-[2/3] overflow-hidden rounded-[16px] border border-gold-light/55 bg-midnight-deep shadow-card transition-all duration-300 group-hover:-translate-y-1.5 group-hover:border-gold-pale group-hover:shadow-card-hover">
                         <img
                           src={thumbSrc}
                           alt={`Storybook gallery ${plate.caption}`}
@@ -966,7 +922,7 @@ export default function HomePage() {
                           draggable={false}
                         />
                       </div>
-                      <figcaption className="mt-2 font-fantasy text-xs tracking-[0.12em] text-[#EBD191]/90">
+                      <figcaption className="mt-2 font-fantasy text-xs tracking-[0.12em] text-gold-bright/90">
                         {plate.caption}
                       </figcaption>
                     </figure>
@@ -986,37 +942,42 @@ export default function HomePage() {
                     height={1200}
                     loading="lazy"
                     decoding="async"
-                    className="h-28 sm:h-32 w-auto rounded-xl border border-[#EBD191]/60 shadow-card shrink-0 -rotate-3"
+                    className="h-28 sm:h-32 w-auto rounded-xl border border-gold-bright/60 shadow-card shrink-0 -rotate-3"
                     draggable={false}
                   />
                   <div>
-                    <span className="font-fantasy text-[11px] uppercase tracking-[0.2em] text-[#EBD191]">
+                    <span className="font-fantasy text-[11px] uppercase tracking-[0.2em] text-gold-bright">
                       Ready to Enter the Clearing?
                     </span>
-                    <h3 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-[#FFF8E8]">
+                    <h3 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-cream">
                       Deal the first hand tonight
                     </h3>
-                    <p className="mt-1.5 max-w-lg font-sans text-sm text-[#D8C5A5] leading-relaxed">
-                      Zero downloads, instant invite links, and {CARD_COUNT} original fairytale cards synced
-                      in real time across desktop and mobile.
+                    <p className="mt-1.5 max-w-lg font-sans text-sm text-moonlight leading-relaxed">
+                      Zero downloads, instant invite links, and {CARD_COUNT} original fairytale
+                      cards synced in real time across desktop and mobile.
                     </p>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 shrink-0">
-                  <button
-                    type="button"
+                  <Button
+                    variant="wax"
+                    size="lg"
                     onClick={() => scrollToGateway('create')}
-                    className={`wax-seal-btn inline-flex min-h-[46px] items-center gap-2 rounded-full px-6 py-3 text-sm font-bold cursor-pointer ${FOCUS_RING}`}
+                    className={FOCUS_RING}
                   >
                     Open a Table
-                    <ArrowRight className="h-4 w-4 text-[#EBD191]" />
-                  </button>
+                    <ArrowRight className="h-4 w-4 text-gold-bright" />
+                  </Button>
                   <Link
                     href="/rooms"
-                    className={`realm-pill-btn inline-flex min-h-[46px] items-center gap-2 rounded-full px-5 py-3 text-sm font-semibold ${FOCUS_RING}`}
+                    className={buttonClasses({
+                      variant: 'pill',
+                      size: 'lg',
+                      className: `px-5 ${FOCUS_RING}`,
+                    })}
                   >
-                    <Compass className="h-4 w-4 text-[#EBD191]" />
+                    <Compass className="h-4 w-4 text-gold-bright" />
                     Public Rooms
                   </Link>
                 </div>
@@ -1025,7 +986,7 @@ export default function HomePage() {
           </div>
         </section>
         <AdSlot className="relative z-10 mx-auto max-w-5xl px-4 pb-10" />
-      </PageTurnShell>
+      </div>
 
       <HowToPlayModal open={howToOpen} onClose={() => setHowToOpen(false)} />
     </>

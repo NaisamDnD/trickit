@@ -94,31 +94,31 @@ export default function RootLayout({
       lang="en"
       className={`${cinzel.variable} ${fraunces.variable} ${manrope.variable}`}
     >
-      <body className="antialiased min-h-viewport flex flex-col bg-[#0D1B18] text-[#F0E5CF]">
+      <body className="antialiased min-h-viewport flex flex-col bg-forest-deep text-parchment">
         <Providers>
           <Navbar />
           <main className="flex-1 flex flex-col">{children}</main>
-          <footer className="relative z-10 border-t border-[#D4BA82]/20 bg-[#0A1513]/92 px-safe-inset">
-            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4 text-xs text-[#D8C5A5] sm:px-6 lg:px-8">
-              <span className="font-fantasy tracking-[0.14em] uppercase text-[#EBD191]">
+          <footer className="relative z-10 border-t border-gold-light/20 bg-[#0A1513]/92 px-safe-inset">
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4 text-xs text-moonlight sm:px-6 lg:px-8">
+              <span className="font-fantasy tracking-[0.14em] uppercase text-gold-bright">
                 Trick It · Realm of Whispered Tales
               </span>
               <nav aria-label="Footer" className="flex items-center gap-4">
                 <Link
                   href="/rooms"
-                  className="hover:text-[#FFF8E8] transition-colors underline-offset-4 hover:underline"
+                  className="hover:text-cream transition-colors underline-offset-4 hover:underline"
                 >
                   Public Rooms
                 </Link>
                 <Link
                   href="/settings"
-                  className="hover:text-[#FFF8E8] transition-colors underline-offset-4 hover:underline"
+                  className="hover:text-cream transition-colors underline-offset-4 hover:underline"
                 >
                   Settings
                 </Link>
                 <Link
                   href="/privacy"
-                  className="hover:text-[#FFF8E8] transition-colors underline-offset-4 hover:underline"
+                  className="hover:text-cream transition-colors underline-offset-4 hover:underline"
                 >
                   Privacy
                 </Link>

@@ -15,10 +15,10 @@ const DECK_HINTS: Record<DeckId, string> = {
 };
 
 function optionClass(on: boolean): string {
-  return `min-h-[42px] rounded-xl border px-2 py-1.5 text-xs sm:text-sm font-semibold transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#713D46] ${
+  return `min-h-[42px] rounded-xl border px-2 py-1.5 text-xs sm:text-sm font-semibold transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy ${
     on
-      ? 'border-[#D4BA82] bg-[#172B27] text-[#EBD191] shadow-xs'
-      : 'border-[#C6A76C]/60 bg-[#FFFBF2] text-[#5F4D3E] hover:border-[#B69A62]'
+      ? 'border-gold-light bg-forest text-gold-bright shadow-xs'
+      : 'border-gold-border/60 bg-paper text-ink-muted hover:border-gold'
   }`;
 }
 

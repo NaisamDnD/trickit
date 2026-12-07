@@ -15,7 +15,7 @@ export function EmptyState({ title, description, action, icon }: EmptyStateProps
     <ParchmentSheet ornate className="px-6 py-10 sm:py-12 text-center">
       <div className="flex flex-col items-center justify-center">
         {icon ? (
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#B69A62]/65 bg-[#172B27] text-[#EBD191] shadow-md">
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-gold/65 bg-forest text-gold-bright shadow-md">
             {icon}
           </div>
         ) : (
@@ -31,8 +31,8 @@ export function EmptyState({ title, description, action, icon }: EmptyStateProps
 
         <ChapterDivider tone="light" className="w-48 mb-3" />
 
-        <h3 className="font-fantasy text-xl sm:text-2xl font-bold text-[#172B27]">{title}</h3>
-        <p className="mt-2 max-w-md font-display text-base sm:text-lg text-[#5F4D3E] leading-relaxed">
+        <h3 className="font-fantasy text-xl sm:text-2xl font-bold text-forest">{title}</h3>
+        <p className="mt-2 max-w-md font-display text-base sm:text-lg text-ink-muted leading-relaxed">
           {description}
         </p>
         {action && <div className="mt-6">{action}</div>}

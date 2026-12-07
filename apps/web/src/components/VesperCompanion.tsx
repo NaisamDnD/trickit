@@ -127,16 +127,16 @@ export function VesperCompanion({ gameState }: { gameState: SanitizedGameState |
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: reducedMotion ? 0.1 : 0.3 }}
-            className="surface-parchment relative rounded-2xl border border-[#B69A62]/80 py-2 pl-3 pr-8 shadow-[0_8px_20px_rgba(5,10,18,0.45)]"
+            className="surface-parchment relative rounded-2xl border border-gold/80 py-2 pl-3 pr-8 shadow-[0_8px_20px_rgba(5,10,18,0.45)]"
           >
-            <p className="font-display italic leading-snug text-[13px] sm:text-[14px] text-[#2E221A]">
+            <p className="font-display italic leading-snug text-[13px] sm:text-[14px] text-ink">
               {state.message}
             </p>
             <button
               type="button"
               onClick={dismiss}
               aria-label="Dismiss Vesper's message"
-              className="absolute right-1.5 top-1.5 rounded-full p-1 text-[#5F4D3E] hover:bg-[#B69A62]/20 cursor-pointer"
+              className="absolute right-1.5 top-1.5 rounded-full p-1 text-ink-muted hover:bg-gold/20 cursor-pointer"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>

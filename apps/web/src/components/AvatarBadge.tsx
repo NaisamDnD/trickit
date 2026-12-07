@@ -25,10 +25,6 @@ interface AvatarBadgeProps {
   isPremium?: boolean;
   isConnected?: boolean;
   showStatusDot?: boolean;
-  /** Optional alias for isConnected */
-  isOnline?: boolean;
-  /** Optional alias for showStatusDot */
-  showStatus?: boolean;
   className?: string;
 }
 
@@ -263,34 +259,30 @@ export function AvatarBadge({
   isHost = false,
   isStoryteller = false,
   isPremium = false,
-  isConnected,
-  showStatusDot,
-  isOnline,
-  showStatus,
+  isConnected = true,
+  showStatusDot = false,
   className = '',
 }: AvatarBadgeProps) {
   const preset = getAvatarPreset(avatarId);
-  const connected = isConnected ?? isOnline ?? true;
-  const showDot = showStatusDot ?? showStatus ?? false;
 
   return (
     <div
       className={`relative inline-flex shrink-0 items-center justify-center rounded-full border-2 select-none transition-transform ${SIZE_CLASSES[size]} ${
         isStoryteller
-          ? 'border-[#D4BA82] ring-2 ring-[#B69A62]/45'
+          ? 'border-gold-light ring-2 ring-gold/45'
           : isPremium
             ? 'border-[#E9C46A] shadow-[0_0_0_2px_rgba(233,196,106,0.45)]'
-            : 'border-[#B69A62]/70 shadow-sm'
-      } ${!connected ? 'opacity-60 grayscale' : ''} ${className}`}
+            : 'border-gold/70 shadow-sm'
+      } ${!isConnected ? 'opacity-60 grayscale' : ''} ${className}`}
       title={`${name ? `${name} (${preset.name})` : preset.name}${isPremium ? ' · Premium' : ''}`}
     >
-      <div className="h-full w-full overflow-hidden rounded-full bg-[#172B27]">
+      <div className="h-full w-full overflow-hidden rounded-full bg-forest">
         <StorybookPortrait id={preset.id} />
       </div>
 
       {isHost && (
         <span
-          className="absolute -top-1.5 -right-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#D4BA82]/70 bg-[#172B27] text-[#D4BA82] shadow-sm"
+          className="absolute -top-1.5 -right-1 flex h-4 w-4 items-center justify-center rounded-full border border-gold-light/70 bg-forest text-gold-light shadow-sm"
           title="Room Host"
         >
           <Crown className="h-2.5 w-2.5" strokeWidth={1.5} />
@@ -299,21 +291,21 @@ export function AvatarBadge({
 
       {isStoryteller && (
         <span
-          className="absolute -top-1.5 -left-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#F7EFE0]/70 bg-[#B69A62] text-[#172B27] shadow-sm"
+          className="absolute -top-1.5 -left-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#F7EFE0]/70 bg-gold text-forest shadow-sm"
           title="Storyteller"
         >
           <Sparkles className="h-2.5 w-2.5" strokeWidth={1.5} />
         </span>
       )}
 
-      {showDot && (
+      {showStatusDot && (
         <span
-          className={`absolute -bottom-0.5 -right-0.5 flex h-3 w-3 items-center justify-center rounded-full border-2 border-[#172B27] ${
-            connected ? 'bg-[#4E9F7E]' : 'bg-[#713D46]'
+          className={`absolute -bottom-0.5 -right-0.5 flex h-3 w-3 items-center justify-center rounded-full border-2 border-forest ${
+            isConnected ? 'bg-[#4E9F7E]' : 'bg-burgundy'
           }`}
-          title={connected ? 'Online' : 'Disconnected'}
+          title={isConnected ? 'Online' : 'Disconnected'}
         >
-          {!connected && <WifiOff className="h-2 w-2 text-[#F0E5CF]" strokeWidth={1.5} />}
+          {!isConnected && <WifiOff className="h-2 w-2 text-parchment" strokeWidth={1.5} />}
         </span>
       )}
     </div>

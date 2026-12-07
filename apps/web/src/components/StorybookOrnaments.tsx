@@ -2,7 +2,7 @@
 
 import React from 'react';
 
-export interface BotanicalCornerProps {
+interface BotanicalCornerProps {
   position: 'tl' | 'tr' | 'bl' | 'br';
   className?: string;
 }
@@ -14,13 +14,13 @@ const CORNER_POSITION_CLASSES: Record<BotanicalCornerProps['position'], string> 
   br: 'bottom-2 right-2 -scale-x-100 -scale-y-100',
 };
 
-export function BotanicalCorner({ position, className = '' }: BotanicalCornerProps) {
+function BotanicalCorner({ position, className = '' }: BotanicalCornerProps) {
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 48 48"
       fill="none"
-      className={`pointer-events-none absolute h-9 w-9 text-[#B69A62] ${CORNER_POSITION_CLASSES[position]} ${className}`}
+      className={`pointer-events-none absolute h-9 w-9 text-gold ${CORNER_POSITION_CLASSES[position]} ${className}`}
     >
       <path
         d="M4 38 C4 18 18 4 38 4"
@@ -56,7 +56,7 @@ export function BotanicalCorner({ position, className = '' }: BotanicalCornerPro
   );
 }
 
-export interface ChapterDividerProps {
+interface ChapterDividerProps {
   label?: string;
   tone?: 'light' | 'dark';
   serif?: boolean;
@@ -72,7 +72,7 @@ export function ChapterDivider({
   className = '',
 }: ChapterDividerProps) {
   const isLight = tone === 'light';
-  const textColor = isLight ? 'text-[#7A5B2C]' : 'text-[#EBD191]';
+  const textColor = isLight ? 'text-gold-ink' : 'text-gold-bright';
 
   if (!label) {
     return (
@@ -134,7 +134,7 @@ export function ChapterDivider({
   );
 }
 
-export interface WaxSealBadgeProps {
+interface WaxSealBadgeProps {
   children: React.ReactNode;
   tone?: 'burgundy' | 'gold' | 'forest' | 'midnight';
   className?: string;
@@ -145,27 +145,27 @@ const WAX_SEAL_TONES: Record<
   { bg: string; ring: string; text: string; shadow: string }
 > = {
   burgundy: {
-    bg: 'from-[#944D5A] via-[#713D46] to-[#50242D]',
-    ring: 'border-[#EBD191]/65',
-    text: 'text-[#F8F0DF]',
+    bg: 'from-[#944D5A] via-burgundy to-burgundy-deep',
+    ring: 'border-gold-bright/65',
+    text: 'text-parchment-light',
     shadow: 'shadow-[0_4px_14px_-2px_rgba(80,36,45,0.62)]',
   },
   gold: {
     bg: 'from-[#F1DB9E] via-[#CFAF6B] to-[#9B7E43]',
     ring: 'border-[#FFF9EB]/75',
-    text: 'text-[#172B27]',
+    text: 'text-forest',
     shadow: 'shadow-[0_4px_14px_-2px_rgba(155,126,67,0.52)]',
   },
   forest: {
-    bg: 'from-[#284740] via-[#172B27] to-[#0D1B18]',
-    ring: 'border-[#D4BA82]/60',
-    text: 'text-[#F0E5CF]',
+    bg: 'from-[#284740] via-forest to-forest-deep',
+    ring: 'border-gold-light/60',
+    text: 'text-parchment',
     shadow: 'shadow-[0_4px_14px_-2px_rgba(8,18,15,0.62)]',
   },
   midnight: {
-    bg: 'from-[#2D3B63] via-[#202A46] to-[#131A2F]',
-    ring: 'border-[#EBD191]/55',
-    text: 'text-[#F8F0DF]',
+    bg: 'from-[#2D3B63] via-midnight-blue to-midnight-deep',
+    ring: 'border-gold-bright/55',
+    text: 'text-parchment-light',
     shadow: 'shadow-[0_4px_14px_-2px_rgba(10,16,32,0.65)]',
   },
 };
@@ -190,57 +190,7 @@ export function WaxSealBadge({
   );
 }
 
-export interface WoodlandHorizonProps {
-  className?: string;
-}
-
-export function WoodlandHorizon({ className = '' }: WoodlandHorizonProps) {
-  return (
-    <div
-      aria-hidden="true"
-      className={`pointer-events-none absolute inset-x-0 bottom-0 overflow-hidden select-none ${className}`}
-    >
-      <svg
-        viewBox="0 0 1440 160"
-        preserveAspectRatio="none"
-        className="h-24 sm:h-32 w-full"
-        fill="none"
-      >
-        <path
-          d="M0 112 Q140 72 280 98 T580 86 T880 102 T1180 78 T1440 94 L1440 160 L0 160 Z"
-          fill="#0D1B18"
-          fillOpacity="0.45"
-        />
-        <path
-          d="M0 132 Q260 106 540 128 T1060 118 T1440 130 L1440 160 L0 160 Z"
-          fill="#0D1B18"
-          fillOpacity="0.92"
-        />
-      </svg>
-    </div>
-  );
-}
-
-export interface PageTurnShellProps {
-  children: React.ReactNode;
-  chapterKey?: string;
-  className?: string;
-}
-
-export function PageTurnShell({
-  children,
-  chapterKey,
-  className = '',
-}: PageTurnShellProps) {
-  // Render visible immediately on SSR/first paint (no opacity:0 gate delaying LCP).
-  return (
-    <div data-chapter={chapterKey} className={className}>
-      {children}
-    </div>
-  );
-}
-
-export interface ParchmentSheetProps {
+interface ParchmentSheetProps {
   children: React.ReactNode;
   className?: string;
   ornate?: boolean;
@@ -253,11 +203,11 @@ export function ParchmentSheet({
 }: ParchmentSheetProps) {
   return (
     <div
-      className={`surface-parchment relative rounded-2xl border border-[#C6A76C]/80 text-[#2E221A] shadow-[0_22px_50px_-14px_rgba(6,12,18,0.68),0_4px_12px_-2px_rgba(46,34,26,0.24)] ${className}`}
+      className={`surface-parchment relative rounded-2xl border border-gold-border/80 text-ink shadow-[0_22px_50px_-14px_rgba(6,12,18,0.68),0_4px_12px_-2px_rgba(46,34,26,0.24)] ${className}`}
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-[5px] rounded-[13px] border border-[#B69A62]/35"
+        className="pointer-events-none absolute inset-[5px] rounded-[13px] border border-gold/35"
       />
       {ornate && (
         <>
@@ -272,7 +222,7 @@ export function ParchmentSheet({
   );
 }
 
-export interface MidnightPanelProps {
+interface MidnightPanelProps {
   children: React.ReactNode;
   className?: string;
   ornate?: boolean;
@@ -287,10 +237,10 @@ export function MidnightPanel({
     <div className={`surface-midnight relative rounded-2xl ${className}`}>
       {ornate && (
         <>
-          <BotanicalCorner position="tl" className="text-[#EBD191]/75" />
-          <BotanicalCorner position="tr" className="text-[#EBD191]/75" />
-          <BotanicalCorner position="bl" className="text-[#EBD191]/75" />
-          <BotanicalCorner position="br" className="text-[#EBD191]/75" />
+          <BotanicalCorner position="tl" className="text-gold-bright/75" />
+          <BotanicalCorner position="tr" className="text-gold-bright/75" />
+          <BotanicalCorner position="bl" className="text-gold-bright/75" />
+          <BotanicalCorner position="br" className="text-gold-bright/75" />
         </>
       )}
       <div className="relative z-10">{children}</div>

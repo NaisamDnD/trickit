@@ -22,13 +22,11 @@ export interface ScoreboardPanelProps {
   winnerIds?: string[];
   teams?: Team[];
   variant?: 'sidebar' | 'featured';
-  /** Only one visible board instance should pass true so hop sounds never double */
+  /** Only one visible board instance should pass true so hop sounds never double. */
   playSounds?: boolean;
-  /** Disable hop animation on secondary boards when featured board is already animating */
+  /** Disable hop animation on secondary boards while the featured board animates. */
   disableAnimation?: boolean;
-  /** Live score transition captured by parent room page across phase mounts */
   liveRoundTransition?: LiveRoundTransition | null;
-  compact?: boolean;
 }
 
 export function ScoreboardPanel({
@@ -45,7 +43,6 @@ export function ScoreboardPanel({
   playSounds = false,
   disableAnimation = false,
   liveRoundTransition = null,
-  compact = false,
 }: ScoreboardPanelProps) {
   const [highlightedPlayerId, setHighlightedPlayerId] = useState<string | null>(null);
   const [rankChanges, setRankChanges] = useState<Record<string, number>>({});
@@ -68,26 +65,26 @@ export function ScoreboardPanel({
     <ParchmentSheet ornate={isFeatured} className={isFeatured ? 'p-4 sm:p-6' : 'p-3.5'}>
       <div className="flex items-center justify-between gap-2 pb-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#202A46] text-[#FFE592] border border-[#D4BA82]/65 shadow-xs">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-midnight-blue text-gold-glow border border-gold-light/65 shadow-xs">
             <Compass className="h-3.5 w-3.5" />
           </span>
           <div className="min-w-0">
             <h3
-              className={`font-fantasy font-bold text-[#2E221A] truncate ${
+              className={`font-fantasy font-bold text-ink truncate ${
                 isFeatured ? 'text-base sm:text-lg' : 'text-sm'
               }`}
             >
               Lantern Trail
             </h3>
             {isFeatured && (
-              <p className="font-display text-xs text-[#5F4D3E]">
+              <p className="font-display text-xs text-ink-muted">
                 Follow every traveler&apos;s journey to the Observatory Tower
               </p>
             )}
           </div>
         </div>
 
-        <span className="font-code text-[11px] font-bold text-[#5F4D3E] rounded-full bg-[#FFFBF2] border border-[#C6A76C]/70 px-2.5 py-0.5 whitespace-nowrap shrink-0">
+        <span className="font-code text-[11px] font-bold text-ink-muted rounded-full bg-paper border border-gold-border/70 px-2.5 py-0.5 whitespace-nowrap shrink-0">
           {goalLabel}
         </span>
       </div>
@@ -103,9 +100,9 @@ export function ScoreboardPanel({
                 key={team.playerIds.join()}
                 className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs ${
                   team.playerIds.includes(myPlayerId)
-                    ? 'border-[#713D46]/60 bg-[#FFF3E0] font-bold'
-                    : 'border-[#C6A76C]/60 bg-[#FFFBF2]'
-                } text-[#2E221A]`}
+                    ? 'border-burgundy/60 bg-[#FFF3E0] font-bold'
+                    : 'border-gold-border/60 bg-paper'
+                } text-ink`}
               >
                 <span className="truncate">{team.playerIds.map(nameOf).join(' & ')}</span>
                 <span className="font-code font-bold tabular-nums">{team.score}</span>
@@ -147,7 +144,6 @@ export function ScoreboardPanel({
               rankChanges={rankChanges}
               highlightedPlayerId={highlightedPlayerId}
               onHighlightPlayer={setHighlightedPlayerId}
-              compact={compact}
             />
           </div>
         </div>
@@ -183,7 +179,6 @@ export function ScoreboardPanel({
             rankChanges={rankChanges}
             highlightedPlayerId={highlightedPlayerId}
             onHighlightPlayer={setHighlightedPlayerId}
-            compact={compact}
           />
         </div>
       )}

@@ -7,22 +7,32 @@
   --color-forest-light: var(--forest-light);
   --color-midnight-blue: var(--midnight-blue);
   --color-midnight-deep: var(--midnight-deep);
+  --color-night: var(--night);
+  --color-night-scrim: var(--night-scrim);
   --color-parchment: var(--parchment);
   --color-parchment-light: var(--parchment-light);
+  --color-paper: var(--paper);
+  --color-cream: var(--cream);
   --color-ivory: var(--ivory);
   --color-aged-paper: var(--aged-paper);
+  --color-moonlight: var(--moonlight);
+  --color-cream-muted: var(--cream-muted);
   --color-gold: var(--gold);
+  --color-gold-border: var(--gold-border);
   --color-gold-light: var(--gold-light);
   --color-gold-bright: var(--gold-bright);
+  --color-gold-pale: var(--gold-pale);
+  --color-gold-glow: var(--gold-glow);
+  --color-gold-ink: var(--gold-ink);
   --color-burgundy: var(--burgundy);
   --color-burgundy-deep: var(--burgundy-deep);
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
+  --color-firefly: var(--firefly);
+  --color-enchanted-teal: var(--enchanted-teal);
 
   --font-fantasy: var(--font-fantasy), "Cinzel", Georgia, serif;
   --font-display: var(--font-display), "Fraunces", Georgia, "Times New Roman", serif;
-  --font-literary: var(--font-display), "Fraunces", Georgia, "Times New Roman", serif;
-  --font-serif: var(--font-display), "Fraunces", Georgia, "Times New Roman", serif;
   --font-sans: var(--font-sans), "Manrope", system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
@@ -34,13 +44,23 @@
   --forest-light: #243D32;
   --midnight-blue: #202A46;
   --midnight-deep: #131A2F;
+  --night: #0E1824;
+  --night-scrim: #080F18;
   --parchment: #F0E5CF;
   --parchment-light: #F8F0DF;
+  --paper: #FFFBF2;
+  --cream: #FFF8E8;
   --ivory: #F8F0DF;
   --aged-paper: #D8C5A5;
+  --moonlight: #D8C5A5;
+  --cream-muted: #E6D6BC;
   --gold: #B69A62;
+  --gold-border: #C6A76C;
   --gold-light: #D4BA82;
   --gold-bright: #EBD191;
+  --gold-pale: #F2DC9F;
+  --gold-glow: #FFE592;
+  --gold-ink: #7A5B2C;
   --burgundy: #713D46;
   --burgundy-deep: #50242D;
   --ink: #2E221A;
@@ -59,8 +79,6 @@
   --shadow-panel: 0 20px 48px -14px rgba(6, 12, 16, 0.65), 0 4px 14px -2px rgba(6, 12, 16, 0.35);
 
   --ease-card: cubic-bezier(0.22, 1, 0.36, 1);
-  --duration-deal: 380ms;
-  --duration-flip: 480ms;
 }
 
 html[data-high-contrast="true"] {
@@ -69,93 +87,36 @@ html[data-high-contrast="true"] {
   --forest-deep: #040B0A;
   --midnight-blue: #0D1529;
   --midnight-deep: #070C1A;
+  --night: #050A12;
+  --night-scrim: #04080E;
   --parchment: #FDF8EC;
   --parchment-light: #FFFFFF;
+  --paper: #FFFFFF;
+  --cream: #FFFFFF;
   --ivory: #FFFFFF;
   --aged-paper: #8F764D;
+  --moonlight: #FAF3E6;
+  --cream-muted: #FAF3E6;
   --gold: #8A692C;
+  --gold-border: #6E5222;
   --gold-light: #F2D78E;
   --gold-bright: #FCE7A8;
+  --gold-pale: #FCE7A8;
+  --gold-glow: #FFF2B2;
+  --gold-ink: #4A3310;
   --burgundy: #521E28;
   --burgundy-deep: #360E16;
   --ink: #0E0906;
   --ink-muted: #2B1F16;
 }
 
-/* Override hard-coded Tailwind palette utilities under high contrast (F11) */
-html[data-high-contrast="true"] .text-\[\#5F4D3E\] {
-  color: var(--ink-muted);
-}
-
-html[data-high-contrast="true"] .text-\[\#2E221A\] {
-  color: var(--ink);
-}
-
-html[data-high-contrast="true"] .text-\[\#172B27\] {
-  color: var(--forest);
-}
-
-html[data-high-contrast="true"] .text-\[\#713D46\] {
-  color: var(--burgundy);
-}
-
-html[data-high-contrast="true"] .text-\[\#50242D\] {
-  color: var(--burgundy-deep);
-}
-
-html[data-high-contrast="true"] .text-\[\#7A5B2C\] {
-  color: #4A3310;
-}
-
-html[data-high-contrast="true"] .text-\[\#D8C5A5\],
-html[data-high-contrast="true"] .text-\[\#D8C5A5\]\/92,
-html[data-high-contrast="true"] .text-\[\#E6D6BC\] {
-  color: #FAF3E6;
-}
-
-html[data-high-contrast="true"] .text-\[\#EBD191\],
-html[data-high-contrast="true"] .text-\[\#EBD191\]\/90 {
-  color: var(--gold-bright);
-}
-
-html[data-high-contrast="true"] .text-\[\#F8F0DF\],
-html[data-high-contrast="true"] .text-\[\#FFF8E8\] {
-  color: #FFFFFF;
-}
-
-html[data-high-contrast="true"] .bg-\[\#FFFBF2\],
-html[data-high-contrast="true"] .bg-\[\#FFFBF2\]\/90 {
-  background-color: var(--parchment-light);
-}
-
-html[data-high-contrast="true"] .bg-\[\#F0E5CF\],
-html[data-high-contrast="true"] .bg-\[\#F8F0DF\]\/92 {
-  background-color: var(--parchment);
-}
-
-html[data-high-contrast="true"] .bg-\[\#202A46\],
-html[data-high-contrast="true"] .bg-\[\#202A46\]\/90 {
-  background-color: var(--midnight-blue);
-}
-
-html[data-high-contrast="true"] .bg-\[\#172B27\] {
-  background-color: var(--forest);
-}
-
-html[data-high-contrast="true"] .bg-\[\#0D1B18\] {
-  background-color: var(--forest-deep);
-}
-
-html[data-high-contrast="true"] .bg-\[\#131A2F\]\/85,
-html[data-high-contrast="true"] .bg-\[\#131A2F\]\/75 {
-  background-color: rgba(7, 12, 26, 0.96);
-}
-
 html[data-high-contrast="true"] .surface-parchment {
+  --gold: #6E5222;
+  --gold-border: #6E5222;
   background-color: var(--parchment);
   background-image: none;
   color: var(--ink);
-  border-color: #6E5222;
+  border-color: var(--gold-border);
 }
 
 html[data-high-contrast="true"] .surface-midnight {
@@ -164,16 +125,8 @@ html[data-high-contrast="true"] .surface-midnight {
   border-color: var(--gold-bright);
 }
 
-html[data-high-contrast="true"] .surface-parchment .border-\[\#B69A62\],
-html[data-high-contrast="true"] .surface-parchment .border-\[\#B69A62\]\/70,
-html[data-high-contrast="true"] .surface-parchment .border-\[\#B69A62\]\/75,
-html[data-high-contrast="true"] .surface-parchment .border-\[\#B69A62\]\/80,
-html[data-high-contrast="true"] .surface-parchment .border-\[\#C6A76C\]\/60,
-html[data-high-contrast="true"] .surface-parchment .border-\[\#C6A76C\]\/70 {
-  border-color: #6E5222;
-}
-
-html[data-high-contrast="true"] .placeholder\:text-\[\#5F4D3E\]::placeholder {
+html[data-high-contrast="true"] input::placeholder,
+html[data-high-contrast="true"] textarea::placeholder {
   color: var(--ink-muted);
   opacity: 1;
 }
@@ -200,7 +153,7 @@ body {
   position: relative;
 }
 
-/* Viewport height utilities with 100vh fallback before dvh (F14) */
+/* 100vh fallback for browsers without dvh support */
 .min-h-viewport {
   min-height: 100vh;
   min-height: 100dvh;
@@ -211,7 +164,7 @@ body {
   min-height: calc(100dvh - 4rem);
 }
 
-/* Defer rendering cost of below-the-fold home sections until scrolled near (F13) */
+/* Defer layout/paint of below-the-fold home sections until scrolled near */
 .below-fold-section {
   content-visibility: auto;
   contain-intrinsic-size: auto 900px;
@@ -378,10 +331,6 @@ body {
 }
 
 .font-display {
-  font-family: var(--font-display), "Fraunces", Georgia, "Times New Roman", serif;
-}
-
-.font-literary {
   font-family: var(--font-display), "Fraunces", Georgia, "Times New Roman", serif;
 }
 

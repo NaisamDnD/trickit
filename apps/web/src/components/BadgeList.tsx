@@ -16,8 +16,8 @@ export function BadgeList({ stats, showLocked = false }: { stats: PlayerStats; s
             title={`${badge.name}: ${badge.description}${has ? '' : ' (locked)'}`}
             className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
               has
-                ? 'border-[#D4BA82] bg-[#172B27] text-[#EBD191]'
-                : 'border-[#C6A76C]/50 bg-transparent text-[#8A7A66] opacity-70'
+                ? 'border-gold-light bg-forest text-gold-bright'
+                : 'border-gold-border/50 bg-transparent text-[#8A7A66] opacity-70'
             }`}
           >
             <Award className="h-3 w-3" aria-hidden="true" />

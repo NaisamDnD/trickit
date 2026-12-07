@@ -7,6 +7,8 @@ import { Crown, Flag, Sparkles } from 'lucide-react';
 import type { GamePhase, PlayerPublicState, RoundSummary } from '@trickit/shared';
 import { playSound } from '@/lib/sound';
 import { isBotThinking } from '@/lib/bot-thinking';
+import type { LiveRoundTransition } from '@/lib/round-transition';
+import { DATA_ATTRS, TEST_IDS } from '@/lib/test-ids';
 import { BotThinkingBadge } from '../BotThinkingBadge';
 import {
   BOARD_ARTWORK_SRC,
@@ -25,12 +27,7 @@ import {
 import { getSeatColor } from './seatColors';
 import { BoardToken } from './BoardToken';
 
-export interface LiveRoundTransition {
-  /** Unique key per round scoring event, e.g. "ABCD12-r1" */
-  key: string;
-  /** Exact server scores for each player prior to this round's scoring */
-  fromScores: Record<string, number>;
-}
+export type { LiveRoundTransition } from '@/lib/round-transition';
 
 export interface LanternTrailBoardProps {
   players: PlayerPublicState[];
@@ -375,8 +372,8 @@ export function LanternTrailBoard({
 
   return (
     <div
-      data-testid="lantern-trail-board"
-      className="relative w-full aspect-[3/4] rounded-xl overflow-hidden border-2 border-[#B69A62]/85 bg-[#121D29] shadow-[0_14px_34px_-8px_rgba(5,10,18,0.75),inset_0_0_0_1px_rgba(248,240,223,0.18)] select-none"
+      data-testid={TEST_IDS.lanternTrailBoard}
+      className="relative w-full aspect-[3/4] rounded-xl overflow-hidden border-2 border-gold/85 bg-[#121D29] shadow-[0_14px_34px_-8px_rgba(5,10,18,0.75),inset_0_0_0_1px_rgba(248,240,223,0.18)] select-none"
       onClick={() => {
         setActiveTokenId(null);
         setActiveSpaceIndex(null);
@@ -433,14 +430,14 @@ export function LanternTrailBoard({
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
           className="pointer-events-none absolute inset-x-2.5 top-2 z-40 flex justify-center"
         >
-          <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#FFE39C]/90 bg-gradient-to-r from-[#202A46]/95 via-[#2B375C]/95 to-[#202A46]/95 px-3 py-1 text-center shadow-[0_8px_24px_rgba(6,10,20,0.85)] backdrop-blur-xs">
-            <Crown className="h-3.5 w-3.5 shrink-0 text-[#FFE592]" />
-            <span className="truncate font-fantasy text-[10px] sm:text-xs font-bold tracking-wider text-[#FFF8E8]">
+          <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#FFE39C]/90 bg-gradient-to-r from-midnight-blue/95 via-[#2B375C]/95 to-midnight-blue/95 px-3 py-1 text-center shadow-[0_8px_24px_rgba(6,10,20,0.85)] backdrop-blur-xs">
+            <Crown className="h-3.5 w-3.5 shrink-0 text-gold-glow" />
+            <span className="truncate font-fantasy text-[10px] sm:text-xs font-bold tracking-wider text-cream">
               {winnerPlayers.length === 1
                 ? `${winnerPlayers[0]!.name} wins`
                 : `Champions: ${winnerPlayers.map((w) => w.name).join(' & ')}`}
             </span>
-            <Sparkles className="h-3 w-3 shrink-0 text-[#FFE592]" />
+            <Sparkles className="h-3 w-3 shrink-0 text-gold-glow" />
           </div>
         </m.div>
       )}
@@ -615,7 +612,7 @@ export function LanternTrailBoard({
           return (
             <div
               key={space.index}
-              data-board-space={space.index}
+              {...{ [DATA_ATTRS.boardSpace]: space.index }}
               className="absolute -translate-x-1/2 -translate-y-1/2"
               style={{
                 left: `${space.x}%`,
@@ -632,11 +629,11 @@ export function LanternTrailBoard({
                       : '-top-5 px-1.5 py-[1px] text-[7.5px]'
                   } ${
                     finishOnActiveLap
-                      ? 'border-[#FFE592] bg-gradient-to-r from-[#8A3B49] via-[#713D46] to-[#50242D] text-[#FFF8E8]'
-                      : 'border-[#D4BA82]/75 bg-[#16213A]/92 text-[#EBD191]'
+                      ? 'border-gold-glow bg-gradient-to-r from-[#8A3B49] via-burgundy to-burgundy-deep text-cream'
+                      : 'border-gold-light/75 bg-[#16213A]/92 text-gold-bright'
                   }`}
                 >
-                  <Flag className={size === 'featured' ? 'h-2.5 w-2.5 shrink-0 text-[#FFE592]' : 'h-2 w-2 shrink-0 text-[#FFE592]'} />
+                  <Flag className={size === 'featured' ? 'h-2.5 w-2.5 shrink-0 text-gold-glow' : 'h-2 w-2 shrink-0 text-gold-glow'} />
                   <span>
                     {finishMarker.targetLap === 0
                       ? `GOAL ${finishMarker.winningScore}`
@@ -671,14 +668,14 @@ export function LanternTrailBoard({
               {isSpaceTooltipOpen && (
                 <div
                   role="tooltip"
-                  className={`pointer-events-none absolute ${tooltipVert} ${tooltipHoriz} z-60 min-w-[144px] max-w-[200px] rounded-xl border border-[#D4BA82]/85 bg-[#141D32]/96 p-2 text-left text-[#FFF8E8] shadow-[0_14px_30px_rgba(4,8,16,0.9)]`}
+                  className={`pointer-events-none absolute ${tooltipVert} ${tooltipHoriz} z-60 min-w-[144px] max-w-[200px] rounded-xl border border-gold-light/85 bg-[#141D32]/96 p-2 text-left text-cream shadow-[0_14px_30px_rgba(4,8,16,0.9)]`}
                 >
-                  <div className="flex items-center justify-between gap-2 border-b border-[#D4BA82]/30 pb-1 mb-1">
-                    <span className="font-fantasy text-[10px] font-bold uppercase tracking-wider text-[#FFE592]">
+                  <div className="flex items-center justify-between gap-2 border-b border-gold-light/30 pb-1 mb-1">
+                    <span className="font-fantasy text-[10px] font-bold uppercase tracking-wider text-gold-glow">
                       Space {space.index}
                     </span>
                     {space.landmark && (
-                      <span className="truncate text-[9px] text-[#D8C5A5]">{space.landmark}</span>
+                      <span className="truncate text-[9px] text-moonlight">{space.landmark}</span>
                     )}
                   </div>
                   <ul className="space-y-1">
@@ -698,14 +695,10 @@ export function LanternTrailBoard({
                               {occ.player.name}
                             </span>
                             {isBotThinking(occ.player, phase, storytellerId) && (
-                              <BotThinkingBadge
-                                tone="dark"
-                                variant="dots"
-                                reducedMotion={reducedMotion}
-                              />
+                              <BotThinkingBadge tone="dark" variant="dots" />
                             )}
                           </span>
-                          <span className="font-code text-[10px] font-bold text-[#FFE592] shrink-0">
+                          <span className="font-code text-[10px] font-bold text-gold-glow shrink-0">
                             {occ.player.score}
                           </span>
                         </li>
@@ -811,7 +804,7 @@ export function LanternTrailBoard({
                 setActiveSpaceIndex((curr) => (curr === space.index ? null : space.index));
               }}
               aria-label={`${occupants.length} players on space ${space.index}: ${occupants.map((o) => o.player.name).join(', ')}`}
-              className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#FFE592]/95 bg-[#162038]/96 px-1.5 py-[1px] font-code text-[9px] font-extrabold leading-tight text-[#FFE592] shadow-[0_3px_10px_rgba(4,8,16,0.9)] cursor-pointer hover:scale-110 transition-transform"
+              className="pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full border border-gold-glow/95 bg-[#162038]/96 px-1.5 py-[1px] font-code text-[9px] font-extrabold leading-tight text-gold-glow shadow-[0_3px_10px_rgba(4,8,16,0.9)] cursor-pointer hover:scale-110 transition-transform"
               style={{ left: `${pillX}%`, top: `${pillY}%` }}
             >
               ×{occupants.length}

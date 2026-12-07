@@ -19,8 +19,8 @@ import {
 } from 'lucide-react';
 import { usePreferences } from '@/lib/app-providers';
 import { useGame, type ConnectionStatus } from '@/lib/game-store';
-import { SOUNDTRACK_TITLE } from '@/lib/music';
 import { useDialogFocus } from '@/lib/use-dialog-focus';
+import { AudioControls } from './AudioControls';
 import { HowToPlayModal } from './HowToPlayModal';
 
 const CONNECTION_STATUS_META: Record<
@@ -35,25 +35,25 @@ const CONNECTION_STATUS_META: Record<
 > = {
   connected: {
     dotClass: 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]',
-    badgeClass: 'border-emerald-400/35 bg-[#131A2F]/80',
+    badgeClass: 'border-emerald-400/35 bg-midnight-deep/80',
     label: null,
     ariaLabel: 'Connected to server',
   },
   connecting: {
     dotClass: 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.75)] animate-pulse',
-    badgeClass: 'border-amber-400/45 bg-[#131A2F]/85',
+    badgeClass: 'border-amber-400/45 bg-midnight-deep/85',
     label: 'Connecting...',
     ariaLabel: 'Connecting to server',
   },
   reconnecting: {
     dotClass: 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.75)] animate-pulse',
-    badgeClass: 'border-amber-400/55 bg-[#131A2F]/85',
+    badgeClass: 'border-amber-400/55 bg-midnight-deep/85',
     label: 'Reconnecting...',
     ariaLabel: 'Reconnecting to server',
   },
   disconnected: {
     dotClass: 'bg-red-400 shadow-[0_0_8px_rgba(248,113,113,0.75)]',
-    badgeClass: 'border-red-400/50 bg-[#131A2F]/85',
+    badgeClass: 'border-red-400/50 bg-midnight-deep/85',
     label: 'Offline',
     showLabelOnMobile: true,
     ariaLabel: 'Disconnected from server',
@@ -104,17 +104,13 @@ export function Navbar() {
     updatePreferences({ muted: !preferences.muted });
   };
 
-  const toggleMusic = () => {
-    updatePreferences({ musicEnabled: !preferences.musicEnabled });
-  };
-
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-[#D4BA82]/35 bg-[#0E1824]/88 backdrop-blur-md pt-safe px-safe-inset shadow-[0_8px_28px_rgba(4,10,16,0.55)]">
+      <header className="sticky top-0 z-30 border-b border-gold-light/35 bg-night/88 backdrop-blur-md pt-safe px-safe-inset shadow-[0_8px_28px_rgba(4,10,16,0.55)]">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <Link
             href="/"
-            className="flex min-h-[44px] min-w-0 items-center gap-2 rounded-lg py-1.5 transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
+            className="flex min-h-[44px] min-w-0 items-center gap-2 rounded-lg py-1.5 transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
             aria-label="Trick It Home"
           >
             <img
@@ -133,14 +129,14 @@ export function Navbar() {
                 <Link
                   key={href}
                   href={href}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191] ${
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright ${
                     active
-                      ? 'bg-gradient-to-b from-[#202A46] to-[#172B27] text-[#F8F0DF] border border-[#D4BA82]/65 shadow-[0_0_14px_rgba(235,209,145,0.18)]'
-                      : 'text-[#D8C5A5] border border-transparent hover:bg-[#202A46]/65 hover:border-[#B69A62]/35 hover:text-[#F8F0DF]'
+                      ? 'bg-gradient-to-b from-midnight-blue to-forest text-parchment-light border border-gold-light/65 shadow-[0_0_14px_rgba(235,209,145,0.18)]'
+                      : 'text-moonlight border border-transparent hover:bg-midnight-blue/65 hover:border-gold/35 hover:text-parchment-light'
                   }`}
                 >
                   <Icon
-                    className={`h-4 w-4 ${active ? 'text-[#EBD191]' : 'text-current'}`}
+                    className={`h-4 w-4 ${active ? 'text-gold-bright' : 'text-current'}`}
                     strokeWidth={1.6}
                   />
                   {label}
@@ -148,14 +144,14 @@ export function Navbar() {
               );
             })}
 
-            <span aria-hidden="true" className="mx-1.5 h-4 w-px bg-[#B69A62]/35" />
+            <span aria-hidden="true" className="mx-1.5 h-4 w-px bg-gold/35" />
 
             <button
               type="button"
               onClick={() => setHowToOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium text-[#EBD191] border border-[#B69A62]/35 bg-[#172B27]/55 hover:bg-[#202A46]/75 hover:border-[#EBD191]/70 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
+              className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium text-gold-bright border border-gold/35 bg-forest/55 hover:bg-midnight-blue/75 hover:border-gold-bright/70 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
             >
-              <BookOpen className="h-4 w-4 text-[#EBD191]" strokeWidth={1.6} />
+              <BookOpen className="h-4 w-4 text-gold-bright" strokeWidth={1.6} />
               How to Play
             </button>
           </nav>
@@ -164,9 +160,9 @@ export function Navbar() {
             {gameState && !pathname.startsWith('/room/') && (
               <Link
                 href={`/room/${gameState.roomCode}`}
-                className="wax-seal-btn hidden sm:inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
+                className="wax-seal-btn hidden sm:inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
               >
-                <span className="h-2 w-2 rounded-full bg-[#EBD191] animate-pulse" />
+                <span className="h-2 w-2 rounded-full bg-gold-bright animate-pulse" />
                 Return to {gameState.roomCode}
               </Link>
             )}
@@ -193,7 +189,7 @@ export function Navbar() {
                   aria-hidden="true"
                   className={`${
                     connectionMeta.showLabelOnMobile ? 'inline' : 'hidden sm:inline'
-                  } whitespace-nowrap font-sans text-xs font-medium text-[#F8F0DF]`}
+                  } whitespace-nowrap font-sans text-xs font-medium text-parchment-light`}
                 >
                   {connectionMeta.label}
                 </span>
@@ -213,10 +209,10 @@ export function Navbar() {
                     ? `Music On (${Math.round(preferences.musicVolume * 100)}%)`
                     : 'Music Off'
                 }
-                className={`relative flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full border transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191] ${
+                className={`relative flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full border transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright ${
                   preferences.musicEnabled
-                    ? 'border-[#D4BA82]/60 bg-[#202A46]/85 text-[#F8F0DF] hover:border-[#EBD191]'
-                    : 'border-[#B69A62]/45 bg-[#131A2F]/85 text-[#D8C5A5] hover:border-[#D4BA82]/70 hover:text-[#F8F0DF]'
+                    ? 'border-gold-light/60 bg-midnight-blue/85 text-parchment-light hover:border-gold-bright'
+                    : 'border-gold/45 bg-midnight-deep/85 text-moonlight hover:border-gold-light/70 hover:text-parchment-light'
                 }`}
               >
                 <Music className="h-4 w-4 text-current" strokeWidth={1.6} />
@@ -235,65 +231,9 @@ export function Navbar() {
                   aria-modal="true"
                   aria-label="Background music"
                   tabIndex={-1}
-                  className="surface-midnight absolute right-0 mt-2 w-64 rounded-2xl p-4 text-[#F8F0DF] focus:outline-none"
+                  className="surface-midnight absolute right-0 mt-2 w-64 rounded-2xl p-4 text-parchment-light focus:outline-none"
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-sans text-[13px] font-semibold text-[#F8F0DF]">
-                        Background music
-                      </p>
-                      <p className="truncate font-display text-xs text-[#D8C5A5]/85">
-                        {SOUNDTRACK_TITLE}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-label="Toggle background music"
-                      aria-checked={preferences.musicEnabled}
-                      onClick={toggleMusic}
-                      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191] ${
-                        preferences.musicEnabled
-                          ? 'border-[#EBD191] bg-[#243D32]'
-                          : 'border-[#B69A62]/40 bg-[#0D1B18]'
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-5 w-5 transform rounded-full transition-transform ${
-                          preferences.musicEnabled
-                            ? 'translate-x-6 bg-[#EBD191]'
-                            : 'translate-x-1 bg-[#D8C5A5]/50'
-                        }`}
-                      />
-                    </button>
-                  </div>
-
-                  <div className="mt-4">
-                    <div className="flex items-center justify-between">
-                      <label
-                        htmlFor="navbar-music-volume"
-                        className="font-sans text-xs font-medium text-[#D8C5A5]"
-                      >
-                        Music volume
-                      </label>
-                      <span className="font-sans text-xs font-medium tabular-nums text-[#F8F0DF]">
-                        {Math.round(preferences.musicVolume * 100)}%
-                      </span>
-                    </div>
-                    <input
-                      id="navbar-music-volume"
-                      type="range"
-                      min={0}
-                      max={1}
-                      step={0.02}
-                      disabled={!preferences.musicEnabled}
-                      value={preferences.musicVolume}
-                      onChange={(e) =>
-                        updatePreferences({ musicVolume: Number(e.target.value) })
-                      }
-                      className="mt-2 w-full accent-[#EBD191] disabled:opacity-65 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
-                    />
-                  </div>
+                  <AudioControls variant="popover" />
                 </div>
               )}
             </div>
@@ -303,10 +243,10 @@ export function Navbar() {
               onClick={toggleMute}
               aria-label={preferences.muted ? 'Unmute sound effects' : 'Mute sound effects'}
               title={preferences.muted ? 'Sound Effects Muted' : 'Sound Effects On'}
-              className="flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-[#B69A62]/40 bg-[#131A2F]/80 text-[#F8F0DF] hover:border-[#EBD191]/75 hover:bg-[#202A46] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
+              className="flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-gold/40 bg-midnight-deep/80 text-parchment-light hover:border-gold-bright/75 hover:bg-midnight-blue transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
             >
               {preferences.muted ? (
-                <VolumeX className="h-4 w-4 text-[#D8C5A5]" strokeWidth={1.6} />
+                <VolumeX className="h-4 w-4 text-moonlight" strokeWidth={1.6} />
               ) : (
                 <Volume2 className="h-4 w-4 text-current" strokeWidth={1.6} />
               )}
@@ -317,7 +257,7 @@ export function Navbar() {
               onClick={() => setMobileOpen((v) => !v)}
               aria-label="Toggle navigation menu"
               aria-expanded={mobileOpen}
-              className="flex md:hidden h-11 w-11 items-center justify-center rounded-full border border-[#B69A62]/45 bg-[#131A2F]/85 text-[#F8F0DF] hover:border-[#EBD191] hover:bg-[#202A46] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
+              className="flex md:hidden h-11 w-11 items-center justify-center rounded-full border border-gold/45 bg-midnight-deep/85 text-parchment-light hover:border-gold-bright hover:bg-midnight-blue transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
             >
               {mobileOpen ? (
                 <X className="h-5 w-5 text-current" strokeWidth={1.6} />
@@ -331,7 +271,7 @@ export function Navbar() {
         <div aria-hidden="true" className="gold-hairline opacity-55" />
 
         {mobileOpen && (
-          <div className="md:hidden border-t border-[#B69A62]/30 bg-[#0E1824]/98 px-4 py-3.5 space-y-1.5">
+          <div className="md:hidden border-t border-gold/30 bg-night/98 px-4 py-3.5 space-y-1.5">
             {navLinks.map(({ href, label, icon: Icon }) => {
               const active = pathname === href;
               return (
@@ -339,10 +279,10 @@ export function Navbar() {
                   key={href}
                   href={href}
                   onClick={() => setMobileOpen(false)}
-                  className={`flex min-h-[44px] items-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191] ${
+                  className={`flex min-h-[44px] items-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright ${
                     active
-                      ? 'bg-[#202A46] text-[#F8F0DF] border border-[#D4BA82]/55'
-                      : 'text-[#D8C5A5] hover:bg-[#202A46]/65 hover:text-[#F8F0DF]'
+                      ? 'bg-midnight-blue text-parchment-light border border-gold-light/55'
+                      : 'text-moonlight hover:bg-midnight-blue/65 hover:text-parchment-light'
                   }`}
                 >
                   <Icon className="h-4 w-4 text-current" strokeWidth={1.6} />
@@ -356,7 +296,7 @@ export function Navbar() {
                 setMobileOpen(false);
                 setHowToOpen(true);
               }}
-              className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-medium text-[#EBD191] hover:bg-[#202A46]/65 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
+              className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-medium text-gold-bright hover:bg-midnight-blue/65 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
             >
               <BookOpen className="h-4 w-4 text-current" strokeWidth={1.6} />
               How to Play
@@ -365,9 +305,9 @@ export function Navbar() {
               <Link
                 href={`/room/${gameState.roomCode}`}
                 onClick={() => setMobileOpen(false)}
-                className="wax-seal-btn mt-2 flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EBD191]"
+                className="wax-seal-btn mt-2 flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
               >
-                <span className="h-2 w-2 rounded-full bg-[#EBD191] animate-pulse" />
+                <span className="h-2 w-2 rounded-full bg-gold-bright animate-pulse" />
                 Return to Room {gameState.roomCode}
               </Link>
             )}

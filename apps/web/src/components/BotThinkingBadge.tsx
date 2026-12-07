@@ -2,37 +2,33 @@
 
 import React from 'react';
 import { useReducedMotion } from '@/lib/app-providers';
+import { TEST_IDS } from '@/lib/test-ids';
 
 export interface BotThinkingBadgeProps {
-  /** 'light' fits parchment sheets; 'dark' fits midnight panels & velvet tabletops */
   tone?: 'light' | 'dark';
-  /** 'pill' shows "thinking" + 3 dots; 'dots' shows a compact thought bubble with 3 dots */
   variant?: 'pill' | 'dots';
-  reducedMotion?: boolean;
   className?: string;
 }
 
 export function BotThinkingBadge({
   tone = 'light',
   variant = 'pill',
-  reducedMotion: reducedMotionProp,
   className = '',
 }: BotThinkingBadgeProps) {
-  const detectedReducedMotion = useReducedMotion();
-  const reducedMotion = reducedMotionProp ?? detectedReducedMotion;
+  const reducedMotion = useReducedMotion();
 
   const isLight = tone === 'light';
   const containerClass = isLight
-    ? 'border-[#B69A62]/70 bg-[#202A46]/10 text-[#50242D]'
-    : 'border-[#EBD191]/55 bg-[#202A46]/90 text-[#F8F0DF]';
-  const dotClass = isLight ? 'bg-[#713D46]' : 'bg-[#EBD191]';
+    ? 'border-gold/70 bg-midnight-blue/10 text-burgundy-deep'
+    : 'border-gold-bright/55 bg-midnight-blue/90 text-parchment-light';
+  const dotClass = isLight ? 'bg-burgundy' : 'bg-gold-bright';
 
   return (
     <span
       role="status"
       aria-label="thinking…"
       title="Thinking…"
-      data-testid="bot-thinking-badge"
+      data-testid={TEST_IDS.botThinkingBadge}
       className={`inline-flex shrink-0 items-center gap-1 rounded-full border ${
         variant === 'dots' ? 'px-1.5 py-0.5' : 'px-1.5 py-[1px]'
       } text-[9px] font-semibold tracking-wide leading-tight ${containerClass} ${className}`}

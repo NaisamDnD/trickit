@@ -8,7 +8,7 @@ import {
   PREMIUM_DAYS,
   PREMIUM_PRICE_LAARI,
 } from '@trickit/shared';
-import { ChapterDivider, MidnightPanel, PageTurnShell, ParchmentSheet } from '@/components/StorybookOrnaments';
+import { ChapterDivider, MidnightPanel, ParchmentSheet } from '@/components/StorybookOrnaments';
 import { RealmBackdrop } from '@/components/FantasyAtmosphere';
 import { callPremiumApi, isPremiumActive, usePremium } from '@/lib/premium';
 
@@ -59,35 +59,35 @@ export default function PremiumPage() {
   };
 
   return (
-    <PageTurnShell chapterKey="premium" className="relative min-h-viewport-main overflow-x-hidden">
+    <div className="relative min-h-viewport-main overflow-x-hidden">
       <RealmBackdrop environment="library" fixed />
 
       <div className="relative z-10 mx-auto max-w-2xl px-4 sm:px-6 py-8 sm:py-12 space-y-6">
         <MidnightPanel ornate className="p-6 sm:p-8">
           <ChapterDivider label="The Gilded Table" tone="dark" className="max-w-md mx-auto sm:mx-0" />
           <div className="mt-4 flex items-center gap-3">
-            <Crown className="h-7 w-7 text-[#EBD191] shrink-0" aria-hidden="true" />
-            <h1 className="font-fantasy text-3xl sm:text-4xl font-bold text-[#FFF8E8] text-shadow-realm">
+            <Crown className="h-7 w-7 text-gold-bright shrink-0" aria-hidden="true" />
+            <h1 className="font-fantasy text-3xl sm:text-4xl font-bold text-cream text-shadow-realm">
               Premium
             </h1>
           </div>
-          <p className="mt-2 font-display text-base sm:text-lg text-[#E6D6BC]">
+          <p className="mt-2 font-display text-base sm:text-lg text-cream-muted">
             {PRICE} for {PREMIUM_DAYS} days. Pay once and renew when you like; nothing charges automatically.
           </p>
         </MidnightPanel>
 
-        <ParchmentSheet ornate className="p-6 sm:p-8 space-y-5 font-sans text-sm sm:text-base text-[#2E221A]">
+        <ParchmentSheet ornate className="p-6 sm:p-8 space-y-5 font-sans text-sm sm:text-base text-ink">
           <ul className="space-y-2">
             {PERKS.map((perk) => (
               <li key={perk} className="flex gap-2">
-                <Crown className="mt-0.5 h-4 w-4 shrink-0 text-[#B69A62]" aria-hidden="true" />
+                <Crown className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
                 {perk}
               </li>
             ))}
           </ul>
 
           {isPremium && premiumUntil && (
-            <p className="font-semibold text-[#172B27]">
+            <p className="font-semibold text-forest">
               Premium is active until {new Date(premiumUntil).toLocaleDateString()}. Buying again adds{' '}
               {PREMIUM_DAYS} more days.
             </p>
@@ -96,7 +96,7 @@ export default function PremiumPage() {
           {loaded && !userId ? (
             <Link
               href="/account"
-              className="inline-flex rounded-full bg-[#713D46] px-5 py-2.5 font-semibold text-[#FFF8E8]"
+              className="inline-flex rounded-full bg-burgundy px-5 py-2.5 font-semibold text-cream"
             >
               Sign in to get premium
             </Link>
@@ -105,23 +105,23 @@ export default function PremiumPage() {
               type="button"
               onClick={buy}
               disabled={busy || !loaded}
-              className="rounded-full bg-[#713D46] px-5 py-2.5 font-semibold text-[#FFF8E8] disabled:opacity-60"
+              className="rounded-full bg-burgundy px-5 py-2.5 font-semibold text-cream disabled:opacity-60 cursor-pointer"
             >
               {isPremium ? `Add ${PREMIUM_DAYS} days · ${PRICE}` : `Get premium · ${PRICE}`}
             </button>
           )}
 
           {message && (
-            <p role="status" className="text-[#5F4D3E]">
+            <p role="status" className="text-ink-muted">
               {message}
             </p>
           )}
 
-          <p className="text-xs text-[#5F4D3E]">
+          <p className="text-xs text-ink-muted">
             Payments are processed by Bank of Maldives (BML Connect). We never see your card details.
           </p>
         </ParchmentSheet>
       </div>
-    </PageTurnShell>
+    </div>
   );
 }

@@ -47,7 +47,7 @@ export function LoadingScreen({
               aria-hidden="true"
               className={`${
                 prefersReducedMotion ? 'opacity-70' : 'animate-lantern-glow'
-              } absolute inset-0 rounded-full bg-[#EBD191]/25 blur-2xl`}
+              } absolute inset-0 rounded-full bg-gold-bright/25 blur-2xl`}
             />
             {[-14, 0, 14].map((deg, idx) => (
               <m.img
@@ -57,7 +57,7 @@ export function LoadingScreen({
                 width={800}
                 height={1200}
                 decoding="async"
-                className="absolute inset-0 h-30 w-20 mx-auto rounded-xl border border-[#D4BA82]/60 shadow-card object-cover"
+                className="absolute inset-0 h-30 w-20 mx-auto rounded-xl border border-gold-light/60 shadow-card object-cover"
                 initial={{ rotate: deg, y: 0 }}
                 animate={
                   prefersReducedMotion
@@ -81,11 +81,11 @@ export function LoadingScreen({
 
         <ChapterDivider tone="dark" className="w-56 mb-3" />
 
-        <h2 className="font-fantasy text-xl sm:text-2xl font-semibold tracking-wide text-[#F8F0DF] text-shadow-realm">
+        <h2 className="font-fantasy text-xl sm:text-2xl font-semibold tracking-wide text-parchment-light text-shadow-realm">
           {title}
         </h2>
         {subtitle && (
-          <p className="mt-2 font-display text-base sm:text-lg text-[#D8C5A5] max-w-md text-shadow-realm">
+          <p className="mt-2 font-display text-base sm:text-lg text-moonlight max-w-md text-shadow-realm">
             {subtitle}
           </p>
         )}

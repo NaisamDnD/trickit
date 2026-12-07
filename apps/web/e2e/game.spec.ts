@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { STORAGE_KEYS } from '../src/lib/storage';
+import { DATA_ATTRS, TEST_IDS } from '../src/lib/test-ids';
 
 function attachErrorCollector(page: Page): { errors: string[] } {
   const errors: string[] = [];
@@ -15,11 +16,11 @@ function attachErrorCollector(page: Page): { errors: string[] } {
 }
 
 async function getHandCardIds(page: Page): Promise<string[]> {
-  const tiles = page.locator('[data-testid="card-tile"]');
+  const tiles = page.getByTestId(TEST_IDS.cardTile);
   const count = await tiles.count();
   const ids: string[] = [];
   for (let i = 0; i < count; i++) {
-    const id = await tiles.nth(i).getAttribute('data-card-id');
+    const id = await tiles.nth(i).getAttribute(DATA_ATTRS.cardId);
     if (id) {
       ids.push(id.trim());
     }
@@ -68,7 +69,7 @@ test.describe('Trick It End-to-End Browser Suite', () => {
 
     await page.getByRole('link', { name: 'Account' }).first().click();
     await expect(page).toHaveURL(/\/account$/);
-    await expect(page.getByRole('heading', { name: /Account|Profile|Tabletop/i }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your Chronicler Profile' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Settings' }).first().click();
     await expect(page).toHaveURL(/\/settings$/);
@@ -138,13 +139,13 @@ test.describe('Trick It End-to-End Browser Suite', () => {
 
       for (const page of [p1, p2, p3]) {
         await expect(page.getByText('Your Hand (7)')).toBeVisible();
-        await expect(page.locator('[data-testid="card-tile"]')).toHaveCount(7);
+        await expect(page.getByTestId(TEST_IDS.cardTile)).toHaveCount(7);
       }
 
-      const gameBoard = p1.getByTestId('lantern-trail-board').first();
+      const gameBoard = p1.getByTestId(TEST_IDS.lanternTrailBoard).first();
       await expect(gameBoard).toBeVisible();
-      await expect(gameBoard.locator('[data-board-space]')).toHaveCount(31);
-      await expect(gameBoard.locator('[data-board-token]')).toHaveCount(3);
+      await expect(gameBoard.locator(`[${DATA_ATTRS.boardSpace}]`)).toHaveCount(31);
+      await expect(gameBoard.locator(`[${DATA_ATTRS.boardToken}]`)).toHaveCount(3);
 
       const [hand1, hand2, hand3] = await Promise.all([
         getHandCardIds(p1),
@@ -179,7 +180,7 @@ test.describe('Trick It End-to-End Browser Suite', () => {
       expect(nonStorytellers).toHaveLength(2);
 
       const stPage = storytellerSession!.page;
-      await stPage.locator('[data-testid="card-tile"] button[aria-pressed]').first().click();
+      await stPage.getByTestId(TEST_IDS.cardTile).locator('button[aria-pressed]').first().click();
       await stPage
         .getByPlaceholder(/Type your clue/i)
         .fill('Starlit carousel at midnight');
@@ -188,7 +189,7 @@ test.describe('Trick It End-to-End Browser Suite', () => {
       await Promise.all(
         nonStorytellers.map(async ({ page }) => {
           await expect(page.getByText('Select 2 cards (3-player rules)')).toBeVisible();
-          const handCards = page.locator('[data-testid="card-tile"] button[aria-pressed]');
+          const handCards = page.getByTestId(TEST_IDS.cardTile).locator('button[aria-pressed]');
           await expect(handCards).toHaveCount(7);
           await handCards.nth(0).click();
           await handCards.nth(1).click();
@@ -200,12 +201,12 @@ test.describe('Trick It End-to-End Browser Suite', () => {
 
       for (const page of [p1, p2, p3]) {
         await expect(page.getByText('Time to Vote')).toBeVisible();
-        await expect(page.locator('[data-testid="card-tile"]')).toHaveCount(5);
+        await expect(page.getByTestId(TEST_IDS.cardTile)).toHaveCount(5);
       }
 
       await Promise.all(
         nonStorytellers.map(async ({ page }) => {
-          const votableCards = page.locator('[data-testid="card-tile"] button[aria-pressed]');
+          const votableCards = page.getByTestId(TEST_IDS.cardTile).locator('button[aria-pressed]');
           // In 3-player mode, 5 cards revealed, 2 are own -> exactly 3 votable cards
           await expect(votableCards).toHaveCount(3);
           await votableCards.first().click();
@@ -220,7 +221,7 @@ test.describe('Trick It End-to-End Browser Suite', () => {
         await expect(page.getByText('Storyteller', { exact: true }).first()).toBeVisible();
         await expect(page.getByText('Votes:').first()).toBeVisible();
         await expect(page.getByText('Points Earned This Round')).toBeVisible();
-        await expect(page.getByTestId('lantern-trail-board')).toHaveCount(1);
+        await expect(page.getByTestId(TEST_IDS.lanternTrailBoard)).toHaveCount(1);
         await expect(page.getByText(/^\+[1-9]\d*$/).first()).toBeVisible();
       }
 

@@ -7,6 +7,7 @@ import type { GamePhase, PlayerPublicState, RoundSummary } from '@trickit/shared
 import { isBotThinking } from '@/lib/bot-thinking';
 import { buildRoundRecapEntry } from '@/lib/round-history';
 import { BotThinkingBadge } from '../BotThinkingBadge';
+import { BotPill } from '../ui';
 import { computeRankedPlayers } from './boardMath';
 import { getSeatColor } from './seatColors';
 import { StandeePawnSvg } from './BoardToken';
@@ -19,12 +20,9 @@ export interface BoardLegendProps {
   winnerIds: string[];
   lastRoundSummary: RoundSummary | null;
   roundHistory: RoundSummary[];
-  /** Optional map of playerId -> rank positions climbed in the most recent round */
   rankChanges?: Record<string, number>;
-  /** Highlight a player row when hovering their token on the board */
   highlightedPlayerId?: string | null;
   onHighlightPlayer?: (playerId: string | null) => void;
-  compact?: boolean;
 }
 
 export function BoardLegend({
@@ -38,7 +36,6 @@ export function BoardLegend({
   rankChanges = {},
   highlightedPlayerId = null,
   onHighlightPlayer,
-  compact = false,
 }: BoardLegendProps) {
   const [showHistory, setShowHistory] = useState(false);
 
@@ -54,10 +51,10 @@ export function BoardLegend({
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="font-fantasy text-[11px] font-bold uppercase tracking-[0.16em] text-[#5F4D3E]">
+        <h4 className="font-fantasy text-[11px] font-bold uppercase tracking-[0.16em] text-ink-muted">
           Trail Standings
         </h4>
-        <span className="text-[11px] font-medium text-[#5F4D3E]">
+        <span className="text-[11px] font-medium text-ink-muted">
           {players.length} {players.length === 1 ? 'traveler' : 'travelers'}
         </span>
       </div>
@@ -80,19 +77,19 @@ export function BoardLegend({
               onMouseLeave={() => onHighlightPlayer?.(null)}
               className={`flex items-center justify-between gap-2 rounded-xl border px-2 py-1.5 transition-colors ${
                 isHighlighted
-                  ? 'border-[#202A46] bg-[#FFFDF7] shadow-xs'
+                  ? 'border-midnight-blue bg-[#FFFDF7] shadow-xs'
                   : isWinner
-                    ? 'border-[#B69A62] bg-gradient-to-r from-[#FFF9E6] to-[#FFFBF2]'
+                    ? 'border-gold bg-gradient-to-r from-[#FFF9E6] to-paper'
                     : isMe
-                      ? 'border-[#713D46]/60 bg-[#FFFBF2]'
-                      : 'border-[#C6A76C]/55 bg-[#FFFBF2]/72'
+                      ? 'border-burgundy/60 bg-paper'
+                      : 'border-gold-border/55 bg-paper/72'
               } ${!player.isConnected ? 'opacity-70' : ''}`}
             >
               <div className="flex items-center gap-1.5 min-w-0">
                 <span
                   className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-fantasy text-[11px] font-bold ${
                     rank === 1
-                      ? 'bg-[#202A46] text-[#FFE592] border border-[#D4BA82]/75'
+                      ? 'bg-midnight-blue text-gold-glow border border-gold-light/75'
                       : 'bg-[#E9DBBF] text-[#4E3D2E]'
                   }`}
                   aria-label={`Rank ${rank}`}
@@ -112,36 +109,27 @@ export function BoardLegend({
 
                 <div className="min-w-0">
                   <div className="flex items-center gap-1 flex-wrap">
-                    <span className="truncate font-display text-xs sm:text-[13px] font-bold text-[#2E221A] max-w-[105px] sm:max-w-[130px]">
+                    <span className="truncate font-display text-xs sm:text-[13px] font-bold text-ink max-w-[105px] sm:max-w-[130px]">
                       {player.name}
                     </span>
                     {isMe && (
-                      <span className="rounded-full bg-[#713D46]/12 border border-[#713D46]/40 px-1.5 py-[1px] text-[9px] font-extrabold uppercase tracking-wider text-[#713D46]">
+                      <span className="rounded-full bg-burgundy/12 border border-burgundy/40 px-1.5 py-[1px] text-[9px] font-extrabold uppercase tracking-wider text-burgundy">
                         You
                       </span>
                     )}
-                    {player.isBot && (
-                      <span className="rounded-full bg-[#E9DBBF]/90 border border-[#B69A62]/65 px-1.5 py-[1px] text-[9px] font-extrabold uppercase tracking-wider text-[#5F4D3E]">
-                        Bot
-                      </span>
-                    )}
+                    {player.isBot && <BotPill tone="light" />}
                     {isSt && (
                       <span
                         title="Storyteller"
-                        className="inline-flex items-center gap-0.5 rounded-full bg-[#B69A62]/20 border border-[#B69A62]/60 px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wide text-[#5E4518]"
+                        className="inline-flex items-center gap-0.5 rounded-full bg-gold/20 border border-gold/60 px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wide text-[#5E4518]"
                       >
                         <Sparkles className="h-2.5 w-2.5 text-[#9C7830]" />
-                        {!compact && <span>Teller</span>}
+                        <span>Teller</span>
                       </span>
                     )}
-                    {isThinking && (
-                      <BotThinkingBadge
-                        tone="light"
-                        variant={compact ? 'dots' : 'pill'}
-                      />
-                    )}
+                    {isThinking && <BotThinkingBadge tone="light" variant="pill" />}
                     {!player.isConnected && (
-                      <span title="Disconnected" className="text-[#713D46]">
+                      <span title="Disconnected" className="text-burgundy">
                         <WifiOff className="h-3 w-3" />
                       </span>
                     )}
@@ -164,12 +152,12 @@ export function BoardLegend({
                     initial={{ scale: 0.7, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     transition={{ type: 'spring', stiffness: 420, damping: 20 }}
-                    className="font-code rounded-full bg-[#202A46] border border-[#D4BA82]/65 px-1.5 py-0.5 text-[10px] font-bold text-[#FFE592]"
+                    className="font-code rounded-full bg-midnight-blue border border-gold-light/65 px-1.5 py-0.5 text-[10px] font-bold text-gold-glow"
                   >
                     +{delta}
                   </m.span>
                 )}
-                <span className="font-code text-xs sm:text-sm font-extrabold text-[#2E221A] min-w-[2.2ch] text-right">
+                <span className="font-code text-xs sm:text-sm font-extrabold text-ink min-w-[2.2ch] text-right">
                   {player.score}
                 </span>
               </div>
@@ -179,21 +167,21 @@ export function BoardLegend({
       </ol>
 
       {roundHistory.length > 0 && (
-        <div className="pt-2.5 border-t border-[#C6A76C]/50">
+        <div className="pt-2.5 border-t border-gold-border/50">
           <button
             type="button"
             onClick={() => setShowHistory((s) => !s)}
             aria-expanded={showHistory}
-            className="flex min-h-[44px] sm:min-h-[36px] w-full items-center justify-between py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#5F4D3E] hover:text-[#2E221A] transition cursor-pointer"
+            className="flex min-h-[44px] sm:min-h-[36px] w-full items-center justify-between py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-ink-muted hover:text-ink transition cursor-pointer"
           >
             <span className="inline-flex items-center gap-1.5">
-              <BookOpen className="h-3.5 w-3.5 text-[#B69A62]" />
+              <BookOpen className="h-3.5 w-3.5 text-gold" />
               Chapter History ({roundHistory.length})
             </span>
             {showHistory ? (
-              <ChevronUp className="h-4 w-4 text-[#B69A62]" />
+              <ChevronUp className="h-4 w-4 text-gold" />
             ) : (
-              <ChevronDown className="h-4 w-4 text-[#B69A62]" />
+              <ChevronDown className="h-4 w-4 text-gold" />
             )}
           </button>
 
@@ -204,24 +192,24 @@ export function BoardLegend({
                 return (
                   <div
                     key={entry.roundNumber}
-                    className="rounded-xl border border-[#C6A76C]/60 bg-[#FFFBF2]/92 p-2 text-xs"
+                    className="rounded-xl border border-gold-border/60 bg-paper/92 p-2 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-fantasy text-[10px] font-bold uppercase tracking-wider text-[#713D46]">
+                      <span className="font-fantasy text-[10px] font-bold uppercase tracking-wider text-burgundy">
                         Ch. {entry.roundNumber} · {entry.outcomeLabel}
                       </span>
-                      <span className="truncate text-[11px] font-semibold text-[#5F4D3E]">
+                      <span className="truncate text-[11px] font-semibold text-ink-muted">
                         {entry.storytellerName}
                       </span>
                     </div>
-                    <p className="mt-0.5 font-display italic text-sm leading-snug text-[#2E221A]">
+                    <p className="mt-0.5 font-display italic text-sm leading-snug text-ink">
                       &ldquo;{entry.clue}&rdquo;
                     </p>
                     <div className="mt-1 flex flex-wrap gap-1">
                       {entry.scorers.map((scorer) => (
                         <span
                           key={scorer.playerId}
-                          className="rounded-full bg-[#F0E5CF] border border-[#C6A76C]/60 px-1.5 py-0.5 text-[10px] font-semibold text-[#2E221A]"
+                          className="rounded-full bg-parchment border border-gold-border/60 px-1.5 py-0.5 text-[10px] font-semibold text-ink"
                         >
                           {scorer.name} +{scorer.totalDelta}
                         </span>

@@ -191,7 +191,7 @@ export function AmbientFireflies({
             key={i}
             viewBox="0 0 24 24"
             fill="none"
-            className="animate-leaf-glider absolute h-4 w-4 text-[#EBD191]/65"
+            className="animate-leaf-glider absolute h-4 w-4 text-gold-bright/65"
             style={
               {
                 left: leaf.left,
@@ -264,28 +264,28 @@ export function VesperGuide({
           }}
           disabled={!interactiveWhispers}
           title={interactiveWhispers ? 'Tap Vesper for another tale hint' : undefined}
-          className={`surface-parchment relative mb-3 max-w-[300px] sm:max-w-[320px] rounded-2xl border border-[#B69A62]/80 px-4 py-3 text-left shadow-[0_14px_32px_rgba(5,10,18,0.65)] ${
+          className={`surface-parchment relative mb-3 max-w-[300px] sm:max-w-[320px] rounded-2xl border border-gold/80 px-4 py-3 text-left shadow-[0_14px_32px_rgba(5,10,18,0.65)] ${
             interactiveWhispers
               ? 'cursor-pointer transition-transform hover:-translate-y-0.5'
               : 'cursor-default'
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-1">
-            <span className="font-fantasy text-[10px] font-bold uppercase tracking-[0.18em] text-[#713D46]">
+            <span className="font-fantasy text-[10px] font-bold uppercase tracking-[0.18em] text-burgundy">
               Vesper · Lantern-Keeper
             </span>
             {interactiveWhispers && (
-              <span className="font-sans text-[10px] font-medium text-[#5F4D3E]">
+              <span className="font-sans text-[10px] font-medium text-ink-muted">
                 Tap to whisper
               </span>
             )}
           </div>
-          <p className="font-display italic text-[14px] sm:text-[15px] leading-snug text-[#2E221A]">
+          <p className="font-display italic text-[14px] sm:text-[15px] leading-snug text-ink">
             &ldquo;{activeMessage}&rdquo;
           </p>
           <span
             aria-hidden="true"
-            className="absolute -bottom-2 left-1/2 h-4 w-4 -translate-x-1/2 rotate-45 border-r border-b border-[#B69A62]/80 bg-[#F0E5CF]"
+            className="absolute -bottom-2 left-1/2 h-4 w-4 -translate-x-1/2 rotate-45 border-r border-b border-gold/80 bg-parchment"
           />
         </button>
       )}

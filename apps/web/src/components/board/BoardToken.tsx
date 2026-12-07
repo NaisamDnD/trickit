@@ -4,6 +4,7 @@ import React from 'react';
 import { m, AnimatePresence } from 'framer-motion';
 import { Crown, Sparkles } from 'lucide-react';
 import type { PlayerPublicState } from '@trickit/shared';
+import { DATA_ATTRS, TEST_IDS } from '@/lib/test-ids';
 import { getAvatarPreset } from '../AvatarBadge';
 import { getSeatColor, type SeatColorSpec } from './seatColors';
 
@@ -484,7 +485,7 @@ export function BoardToken({
       style={{ zIndex: isActiveTooltip ? 60 : isHopping ? 52 : zIndex }}
     >
       <div
-        data-board-token={player.id}
+        {...{ [DATA_ATTRS.boardToken]: player.id }}
         data-player-name={player.name}
         className="pointer-events-auto absolute left-0 top-0 -translate-x-1/2 -translate-y-[74%]"
       >
@@ -549,8 +550,8 @@ export function BoardToken({
       {isThinking && !(deltaBubble !== null && deltaBubble > 0) && (
         <span
           aria-hidden="true"
-          data-testid="board-token-thinking"
-          className="pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 z-40 inline-flex items-center gap-[2px] rounded-full border border-[#EBD191]/85 bg-[#18233E]/95 px-1.5 py-[3px] shadow-[0_4px_10px_rgba(6,12,24,0.85)]"
+          data-testid={TEST_IDS.boardTokenThinking}
+          className="pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 z-40 inline-flex items-center gap-[2px] rounded-full border border-gold-bright/85 bg-[#18233E]/95 px-1.5 py-[3px] shadow-[0_4px_10px_rgba(6,12,24,0.85)]"
         >
           {[0, 1, 2].map((idx) => (
             <span
@@ -596,7 +597,7 @@ export function BoardToken({
           }}
           aria-label={ariaLabel}
           style={crowdScale !== 1 ? { transform: `scale(${crowdScale})` } : undefined}
-          className={`group relative block ${sizeClass} cursor-pointer rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFE39C] focus-visible:ring-offset-1 focus-visible:ring-offset-[#131A2F] transition-transform hover:scale-110 ${
+          className={`group relative block ${sizeClass} cursor-pointer rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFE39C] focus-visible:ring-offset-1 focus-visible:ring-offset-midnight-deep transition-transform hover:scale-110 ${
             !player.isConnected ? 'opacity-65 grayscale-[40%]' : ''
           }`}
         >
@@ -611,14 +612,14 @@ export function BoardToken({
           {isWinner ? (
             <span
               aria-hidden="true"
-              className="absolute -top-2 left-1/2 -translate-x-1/2 flex h-4 w-4 items-center justify-center rounded-full border border-[#FFF8E8] bg-gradient-to-br from-[#FFE592] to-[#B68938] text-[#172B27] shadow-md"
+              className="absolute -top-2 left-1/2 -translate-x-1/2 flex h-4 w-4 items-center justify-center rounded-full border border-cream bg-gradient-to-br from-gold-glow to-[#B68938] text-forest shadow-md"
             >
               <Crown className="h-2.5 w-2.5" strokeWidth={2.4} />
             </span>
           ) : isStoryteller ? (
             <span
               aria-hidden="true"
-              className="absolute -top-1.5 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full border border-[#FFF8E8]/90 bg-[#B69A62] text-[#172B27] shadow-xs"
+              className="absolute -top-1.5 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full border border-cream/90 bg-gold text-forest shadow-xs"
             >
               <Sparkles className="h-2 w-2" strokeWidth={2.2} />
             </span>
@@ -627,7 +628,7 @@ export function BoardToken({
           {lapBadge && (
             <span
               aria-hidden="true"
-              className="absolute -bottom-1 -right-1.5 rounded-full border border-[#EBD191]/85 bg-[#162038] px-1 py-[1px] font-code text-[8px] font-extrabold leading-none text-[#FFE699] shadow-xs"
+              className="absolute -bottom-1 -right-1.5 rounded-full border border-gold-bright/85 bg-[#162038] px-1 py-[1px] font-code text-[8px] font-extrabold leading-none text-[#FFE699] shadow-xs"
             >
               {lapBadge}
             </span>
@@ -638,20 +639,20 @@ export function BoardToken({
       {isActiveTooltip && (
         <div
           role="tooltip"
-          className={`pointer-events-none absolute ${tooltipVerticalClass} ${tooltipHorizontalClass} z-50 min-w-[128px] max-w-[180px] rounded-xl border border-[#D4BA82]/85 bg-[#151E34]/96 px-2.5 py-1.5 text-left text-[#FFF8E8] shadow-[0_12px_28px_rgba(4,8,16,0.85)] backdrop-blur-xs`}
+          className={`pointer-events-none absolute ${tooltipVerticalClass} ${tooltipHorizontalClass} z-50 min-w-[128px] max-w-[180px] rounded-xl border border-gold-light/85 bg-[#151E34]/96 px-2.5 py-1.5 text-left text-cream shadow-[0_12px_28px_rgba(4,8,16,0.85)] backdrop-blur-xs`}
         >
           <div className="flex items-center gap-1.5">
             <span
               className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/60"
               style={{ backgroundColor: seatColor.base }}
             />
-            <span className="truncate font-display text-xs font-bold text-[#FFF8E8]">
+            <span className="truncate font-display text-xs font-bold text-cream">
               {player.name}
             </span>
           </div>
-          <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-[#E6D6BC]">
-            <span className="font-code font-bold text-[#FFE592]">{player.score} pts</span>
-            <span className="truncate text-[10px] text-[#D8C5A5]">
+          <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-cream-muted">
+            <span className="font-code font-bold text-gold-glow">{player.score} pts</span>
+            <span className="truncate text-[10px] text-moonlight">
               {isWinner
                 ? 'Champion'
                 : isStoryteller
@@ -662,7 +663,7 @@ export function BoardToken({
             </span>
           </div>
           {isThinking && (
-            <div className="mt-0.5 font-display text-[10px] font-semibold text-[#EBD191]">
+            <div className="mt-0.5 font-display text-[10px] font-semibold text-gold-bright">
               Thinking…
             </div>
           )}

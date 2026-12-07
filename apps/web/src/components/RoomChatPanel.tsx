@@ -5,6 +5,7 @@ import { Feather, Send } from 'lucide-react';
 import { CHAT_MAX_LENGTH, type ChatMessage } from '@trickit/shared';
 import { AvatarBadge } from './AvatarBadge';
 import { ParchmentSheet } from './StorybookOrnaments';
+import { Button, Input } from './ui';
 
 interface RoomChatPanelProps {
   messages: ChatMessage[];
@@ -41,10 +42,10 @@ export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelPro
     <ParchmentSheet className="p-4">
       <div className="flex flex-col h-[310px] lg:h-[350px]">
         <div className="flex items-center gap-2 pb-2.5">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#202A46] text-[#EBD191] border border-[#D4BA82]/60 shadow-xs">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-midnight-blue text-gold-bright border border-gold-light/60 shadow-xs">
             <Feather className="h-3.5 w-3.5" />
           </span>
-          <h3 className="font-fantasy text-sm sm:text-base font-bold text-[#2E221A]">
+          <h3 className="font-fantasy text-sm sm:text-base font-bold text-ink">
             Table Whispers
           </h3>
         </div>
@@ -53,7 +54,7 @@ export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelPro
 
         <div ref={listRef} className="flex-1 overflow-y-auto py-3 space-y-2.5 pr-1">
           {messages.length === 0 ? (
-            <p className="text-center font-display text-sm text-[#5F4D3E] py-8 px-2">
+            <p className="text-center font-display text-sm text-ink-muted py-8 px-2">
               Share a quiet word with the table. Clues are whispered separately during the tale.
             </p>
           ) : (
@@ -62,7 +63,7 @@ export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelPro
                 return (
                   <div
                     key={msg.id}
-                    className="flex items-center gap-2 py-0.5 text-center text-[11px] font-display text-[#5F4D3E] px-2"
+                    className="flex items-center gap-2 py-0.5 text-center text-[11px] font-display text-ink-muted px-2"
                   >
                     <span className="gold-hairline flex-1 opacity-60" />
                     <span>{msg.text}</span>
@@ -80,12 +81,12 @@ export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelPro
                   <div
                     className={`max-w-[78%] rounded-2xl px-3 py-1.5 text-xs leading-relaxed ${
                       isMe
-                        ? 'bg-[#202A46] text-[#F8F0DF] border border-[#D4BA82]/45 rounded-tr-xs'
-                        : 'bg-[#FFFBF2] border border-[#C6A76C]/65 text-[#2E221A] rounded-tl-xs'
+                        ? 'bg-midnight-blue text-parchment-light border border-gold-light/45 rounded-tr-xs'
+                        : 'bg-paper border border-gold-border/65 text-ink rounded-tl-xs'
                     }`}
                   >
                     {!isMe && (
-                      <div className="font-display font-bold text-[10px] text-[#713D46] mb-0.5">
+                      <div className="font-display font-bold text-[10px] text-burgundy mb-0.5">
                         {msg.playerName}
                       </div>
                     )}
@@ -103,23 +104,25 @@ export function RoomChatPanel({ messages, myPlayerId, onSend }: RoomChatPanelPro
           <label htmlFor={inputId} className="sr-only">
             Chat message
           </label>
-          <input
+          <Input
             id={inputId}
             type="text"
+            density="compact"
             maxLength={CHAT_MAX_LENGTH}
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="Whisper to the table..."
-            className="flex-1 min-w-0 rounded-full border border-[#C6A76C]/70 bg-[#FFFBF2] px-3.5 py-2 text-base sm:text-sm font-medium text-[#2E221A] placeholder:text-[#5F4D3E] focus:border-[#713D46] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#713D46]"
+            className="flex-1 min-w-0 rounded-full px-3.5 font-medium"
           />
-          <button
+          <Button
             type="submit"
+            variant="wax"
             disabled={!text.trim() || sending}
             aria-label="Send chat message"
-            className="wax-seal-btn flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full disabled:opacity-75 disabled:saturate-50 cursor-pointer"
+            className="h-11 w-11 sm:h-9 sm:w-9 min-h-0 shrink-0 p-0"
           >
             <Send className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-          </button>
+          </Button>
         </form>
       </div>
     </ParchmentSheet>

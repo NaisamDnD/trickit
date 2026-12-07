@@ -14,7 +14,7 @@ import {
   Sparkles,
   UserPlus,
 } from 'lucide-react';
-import { AVATAR_PRESETS, DEFAULT_AVATAR_ID, DISPLAY_NAME_MAX_LENGTH } from '@trickit/shared';
+import { DEFAULT_AVATAR_ID, DISPLAY_NAME_MAX_LENGTH } from '@trickit/shared';
 import { useToast } from '@/lib/app-providers';
 import { useGame } from '@/lib/game-store';
 import {
@@ -31,14 +31,13 @@ import { AvatarBadge, getAvatarPreset } from '@/components/AvatarBadge';
 import {
   ChapterDivider,
   MidnightPanel,
-  PageTurnShell,
   ParchmentSheet,
   WaxSealBadge,
 } from '@/components/StorybookOrnaments';
 import { AmbientFireflies, RealmBackdrop } from '@/components/FantasyAtmosphere';
-import { playSound } from '@/lib/sound';
 import { BadgeList } from '@/components/BadgeList';
 import { PLAYER_STATS_COLUMNS, type PlayerStats } from '@/lib/badges';
+import { AvatarPicker, Button, Field, Input } from '@/components/ui';
 
 interface MatchRecord {
   id: string;
@@ -483,10 +482,7 @@ export default function AccountPage() {
   const selectedPreset = getAvatarPreset(avatarId);
 
   return (
-    <PageTurnShell
-      chapterKey="account"
-      className="relative min-h-[calc(100dvh-4rem)] overflow-x-hidden"
-    >
+    <div className="relative min-h-[calc(100dvh-4rem)] overflow-x-hidden">
       <RealmBackdrop environment="library" fixed />
       <AmbientFireflies count={8} className="fixed" />
 
@@ -499,10 +495,10 @@ export default function AccountPage() {
           />
           <div className="mt-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
-              <h1 className="font-fantasy text-3xl sm:text-4xl lg:text-5xl font-bold text-[#FFF8E8] text-shadow-realm">
+              <h1 className="font-fantasy text-3xl sm:text-4xl lg:text-5xl font-bold text-cream text-shadow-realm">
                 Your Chronicler Profile
               </h1>
-              <p className="mt-2 max-w-xl font-display text-lg text-[#E6D6BC]">
+              <p className="mt-2 max-w-xl font-display text-lg text-cream-muted">
                 Inscribe your name, choose your illustrated medallion, and preserve every chapter
                 won.
               </p>
@@ -517,9 +513,9 @@ export default function AccountPage() {
           <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
             <form
               onSubmit={handleSaveProfile}
-              className="lg:col-span-7 space-y-6 lg:pr-6 lg:border-r lg:border-[#B69A62]/45"
+              className="lg:col-span-7 space-y-6 lg:pr-6 lg:border-r lg:border-gold/45"
             >
-              <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-2xl border border-[#C6A76C]/70 bg-[#FFFBF2]/90 p-4">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-2xl border border-gold-border/70 bg-paper/90 p-4">
                 <AvatarBadge
                   avatarId={avatarId}
                   name={displayName || 'Player'}
@@ -527,10 +523,10 @@ export default function AccountPage() {
                   isStoryteller
                 />
                 <div className="min-w-0 flex-1">
-                  <h2 className="truncate font-display text-2xl font-bold text-[#172B27]">
+                  <h2 className="truncate font-display text-2xl font-bold text-forest">
                     {displayName.trim() || 'Guest Storyteller'}
                   </h2>
-                  <p className="font-display text-sm text-[#5F4D3E]">
+                  <p className="font-display text-sm text-ink-muted">
                     {identity.email
                       ? `Signed in as ${identity.email}`
                       : 'Guest Mode — saved locally in this browser'}
@@ -540,7 +536,7 @@ export default function AccountPage() {
                   <button
                     type="button"
                     onClick={handleSignOut}
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full border border-[#B69A62]/65 bg-[#F0E5CF] px-4 py-2 text-xs font-bold text-[#713D46] hover:bg-[#713D46] hover:text-[#F8F0DF] transition cursor-pointer"
+                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full border border-gold/65 bg-parchment px-4 py-2 text-xs font-bold text-burgundy hover:bg-burgundy hover:text-parchment-light transition cursor-pointer"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     Sign Out
@@ -551,20 +547,14 @@ export default function AccountPage() {
               {profileError && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-[#713D46]/45 bg-[#713D46]/10 px-3.5 py-2.5 text-xs font-semibold text-[#50242D]"
+                  className="rounded-xl border border-burgundy/45 bg-burgundy/10 px-3.5 py-2.5 text-xs font-semibold text-burgundy-deep"
                 >
                   {profileError}
                 </div>
               )}
 
-              <div>
-                <label
-                  htmlFor="account-nickname"
-                  className="block font-fantasy text-xs font-bold uppercase tracking-[0.18em] text-[#5F4D3E]"
-                >
-                  Display Name
-                </label>
-                <input
+              <Field id="account-nickname" label="Display Name" labelClassName="tracking-[0.18em]">
+                <Input
                   id="account-nickname"
                   type="text"
                   minLength={identity.supabaseUserId ? 2 : 1}
@@ -576,83 +566,53 @@ export default function AccountPage() {
                     setProfileError(null);
                   }}
                   placeholder="Your tabletop name"
-                  className="mt-1.5 w-full rounded-xl border border-[#B69A62]/75 bg-[#FFFBF2] px-4 py-3 text-base font-semibold text-[#2E221A] focus:border-[#713D46] focus:outline-none"
+                  className="mt-1.5"
                 />
-              </div>
+              </Field>
 
               <div>
                 <div className="flex items-center justify-between mb-2.5">
-                  <span className="font-fantasy text-xs font-bold uppercase tracking-[0.18em] text-[#5F4D3E]">
+                  <span className="font-fantasy text-xs font-bold uppercase tracking-[0.18em] text-ink-muted">
                     Illustrated Portrait Crest
                   </span>
-                  <span className="font-display text-xs text-[#713D46]">
+                  <span className="font-display text-xs text-burgundy">
                     {selectedPreset.name}
                   </span>
                 </div>
-                <div
-                  className="grid grid-cols-4 sm:grid-cols-6 gap-2.5"
-                  role="radiogroup"
-                  aria-label="Choose portrait crest"
-                >
-                  {AVATAR_PRESETS.map((preset) => {
-                    const selected = avatarId === preset.id;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => {
-                          setAvatarId(preset.id);
-                          playSound('cardSelect');
-                        }}
-                        title={preset.name}
-                        aria-label={preset.name}
-                        aria-checked={selected}
-                        role="radio"
-                        className={`flex flex-col items-center gap-1 rounded-xl border p-2 transition cursor-pointer ${
-                          selected
-                            ? 'border-[#713D46] bg-[#FFFBF2] ring-2 ring-[#713D46]/30 shadow-xs'
-                            : 'border-[#D8C5A5] bg-[#FFFBF2]/60 hover:border-[#B69A62]'
-                        }`}
-                      >
-                        <AvatarBadge avatarId={preset.id} name={preset.name} size="md" />
-                        <span className="w-full truncate text-center text-[10px] font-semibold text-[#2E221A]">
-                          {preset.name.split(' ')[0]}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <AvatarPicker
+                  value={avatarId}
+                  onChange={setAvatarId}
+                  variant="card"
+                  size="md"
+                  ariaLabel="Choose portrait crest"
+                />
               </div>
 
               <div className="pt-1">
-                <button
-                  type="submit"
-                  disabled={profileSaving}
-                  className="wax-seal-btn inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold disabled:opacity-55 cursor-pointer"
-                >
+                <Button type="submit" variant="wax" size="lg" disabled={profileSaving}>
                   {savedNotice ? (
-                    <Check className="h-4 w-4 text-[#EBD191]" />
+                    <Check className="h-4 w-4 text-gold-bright" />
                   ) : (
-                    <Save className="h-4 w-4 text-[#EBD191]" />
+                    <Save className="h-4 w-4 text-gold-bright" />
                   )}
                   {profileSaving
                     ? 'Inscribing...'
                     : savedNotice
                       ? 'Profile inscribed'
                       : 'Save Profile'}
-                </button>
+                </Button>
               </div>
             </form>
 
             <div className="lg:col-span-5 flex flex-col justify-between">
               <div>
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[#B69A62]" />
-                  <span className="font-fantasy text-xs font-bold uppercase tracking-[0.2em] text-[#713D46]">
+                  <Sparkles className="h-4 w-4 text-gold" />
+                  <span className="font-fantasy text-xs font-bold uppercase tracking-[0.2em] text-burgundy">
                     Cloud Archive
                   </span>
                 </div>
-                <h2 className="mt-1 font-display text-2xl font-bold text-[#172B27]">
+                <h2 className="mt-1 font-display text-2xl font-bold text-forest">
                   {recoveryMode
                     ? 'Set New Password'
                     : identity.supabaseUserId
@@ -665,68 +625,64 @@ export default function AccountPage() {
                     {authError && (
                       <div
                         role="alert"
-                        className="rounded-xl border border-[#713D46]/45 bg-[#713D46]/10 px-3.5 py-2.5 text-xs font-semibold text-[#50242D]"
+                        className="rounded-xl border border-burgundy/45 bg-burgundy/10 px-3.5 py-2.5 text-xs font-semibold text-burgundy-deep"
                       >
                         {authError}
                       </div>
                     )}
                     {authMessage && (
-                      <div className="rounded-xl border border-[#172B27]/35 bg-[#172B27]/10 px-3.5 py-2.5 text-xs font-semibold text-[#172B27]">
+                      <div className="rounded-xl border border-forest/35 bg-forest/10 px-3.5 py-2.5 text-xs font-semibold text-forest">
                         {authMessage}
                       </div>
                     )}
 
-                    <input
+                    <Input
                       type="password"
                       required
                       minLength={6}
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="New password (min 6 characters)"
-                      className="w-full rounded-xl border border-[#B69A62]/70 bg-[#FFFBF2] px-4 py-2.5 text-sm font-medium text-[#2E221A] focus:border-[#713D46] focus:outline-none"
+                      className="border-gold/70 py-2.5 text-sm font-medium"
                     />
-                    <input
+                    <Input
                       type="password"
                       required
                       minLength={6}
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Confirm new password"
-                      className="w-full rounded-xl border border-[#B69A62]/70 bg-[#FFFBF2] px-4 py-2.5 text-sm font-medium text-[#2E221A] focus:border-[#713D46] focus:outline-none"
+                      className="border-gold/70 py-2.5 text-sm font-medium"
                     />
 
-                    <button
-                      type="submit"
-                      disabled={authLoading}
-                      className="wax-seal-btn w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-bold disabled:opacity-55 cursor-pointer"
-                    >
-                      <KeyRound className="h-4 w-4 text-[#EBD191]" />
+                    <Button type="submit" variant="wax" disabled={authLoading} className="w-full">
+                      <KeyRound className="h-4 w-4 text-gold-bright" />
                       {authLoading ? 'Updating Password...' : 'Update Password'}
-                    </button>
+                    </Button>
                   </form>
                 ) : identity.supabaseUserId ? (
                   <div className="mt-4 space-y-4">
                     {authMessage && (
-                      <div className="rounded-xl border border-[#172B27]/35 bg-[#172B27]/10 px-3.5 py-2.5 text-xs font-semibold text-[#172B27]">
+                      <div className="rounded-xl border border-forest/35 bg-forest/10 px-3.5 py-2.5 text-xs font-semibold text-forest">
                         {authMessage}
                       </div>
                     )}
-                    <p className="font-display text-base leading-relaxed text-[#5F4D3E]">
+                    <p className="font-display text-base leading-relaxed text-ink-muted">
                       Your Chronicler identity and match records are safely preserved across
                       devices.
                     </p>
-                    <div className="rounded-xl border border-[#B69A62]/55 bg-[#FFFBF2] p-4 text-sm text-[#2E221A]">
-                      <p className="font-fantasy text-xs uppercase tracking-[0.16em] text-[#5F4D3E]">
+                    <div className="rounded-xl border border-gold/55 bg-paper p-4 text-sm text-ink">
+                      <p className="font-fantasy text-xs uppercase tracking-[0.16em] text-ink-muted">
                         Registered Scroll
                       </p>
                       <p className="mt-1 font-semibold break-all">{identity.email}</p>
                     </div>
                   </div>
                 ) : !supabaseEnabled ? (
-                  <div className="mt-4 rounded-2xl border border-[#C6A76C]/60 bg-[#FFFBF2]/90 p-5">
-                    <p className="font-display text-base leading-relaxed text-[#5F4D3E]">
+                  <div className="mt-4 rounded-2xl border border-gold-border/60 bg-paper/90 p-5">
+                    <p className="font-display text-base leading-relaxed text-ink-muted">
                       You&apos;re playing in instant{' '}
-                      <strong className="text-[#172B27]">Guest Mode</strong>. Cloud accounts are
+                      <strong className="text-forest">Guest Mode</strong>. Cloud accounts are
                       currently disabled in this environment (no Supabase keys configured). Your
                       nickname, illustrated crest, and preferences remain saved locally in your
                       browser.
@@ -734,7 +690,7 @@ export default function AccountPage() {
                   </div>
                 ) : (
                   <form onSubmit={handleAuthSubmit} className="mt-4 space-y-3.5">
-                    <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#D8C5A5] bg-[#D8C5A5]/45 p-1">
+                    <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-aged-paper bg-aged-paper/45 p-1">
                       <button
                         type="button"
                         onClick={() => {
@@ -744,11 +700,11 @@ export default function AccountPage() {
                         }}
                         className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold cursor-pointer transition ${
                           authMode === 'login'
-                            ? 'bg-[#202A46] text-[#F8F0DF]'
-                            : 'text-[#5F4D3E] hover:text-[#172B27]'
+                            ? 'bg-midnight-blue text-parchment-light'
+                            : 'text-ink-muted hover:text-forest'
                         }`}
                       >
-                        <LogIn className="h-3.5 w-3.5 text-[#EBD191]" />
+                        <LogIn className="h-3.5 w-3.5 text-gold-bright" />
                         Sign In
                       </button>
                       <button
@@ -760,11 +716,11 @@ export default function AccountPage() {
                         }}
                         className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold cursor-pointer transition ${
                           authMode === 'signup'
-                            ? 'bg-[#202A46] text-[#F8F0DF]'
-                            : 'text-[#5F4D3E] hover:text-[#172B27]'
+                            ? 'bg-midnight-blue text-parchment-light'
+                            : 'text-ink-muted hover:text-forest'
                         }`}
                       >
-                        <UserPlus className="h-3.5 w-3.5 text-[#EBD191]" />
+                        <UserPlus className="h-3.5 w-3.5 text-gold-bright" />
                         Sign Up
                       </button>
                     </div>
@@ -772,13 +728,13 @@ export default function AccountPage() {
                     {authError && (
                       <div
                         role="alert"
-                        className="rounded-xl border border-[#713D46]/45 bg-[#713D46]/10 px-3.5 py-2.5 text-xs font-semibold text-[#50242D]"
+                        className="rounded-xl border border-burgundy/45 bg-burgundy/10 px-3.5 py-2.5 text-xs font-semibold text-burgundy-deep"
                       >
                         {authError}
                       </div>
                     )}
                     {authMessage && (
-                      <div className="rounded-xl border border-[#172B27]/35 bg-[#172B27]/10 px-3.5 py-2.5 text-xs font-semibold text-[#172B27]">
+                      <div className="rounded-xl border border-forest/35 bg-forest/10 px-3.5 py-2.5 text-xs font-semibold text-forest">
                         {authMessage}
                       </div>
                     )}
@@ -789,7 +745,7 @@ export default function AccountPage() {
                           type="button"
                           onClick={handleGoogleSignIn}
                           disabled={authLoading}
-                          className="flex w-full min-h-[44px] items-center justify-center gap-2.5 rounded-full border border-[#B69A62]/70 bg-[#FFFBF2] px-6 py-2.5 text-sm font-bold text-[#2E221A] transition-colors hover:bg-white disabled:opacity-55 cursor-pointer"
+                          className="flex w-full min-h-[44px] items-center justify-center gap-2.5 rounded-full border border-gold/70 bg-paper px-6 py-2.5 text-sm font-bold text-ink transition-colors hover:bg-white disabled:opacity-55 cursor-pointer"
                         >
                           <svg aria-hidden="true" viewBox="0 0 48 48" className="h-4 w-4">
                             <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.3-.4-3.5z" />
@@ -799,40 +755,36 @@ export default function AccountPage() {
                           </svg>
                           Continue with Google
                         </button>
-                        <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wide text-[#5F4D3E]">
-                          <span className="h-px flex-1 bg-[#B69A62]/50" />
+                        <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                          <span className="h-px flex-1 bg-gold/50" />
                           or use email
-                          <span className="h-px flex-1 bg-[#B69A62]/50" />
+                          <span className="h-px flex-1 bg-gold/50" />
                         </div>
                       </>
                     )}
 
-                    <input
+                    <Input
                       type="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="Email address"
-                      className="w-full rounded-xl border border-[#B69A62]/70 bg-[#FFFBF2] px-4 py-2.5 text-sm font-medium text-[#2E221A] focus:border-[#713D46] focus:outline-none"
+                      className="border-gold/70 py-2.5 text-sm font-medium"
                     />
 
                     {authMode !== 'reset' && (
-                      <input
+                      <Input
                         type="password"
                         required
                         minLength={6}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Password (min 6 characters)"
-                        className="w-full rounded-xl border border-[#B69A62]/70 bg-[#FFFBF2] px-4 py-2.5 text-sm font-medium text-[#2E221A] focus:border-[#713D46] focus:outline-none"
+                        className="border-gold/70 py-2.5 text-sm font-medium"
                       />
                     )}
 
-                    <button
-                      type="submit"
-                      disabled={authLoading}
-                      className="wax-seal-btn w-full min-h-[44px] rounded-full px-6 py-2.5 text-sm font-bold disabled:opacity-55 cursor-pointer"
-                    >
+                    <Button type="submit" variant="wax" disabled={authLoading} className="w-full">
                       {authLoading
                         ? 'Consulting Archive...'
                         : authMode === 'login'
@@ -840,7 +792,7 @@ export default function AccountPage() {
                           : authMode === 'signup'
                             ? 'Create Account'
                             : 'Send Reset Link'}
-                    </button>
+                    </Button>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">
                       {authMode === 'reset' ? (
@@ -851,7 +803,7 @@ export default function AccountPage() {
                             setAuthError(null);
                             setAuthMessage(null);
                           }}
-                          className="font-semibold text-[#713D46] hover:text-[#172B27] underline cursor-pointer"
+                          className="font-semibold text-burgundy hover:text-forest underline cursor-pointer"
                         >
                           Back to Sign In
                         </button>
@@ -863,7 +815,7 @@ export default function AccountPage() {
                             setAuthError(null);
                             setAuthMessage(null);
                           }}
-                          className="font-semibold text-[#713D46] hover:text-[#172B27] underline cursor-pointer"
+                          className="font-semibold text-burgundy hover:text-forest underline cursor-pointer"
                         >
                           Forgot password?
                         </button>
@@ -874,7 +826,7 @@ export default function AccountPage() {
                           type="button"
                           onClick={handleResendConfirmation}
                           disabled={resendLoading}
-                          className="inline-flex items-center gap-1 font-semibold text-[#172B27] hover:text-[#713D46] underline disabled:opacity-55 cursor-pointer"
+                          className="inline-flex items-center gap-1 font-semibold text-forest hover:text-burgundy underline disabled:opacity-55 cursor-pointer"
                         >
                           <Mail className="h-3 w-3" />
                           {resendLoading ? 'Resending...' : 'Resend confirmation'}
@@ -883,11 +835,11 @@ export default function AccountPage() {
                     </div>
 
                     {authMode === 'signup' && (
-                      <p className="font-display text-xs text-[#5F4D3E]">
+                      <p className="font-display text-xs text-ink-muted">
                         By creating an account, you agree to our{' '}
                         <Link
                           href="/privacy"
-                          className="font-semibold text-[#713D46] underline hover:text-[#172B27]"
+                          className="font-semibold text-burgundy underline hover:text-forest"
                         >
                           Privacy Policy
                         </Link>
@@ -898,12 +850,12 @@ export default function AccountPage() {
                 )}
               </div>
 
-              <p className="mt-6 font-display text-xs text-[#5F4D3E] border-t border-[#C6A76C]/50 pt-3">
+              <p className="mt-6 font-display text-xs text-ink-muted border-t border-gold-border/50 pt-3">
                 Accounts are always optional — you can host or join any table immediately as a
                 guest.{' '}
                 <Link
                   href="/privacy"
-                  className="font-semibold text-[#713D46] underline hover:text-[#172B27]"
+                  className="font-semibold text-burgundy underline hover:text-forest"
                 >
                   Privacy Policy
                 </Link>
@@ -914,13 +866,13 @@ export default function AccountPage() {
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
-            { label: 'Games Played', value: String(gamesPlayed), accent: 'text-[#FFF8E8]' },
-            { label: 'Victories', value: String(wins), accent: 'text-[#EBD191]' },
+            { label: 'Games Played', value: String(gamesPlayed), accent: 'text-cream' },
+            { label: 'Victories', value: String(wins), accent: 'text-gold-bright' },
             { label: 'Total Points', value: String(totalPoints), accent: 'text-[#87DBC4]' },
-            { label: 'Win Rate', value: `${winRate}%`, accent: 'text-[#FFF8E8]' },
+            { label: 'Win Rate', value: `${winRate}%`, accent: 'text-cream' },
           ].map((stat) => (
             <MidnightPanel key={stat.label} className="p-5 text-center">
-              <span className="font-fantasy text-[11px] font-semibold uppercase tracking-[0.18em] text-[#D8C5A5]">
+              <span className="font-fantasy text-[11px] font-semibold uppercase tracking-[0.18em] text-moonlight">
                 {stat.label}
               </span>
               <p className={`mt-2 font-display text-3xl sm:text-4xl font-bold ${stat.accent}`}>
@@ -933,8 +885,11 @@ export default function AccountPage() {
         {stats && (
           <ParchmentSheet ornate className="p-6 sm:p-8">
             <div className="flex items-center justify-between gap-3 mb-4">
-              <h2 className="font-fantasy text-2xl font-bold text-[#172B27]">Badges</h2>
-              <Link href="/leaderboard" className="font-display text-xs font-semibold text-[#713D46] underline">
+              <h2 className="font-fantasy text-2xl font-bold text-forest">Badges</h2>
+              <Link
+                href="/leaderboard"
+                className="font-display text-xs font-semibold text-burgundy underline"
+              >
                 See the leaderboard
               </Link>
             </div>
@@ -945,36 +900,34 @@ export default function AccountPage() {
         <ParchmentSheet ornate className="p-6 sm:p-8">
           <div className="flex items-center justify-between gap-3 mb-5">
             <div className="flex items-center gap-2.5">
-              <History className="h-5 w-5 text-[#713D46]" />
-              <h2 className="font-fantasy text-2xl font-bold text-[#172B27]">
-                Match History Ledger
-              </h2>
+              <History className="h-5 w-5 text-burgundy" />
+              <h2 className="font-fantasy text-2xl font-bold text-forest">Match History Ledger</h2>
             </div>
-            <span className="font-display text-xs text-[#5F4D3E]">Last 10 Chapters</span>
+            <span className="font-display text-xs text-ink-muted">Last 10 Chapters</span>
           </div>
 
           {ledgerError && (
             <div
               role="alert"
-              className="mb-4 rounded-xl border border-[#713D46]/45 bg-[#713D46]/10 px-4 py-3 text-xs font-semibold text-[#50242D]"
+              className="mb-4 rounded-xl border border-burgundy/45 bg-burgundy/10 px-4 py-3 text-xs font-semibold text-burgundy-deep"
             >
               Could not load your cloud archive: {ledgerError}
             </div>
           )}
 
           {matches.length === 0 ? (
-            <div className="flex items-center gap-3.5 rounded-2xl border border-[#C6A76C]/60 bg-[#FFFBF2]/90 p-5">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#B69A62]/65 bg-[#202A46] text-[#EBD191]">
+            <div className="flex items-center gap-3.5 rounded-2xl border border-gold-border/60 bg-paper/90 p-5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-gold/65 bg-midnight-blue text-gold-bright">
                 <Award className="h-5 w-5" />
               </div>
-              <p className="font-display text-base text-[#5F4D3E]">
+              <p className="font-display text-base text-ink-muted">
                 {identity.supabaseUserId
                   ? 'No completed chapters recorded yet. Finish a game to see your chronicle inscribed here.'
                   : 'Sign in with a cloud account to persist your match ledger across sessions.'}
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-[#D8C5A5] rounded-2xl border border-[#C6A76C]/60 bg-[#FFFBF2]/85 overflow-hidden">
+            <ul className="divide-y divide-aged-paper rounded-2xl border border-gold-border/60 bg-paper/85 overflow-hidden">
               {matches.map((m) => (
                 <li
                   key={m.id}
@@ -985,10 +938,10 @@ export default function AccountPage() {
                       #{m.placement ?? '—'}
                     </WaxSealBadge>
                     <div>
-                      <p className="font-display font-bold text-[#172B27]">
+                      <p className="font-display font-bold text-forest">
                         {m.placement === 1 ? 'Chapter Victor' : `Finished #${m.placement ?? '—'}`}
                       </p>
-                      <p className="font-display text-xs text-[#5F4D3E]">
+                      <p className="font-display text-xs text-ink-muted">
                         {[
                           m.room_code ? `Table ${m.room_code}` : null,
                           m.created_at ? new Date(m.created_at).toLocaleDateString() : null,
@@ -998,7 +951,7 @@ export default function AccountPage() {
                       </p>
                     </div>
                   </div>
-                  <span className="font-code text-sm font-bold text-[#713D46]">
+                  <span className="font-code text-sm font-bold text-burgundy">
                     {m.final_score ?? 0} pts
                   </span>
                 </li>
@@ -1007,6 +960,6 @@ export default function AccountPage() {
           )}
         </ParchmentSheet>
       </div>
-    </PageTurnShell>
+    </div>
   );
 }
