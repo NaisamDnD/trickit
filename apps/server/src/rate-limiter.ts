@@ -1,19 +1,17 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
-import type { IncomingHttpHeaders } from 'node:http';
-import type { NextFunction, Request, Response } from 'express';
+import { systemClock, type ServerClock } from './clock.js';
 
 export interface RateLimitRule {
   limit: number;
   windowMs: number;
 }
 
-export interface RateLimitResult {
+interface RateLimitResult {
   allowed: boolean;
   remaining: number;
   retryAfterMs: number;
 }
 
-export const DEFAULT_MAX_RATE_LIMIT_BUCKETS = 10_000;
+const DEFAULT_MAX_RATE_LIMIT_BUCKETS = 10_000;
 
 export const RATE_LIMIT_RULES = {
   httpApi: { limit: 120, windowMs: 60_000 },
@@ -31,51 +29,6 @@ export const RATE_LIMIT_RULES = {
   viewKeyFailed: { limit: 10, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitRule>;
 
-/**
- * Constant-time token comparison that hashes both sides first so secret length is not leaked.
- */
-export function timingSafeTokenMatch(expected: string, provided: string): boolean {
-  const expectedHash = createHash('sha256').update(expected, 'utf8').digest();
-  const providedHash = createHash('sha256').update(provided, 'utf8').digest();
-  return timingSafeEqual(expectedHash, providedHash);
-}
-
-/**
- * Resolves the real client IP consistently across HTTP requests and Socket.IO handshakes.
- * Render sits behind Cloudflare (which overwrites cf-connecting-ip); X-Forwarded-For's first entry
- * is client-controlled, so only the last proxy-appended hop is trusted.
- */
-export function getClientIpFromHeaders(
-  headers: IncomingHttpHeaders | Record<string, string | string[] | undefined>,
-  remoteAddress?: string | null,
-  fallback = 'unknown',
-): string {
-  const cfRaw = headers['cf-connecting-ip'];
-  const cfIp = Array.isArray(cfRaw) ? cfRaw[0] : cfRaw;
-  if (typeof cfIp === 'string' && cfIp.trim()) {
-    return cfIp.trim();
-  }
-
-  const fwdRaw = headers['x-forwarded-for'];
-  const forwarded = Array.isArray(fwdRaw) ? fwdRaw.at(-1) : fwdRaw;
-  if (typeof forwarded === 'string' && forwarded.trim()) {
-    const parts = forwarded
-      .split(',')
-      .map((part) => part.trim())
-      .filter((part) => part.length > 0);
-    const lastHop = parts.at(-1);
-    if (lastHop) {
-      return lastHop;
-    }
-  }
-
-  if (typeof remoteAddress === 'string' && remoteAddress.trim()) {
-    return remoteAddress.trim();
-  }
-
-  return fallback;
-}
-
 interface RateLimitBucket {
   timestamps: number[];
   windowMs: number;
@@ -84,16 +37,21 @@ interface RateLimitBucket {
 export class SlidingWindowRateLimiter {
   private readonly buckets = new Map<string, RateLimitBucket>();
   private readonly maxBuckets: number;
+  private readonly clock: Pick<ServerClock, 'now'>;
 
-  constructor(maxBuckets: number = DEFAULT_MAX_RATE_LIMIT_BUCKETS) {
+  constructor(
+    maxBuckets: number = DEFAULT_MAX_RATE_LIMIT_BUCKETS,
+    clock: Pick<ServerClock, 'now'> = systemClock,
+  ) {
     this.maxBuckets = Math.max(1, Math.floor(maxBuckets));
+    this.clock = clock;
   }
 
   consume(
     key: string,
     limit: number,
     windowMs: number,
-    now: number = Date.now(),
+    now: number = this.clock.now(),
   ): RateLimitResult {
     const cutoff = now - windowMs;
     const existing = this.buckets.get(key);
@@ -141,7 +99,7 @@ export class SlidingWindowRateLimiter {
     key: string,
     limit: number,
     windowMs: number,
-    now: number = Date.now(),
+    now: number = this.clock.now(),
   ): boolean {
     const existing = this.buckets.get(key);
     if (!existing) {
@@ -166,10 +124,7 @@ export class SlidingWindowRateLimiter {
     return activeCount >= limit;
   }
 
-  /**
-   * Prunes stale buckets to prevent unbounded memory growth.
-   */
-  cleanup(maxWindowMs?: number, now: number = Date.now()): void {
+  cleanup(maxWindowMs?: number, now: number = this.clock.now()): void {
     for (const [key, bucket] of this.buckets.entries()) {
       const windowToUse = maxWindowMs ?? bucket.windowMs;
       const cutoff = now - windowToUse;
@@ -184,45 +139,9 @@ export class SlidingWindowRateLimiter {
     return this.buckets.size;
   }
 
-  reset(key?: string): void {
-    if (key !== undefined) {
-      this.buckets.delete(key);
-    } else {
-      this.buckets.clear();
-    }
-  }
-
   private setBucket(key: string, bucket: RateLimitBucket): void {
     // Re-insert to maintain LRU eviction order when maxBuckets is reached.
     this.buckets.delete(key);
     this.buckets.set(key, bucket);
   }
-}
-
-export function createHttpRateLimitMiddleware(
-  limiter: SlidingWindowRateLimiter,
-  rule: RateLimitRule = RATE_LIMIT_RULES.httpApi,
-) {
-  return (req: Request, res: Response, next: NextFunction): void => {
-    const ip = getClientIpFromHeaders(
-      req.headers,
-      req.socket.remoteAddress || req.ip,
-      'unknown',
-    );
-    const result = limiter.consume(`http:${ip}`, rule.limit, rule.windowMs);
-
-    res.setHeader('X-RateLimit-Limit', String(rule.limit));
-    res.setHeader('X-RateLimit-Remaining', String(result.remaining));
-
-    if (!result.allowed) {
-      res.setHeader('Retry-After', String(Math.ceil(result.retryAfterMs / 1000)));
-      res.status(429).json({
-        error: 'Too many requests. Please slow down.',
-        code: 'RATE_LIMITED',
-      });
-      return;
-    }
-
-    next();
-  };
 }

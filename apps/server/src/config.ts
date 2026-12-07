@@ -1,7 +1,5 @@
 import { existsSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import dotenv from 'dotenv';
 import {
   DEFAULT_BOT_AI_MAX_CALLS_PER_HOUR,
   DEFAULT_BOT_AI_MAX_CALLS_PER_ROOM,
@@ -22,6 +20,7 @@ import {
   type BotDecisionType,
   type BotDelayRange,
 } from './bots/defaults.js';
+import { REPO_ROOT, SERVER_ROOT, loadEnv } from './env.js';
 
 export {
   DEFAULT_BOT_AI_MAX_CALLS_PER_HOUR,
@@ -43,19 +42,12 @@ export {
   type BotDelayRange,
 };
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+loadEnv();
 
-// Repo root is three levels above apps/server/src (or dist)
-const REPO_ROOT = resolve(__dirname, '..', '..', '..');
-
-dotenv.config({ path: resolve(REPO_ROOT, '.env') });
-dotenv.config({ path: resolve(__dirname, '..', '.env') });
-
-export const DEFAULT_HOST_GRACE_MS = 15_000;
-export const DEFAULT_MAX_ACTIVE_ROOMS = 200;
-export const DEFAULT_MAX_ACTIVE_ROOMS_PER_IP = 5;
-export const DEFAULT_MAX_CONCURRENT_SOCKETS_PER_IP = 30;
+const DEFAULT_HOST_GRACE_MS = 15_000;
+const DEFAULT_MAX_ACTIVE_ROOMS = 200;
+const DEFAULT_MAX_ACTIVE_ROOMS_PER_IP = 5;
+const DEFAULT_MAX_CONCURRENT_SOCKETS_PER_IP = 30;
 
 export interface ServerConfig {
   port: number;
@@ -71,27 +63,8 @@ export interface ServerConfig {
   maxActiveRooms: number;
   maxActiveRoomsPerIp: number;
   maxConcurrentSocketsPerIp: number;
-  turnAfkTimeoutMs: number;
   cardRevealDelayMs: number;
   bots: BotConfig;
-  botDelayMinMs: number;
-  botDelayMaxMs: number;
-  botClueDelayMinMs: number;
-  botClueDelayMaxMs: number;
-  botDecoyDelayMinMs: number;
-  botDecoyDelayMaxMs: number;
-  botVoteDelayMinMs: number;
-  botVoteDelayMaxMs: number;
-  botDeadlineBufferMs: number;
-  anthropicApiKey?: string;
-  geminiApiKey?: string;
-  geminiModel: string;
-  botAiModel: string;
-  botAiEnabled: boolean;
-  botAiTimeoutMs: number;
-  botAiMaxCallsPerRoom: number;
-  botAiMaxCallsPerHour: number;
-  botAiMaxConcurrent: number;
   cleanupIntervalMs: number;
   supabaseUrl?: string;
   supabaseServiceRoleKey?: string;
@@ -99,6 +72,16 @@ export interface ServerConfig {
   bmlMode: 'sandbox' | 'production';
   siteUrl: string;
 }
+
+export interface BotConfigOverrides {
+  delays?: Partial<Record<BotDecisionType, BotDelayRange>> | BotDelayRange;
+  deadlineBufferMs?: number;
+  ai?: Partial<BotConfig['ai']>;
+}
+
+export type ServerConfigOverrides = Omit<Partial<ServerConfig>, 'bots'> & {
+  bots?: BotConfigOverrides;
+};
 
 function parseIntEnv(value: string | undefined, fallback: number, min = 0): number {
   if (!value) {
@@ -158,7 +141,7 @@ export function resolveCardManifestPath(rawPath?: string): string {
       candidates.push(trimmed);
     } else {
       candidates.push(resolve(process.cwd(), trimmed));
-      candidates.push(resolve(__dirname, '..', trimmed));
+      candidates.push(resolve(SERVER_ROOT, trimmed));
       candidates.push(resolve(REPO_ROOT, trimmed));
     }
   }
@@ -172,7 +155,6 @@ export function resolveCardManifestPath(rawPath?: string): string {
     }
   }
 
-  // Return default repo root path so error message is informative
   return candidates[0] ?? resolve(REPO_ROOT, 'assets', 'cards', 'manifest.json');
 }
 
@@ -187,7 +169,7 @@ export function resolveCardDescriptionsPath(
     }
     const candidates = [
       resolve(process.cwd(), trimmed),
-      resolve(__dirname, '..', trimmed),
+      resolve(SERVER_ROOT, trimmed),
       resolve(REPO_ROOT, trimmed),
     ];
     for (const candidate of candidates) {
@@ -207,131 +189,110 @@ function clampDelayRange(min: number, max: number): BotDelayRange {
   return { min: safeMin, max: Math.max(safeMin, max) };
 }
 
-function resolveBotConfig(overrides: Partial<ServerConfig>): {
-  bots: BotConfig;
-  botDelayMinMs: number;
-  botDelayMaxMs: number;
-} {
+function isUniformDelayRange(
+  delays: BotConfigOverrides['delays'],
+): delays is BotDelayRange {
+  return delays !== undefined && 'min' in delays && 'max' in delays;
+}
+
+function resolveBotConfig(overrides: BotConfigOverrides | undefined): BotConfig {
   const envDelayMin = parseOptionalIntEnv(process.env.BOT_DELAY_MIN_MS, 0);
   const envDelayMax = parseOptionalIntEnv(process.env.BOT_DELAY_MAX_MS, 0);
-  const globalMin = overrides.botDelayMinMs ?? envDelayMin;
-  const globalMax = overrides.botDelayMaxMs ?? envDelayMax;
+  const uniformOverride = isUniformDelayRange(overrides?.delays) ? overrides.delays : undefined;
+  const perPhaseOverride =
+    overrides?.delays && !isUniformDelayRange(overrides.delays) ? overrides.delays : undefined;
 
-  const resolvePhaseDelay = (
-    kind: BotDecisionType,
-    overrideMin: number | undefined,
-    overrideMax: number | undefined,
-  ): BotDelayRange => {
-    const nested = overrides.bots?.delays?.[kind];
+  const resolvePhaseDelay = (kind: BotDecisionType): BotDelayRange => {
     const fallback = DEFAULT_BOT_DELAYS[kind];
-    const min = overrideMin ?? nested?.min ?? globalMin ?? fallback.min;
-    const max = overrideMax ?? nested?.max ?? globalMax ?? fallback.max;
+    const override = perPhaseOverride?.[kind] ?? uniformOverride;
+    const min = override?.min ?? envDelayMin ?? fallback.min;
+    const max = override?.max ?? envDelayMax ?? fallback.max;
     return clampDelayRange(min, max);
   };
 
   const delays: Record<BotDecisionType, BotDelayRange> = {
-    clue: resolvePhaseDelay('clue', overrides.botClueDelayMinMs, overrides.botClueDelayMaxMs),
-    decoy: resolvePhaseDelay('decoy', overrides.botDecoyDelayMinMs, overrides.botDecoyDelayMaxMs),
-    vote: resolvePhaseDelay('vote', overrides.botVoteDelayMinMs, overrides.botVoteDelayMaxMs),
+    clue: resolvePhaseDelay('clue'),
+    decoy: resolvePhaseDelay('decoy'),
+    vote: resolvePhaseDelay('vote'),
   };
 
   const deadlineBufferMs = Math.max(
     0,
-    overrides.botDeadlineBufferMs ??
-      overrides.bots?.deadlineBufferMs ??
+    overrides?.deadlineBufferMs ??
       parseIntEnv(process.env.BOT_DEADLINE_BUFFER_MS, DEFAULT_BOT_DEADLINE_BUFFER_MS, 0),
   );
 
+  const ai = overrides?.ai;
   const anthropicApiKey =
-    'anthropicApiKey' in overrides
-      ? overrides.anthropicApiKey
-      : overrides.bots?.ai?.anthropicApiKey ?? parseOptionalString(process.env.ANTHROPIC_API_KEY);
+    ai && 'anthropicApiKey' in ai
+      ? ai.anthropicApiKey
+      : parseOptionalString(process.env.ANTHROPIC_API_KEY);
   const geminiApiKey =
-    'geminiApiKey' in overrides
-      ? overrides.geminiApiKey
-      : overrides.bots?.ai?.geminiApiKey ?? parseOptionalString(process.env.GEMINI_API_KEY);
+    ai && 'geminiApiKey' in ai
+      ? ai.geminiApiKey
+      : parseOptionalString(process.env.GEMINI_API_KEY);
   const geminiModel =
-    overrides.geminiModel ??
-    overrides.bots?.ai?.geminiModel ??
-    parseOptionalString(process.env.GEMINI_MODEL) ??
-    DEFAULT_GEMINI_MODEL;
+    ai?.geminiModel ?? parseOptionalString(process.env.GEMINI_MODEL) ?? DEFAULT_GEMINI_MODEL;
   const anthropicModel =
-    overrides.botAiModel ??
-    overrides.bots?.ai?.anthropicModel ??
-    parseOptionalString(process.env.BOT_AI_MODEL) ??
-    DEFAULT_BOT_AI_MODEL;
-  const enabled =
-    overrides.botAiEnabled ??
-    overrides.bots?.ai?.enabled ??
-    parseBoolEnv(process.env.BOT_AI_ENABLED, true);
+    ai?.anthropicModel ?? parseOptionalString(process.env.BOT_AI_MODEL) ?? DEFAULT_BOT_AI_MODEL;
+  const enabled = ai?.enabled ?? parseBoolEnv(process.env.BOT_AI_ENABLED, true);
   const timeoutMs = Math.max(
     100,
-    overrides.botAiTimeoutMs ??
-      overrides.bots?.ai?.timeoutMs ??
-      parseIntEnv(process.env.BOT_AI_TIMEOUT_MS, DEFAULT_BOT_AI_TIMEOUT_MS, 100),
+    ai?.timeoutMs ?? parseIntEnv(process.env.BOT_AI_TIMEOUT_MS, DEFAULT_BOT_AI_TIMEOUT_MS, 100),
   );
   const maxCallsPerRoom = Math.max(
     0,
-    overrides.botAiMaxCallsPerRoom ??
-      overrides.bots?.ai?.maxCallsPerRoom ??
+    ai?.maxCallsPerRoom ??
       parseIntEnv(process.env.BOT_AI_MAX_CALLS_PER_ROOM, DEFAULT_BOT_AI_MAX_CALLS_PER_ROOM, 0),
   );
   const maxCallsPerHour = Math.max(
     0,
-    overrides.botAiMaxCallsPerHour ??
-      overrides.bots?.ai?.maxCallsPerHour ??
+    ai?.maxCallsPerHour ??
       parseIntEnv(process.env.BOT_AI_MAX_CALLS_PER_HOUR, DEFAULT_BOT_AI_MAX_CALLS_PER_HOUR, 0),
   );
   const maxConcurrent = Math.max(
     1,
-    overrides.botAiMaxConcurrent ??
-      overrides.bots?.ai?.maxConcurrent ??
+    ai?.maxConcurrent ??
       parseIntEnv(process.env.BOT_AI_MAX_CONCURRENT, DEFAULT_BOT_AI_MAX_CONCURRENT, 1),
   );
 
   const provider = resolveBotAiProvider({ enabled, geminiApiKey, anthropicApiKey });
   const model = provider === 'gemini' ? geminiModel : anthropicModel;
-  const globalRange = clampDelayRange(
-    globalMin ?? DEFAULT_BOT_VOTE_DELAY_MIN_MS,
-    globalMax ?? DEFAULT_BOT_CLUE_DELAY_MAX_MS,
-  );
 
   return {
-    bots: {
-      delays,
-      deadlineBufferMs,
-      ai: {
-        enabled,
-        provider,
-        model,
-        anthropicApiKey,
-        anthropicModel,
-        geminiApiKey,
-        geminiModel,
-        timeoutMs,
-        maxCallsPerRoom,
-        maxCallsPerHour,
-        maxConcurrent,
-      },
+    delays,
+    deadlineBufferMs,
+    ai: {
+      enabled,
+      provider,
+      model,
+      anthropicApiKey,
+      anthropicModel,
+      geminiApiKey,
+      geminiModel,
+      timeoutMs,
+      maxCallsPerRoom,
+      maxCallsPerHour,
+      maxConcurrent,
     },
-    botDelayMinMs: globalRange.min,
-    botDelayMaxMs: globalRange.max,
   };
 }
 
-export function loadConfig(overrides: Partial<ServerConfig> = {}): ServerConfig {
-  const resolvedManifestPath = overrides.cardManifestPath
-    ? resolveCardManifestPath(overrides.cardManifestPath)
+export function loadConfig(overrides: ServerConfigOverrides = {}): ServerConfig {
+  const { bots: botOverrides, ...scalarOverrides } = overrides;
+
+  const resolvedManifestPath = scalarOverrides.cardManifestPath
+    ? resolveCardManifestPath(scalarOverrides.cardManifestPath)
     : resolveCardManifestPath(process.env.CARD_MANIFEST_PATH);
 
   const resolvedDescriptionsPath =
-    overrides.cardDescriptionsPath !== undefined
-      ? resolveCardDescriptionsPath(resolvedManifestPath, overrides.cardDescriptionsPath)
-      : overrides.cardManifestPath !== undefined
+    scalarOverrides.cardDescriptionsPath !== undefined
+      ? resolveCardDescriptionsPath(resolvedManifestPath, scalarOverrides.cardDescriptionsPath)
+      : scalarOverrides.cardManifestPath !== undefined
         ? resolveCardDescriptionsPath(resolvedManifestPath)
         : resolveCardDescriptionsPath(resolvedManifestPath, process.env.CARD_DESCRIPTIONS_PATH);
 
-  const { bots, botDelayMinMs, botDelayMaxMs } = resolveBotConfig(overrides);
+  const bots = resolveBotConfig(botOverrides);
 
   const base: ServerConfig = {
     port: parseIntEnv(process.env.PORT, 4000, 0),
@@ -355,57 +316,22 @@ export function loadConfig(overrides: Partial<ServerConfig> = {}): ServerConfig 
       DEFAULT_MAX_CONCURRENT_SOCKETS_PER_IP,
       1,
     ),
-    turnAfkTimeoutMs: parseIntEnv(process.env.TURN_AFK_TIMEOUT_MS, 120_000, 50),
     cardRevealDelayMs: parseIntEnv(process.env.CARD_REVEAL_DELAY_MS, 2_500, 0),
     bots,
-    botDelayMinMs,
-    botDelayMaxMs,
-    botClueDelayMinMs: bots.delays.clue.min,
-    botClueDelayMaxMs: bots.delays.clue.max,
-    botDecoyDelayMinMs: bots.delays.decoy.min,
-    botDecoyDelayMaxMs: bots.delays.decoy.max,
-    botVoteDelayMinMs: bots.delays.vote.min,
-    botVoteDelayMaxMs: bots.delays.vote.max,
-    botDeadlineBufferMs: bots.deadlineBufferMs,
-    anthropicApiKey: bots.ai.anthropicApiKey,
-    geminiApiKey: bots.ai.geminiApiKey,
-    geminiModel: bots.ai.geminiModel,
-    botAiModel: bots.ai.anthropicModel,
-    botAiEnabled: bots.ai.enabled,
-    botAiTimeoutMs: bots.ai.timeoutMs,
-    botAiMaxCallsPerRoom: bots.ai.maxCallsPerRoom,
-    botAiMaxCallsPerHour: bots.ai.maxCallsPerHour,
-    botAiMaxConcurrent: bots.ai.maxConcurrent,
     cleanupIntervalMs: parseIntEnv(process.env.CLEANUP_INTERVAL_MS, 60_000, 1_000),
     supabaseUrl: parseOptionalString(process.env.SUPABASE_URL),
     supabaseServiceRoleKey: parseOptionalString(process.env.SUPABASE_SERVICE_ROLE_KEY),
     bmlApiKey: parseOptionalString(process.env.BML_API_KEY),
     bmlMode: process.env.BML_MODE?.trim() === 'production' ? 'production' : 'sandbox',
-    siteUrl: (parseOptionalString(process.env.SITE_URL) ?? 'https://trickit.nrgnaisam.workers.dev').replace(/\/+$/, ''),
+    siteUrl: (
+      parseOptionalString(process.env.SITE_URL) ?? 'https://trickit.nrgnaisam.workers.dev'
+    ).replace(/\/+$/, ''),
   };
 
   const merged: ServerConfig = {
     ...base,
-    ...overrides,
+    ...scalarOverrides,
     bots,
-    botDelayMinMs,
-    botDelayMaxMs,
-    botClueDelayMinMs: bots.delays.clue.min,
-    botClueDelayMaxMs: bots.delays.clue.max,
-    botDecoyDelayMinMs: bots.delays.decoy.min,
-    botDecoyDelayMaxMs: bots.delays.decoy.max,
-    botVoteDelayMinMs: bots.delays.vote.min,
-    botVoteDelayMaxMs: bots.delays.vote.max,
-    botDeadlineBufferMs: bots.deadlineBufferMs,
-    anthropicApiKey: bots.ai.anthropicApiKey,
-    geminiApiKey: bots.ai.geminiApiKey,
-    geminiModel: bots.ai.geminiModel,
-    botAiModel: bots.ai.anthropicModel,
-    botAiEnabled: bots.ai.enabled,
-    botAiTimeoutMs: bots.ai.timeoutMs,
-    botAiMaxCallsPerRoom: bots.ai.maxCallsPerRoom,
-    botAiMaxCallsPerHour: bots.ai.maxCallsPerHour,
-    botAiMaxConcurrent: bots.ai.maxConcurrent,
     cardManifestPath: resolvedManifestPath,
     cardDescriptionsPath: resolvedDescriptionsPath,
   };

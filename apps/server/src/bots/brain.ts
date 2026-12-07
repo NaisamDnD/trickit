@@ -1,6 +1,7 @@
 import { CLUE_MAX_LENGTH, sanitizeText, type BotDifficulty } from '@trickit/shared';
 import { defaultRng, type RngFn } from '@trickit/game-engine';
 import type { CardDescriptionsCatalog } from '../cards.js';
+import { systemClock, type ServerClock } from '../clock.js';
 import {
   DEFAULT_BOT_AI_MAX_CALLS_PER_HOUR,
   DEFAULT_BOT_AI_MAX_CALLS_PER_ROOM,
@@ -91,6 +92,7 @@ export interface BotBrainOptions {
   provider?: BotAiProvider;
   client?: BotAnthropicClient;
   guard?: BotAiGuard;
+  clock?: ServerClock;
   rng?: RngFn;
   logger?: (line: string) => void;
 }
@@ -101,11 +103,13 @@ export class BotBrain {
   private readonly timeoutMs: number;
   private readonly provider: BotAiProvider | null;
   private readonly guard: BotAiGuard;
+  private readonly clock: ServerClock;
   private readonly rng: RngFn;
   private readonly logger: (line: string) => void;
 
   constructor(options: BotBrainOptions) {
     this.descriptions = options.descriptions;
+    this.clock = options.clock ?? systemClock;
     this.rng = options.rng ?? defaultRng;
     this.logger = options.logger ?? ((line) => console.log(line));
     this.timeoutMs = Math.max(100, options.timeoutMs ?? DEFAULT_BOT_AI_TIMEOUT_MS);
@@ -115,6 +119,7 @@ export class BotBrain {
         maxCallsPerRoom: options.maxAiCallsPerRoom ?? DEFAULT_BOT_AI_MAX_CALLS_PER_ROOM,
         maxCallsPerHour: options.maxAiCallsPerHour ?? DEFAULT_BOT_AI_MAX_CALLS_PER_HOUR,
         maxConcurrent: options.maxConcurrentAiCalls ?? DEFAULT_BOT_AI_MAX_CONCURRENT,
+        clock: this.clock,
       });
 
     const enabled = options.enabled ?? true;
@@ -268,7 +273,7 @@ export class BotBrain {
   ): Promise<BotDecisionMap[K]['output']> {
     const remainingMs =
       options.deadlineAt !== undefined && options.deadlineAt !== null
-        ? Math.max(0, options.deadlineAt - Date.now())
+        ? Math.max(0, options.deadlineAt - this.clock.now())
         : null;
 
     if (remainingMs !== null && remainingMs <= MIN_BOT_AI_REMAINING_MS) {
@@ -295,18 +300,18 @@ export class BotBrain {
       return this.dispatchDecision(kind, inputWithBudget);
     }
 
-    const startedAt = Date.now();
+    const startedAt = this.clock.now();
     return new Promise<BotDecisionMap[K]['output']>((resolve, reject) => {
       let settled = false;
       const onCallerAbort = () => {
-        clearTimeout(timer);
+        this.clock.clearTimeout(timer);
       };
       const cleanup = () => {
-        clearTimeout(timer);
+        this.clock.clearTimeout(timer);
         options.signal?.removeEventListener('abort', onCallerAbort);
       };
 
-      const timer = setTimeout(() => {
+      const timer = this.clock.setTimeout(() => {
         if (settled) {
           return;
         }
@@ -314,7 +319,7 @@ export class BotBrain {
         cleanup();
         deadlineController.abort(new DOMException('Bot decision deadline reached', 'TimeoutError'));
         if (this.wouldCallAi(kind, input)) {
-          this.logDecision(input.botName, kind, Date.now() - startedAt, 'fallback:deadline');
+          this.logDecision(input.botName, kind, this.clock.now() - startedAt, 'fallback:deadline');
         }
         resolve(this.fallback(kind, input));
       }, remainingMs);

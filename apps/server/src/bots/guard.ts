@@ -1,3 +1,4 @@
+import { systemClock, type ServerClock } from '../clock.js';
 import {
   DEFAULT_BOT_AI_MAX_CALLS_PER_HOUR,
   DEFAULT_BOT_AI_MAX_CALLS_PER_ROOM,
@@ -69,6 +70,7 @@ export interface BotAiGuardOptions {
   rateLimitBackoffMs?: readonly number[];
   authCooldownMs?: number;
   maxRetryAfterMs?: number;
+  clock?: ServerClock;
 }
 
 export type GuardResult<T> =
@@ -82,6 +84,7 @@ export class BotAiGuard {
   private readonly rateLimitBackoffMs: readonly number[];
   private readonly authCooldownMs: number;
   private readonly maxRetryAfterMs: number;
+  private readonly clock: ServerClock;
   private readonly semaphore: ConcurrencySemaphore;
   private readonly aiCallsByRoom = new Map<string, number>();
   private readonly recentGlobalCallTimestamps: number[] = [];
@@ -104,6 +107,7 @@ export class BotAiGuard {
         : DEFAULT_CIRCUIT_RATE_LIMIT_BACKOFF_MS;
     this.authCooldownMs = Math.max(0, options.authCooldownMs ?? DEFAULT_CIRCUIT_AUTH_COOLDOWN_MS);
     this.maxRetryAfterMs = Math.max(0, options.maxRetryAfterMs ?? DEFAULT_CIRCUIT_MAX_RETRY_AFTER_MS);
+    this.clock = options.clock ?? systemClock;
     this.semaphore = new ConcurrencySemaphore(
       Math.max(1, options.maxConcurrent ?? DEFAULT_BOT_AI_MAX_CONCURRENT),
     );
@@ -114,12 +118,12 @@ export class BotAiGuard {
   }
 
   public getGlobalHourlyCallCount(): number {
-    this.pruneGlobalBudget(Date.now());
+    this.pruneGlobalBudget(this.clock.now());
     return this.recentGlobalCallTimestamps.length;
   }
 
   public isCircuitOpen(): boolean {
-    return Date.now() < this.circuitOpenUntil;
+    return this.clock.now() < this.circuitOpenUntil;
   }
 
   public clearRoom(roomId: string): void {
@@ -189,7 +193,7 @@ export class BotAiGuard {
       ctx: { callerSignal?: AbortSignal; timeoutSignal: AbortSignal },
     ) => ProviderErrorClassification;
   }): Promise<GuardResult<T>> {
-    const now = Date.now();
+    const now = this.clock.now();
     if (now < this.circuitOpenUntil) {
       return { ok: false, reason: 'circuit_open', elapsedMs: 0 };
     }
@@ -200,7 +204,7 @@ export class BotAiGuard {
 
     const startedAt = now;
     const requestTimeout = Math.max(1, args.timeoutMs);
-    const timeout = createTimeoutAbortSignal(requestTimeout);
+    const timeout = createTimeoutAbortSignal(requestTimeout, this.clock);
     const combinedSignal = args.signal
       ? AbortSignal.any([timeout.signal, args.signal])
       : timeout.signal;
@@ -209,7 +213,7 @@ export class BotAiGuard {
     try {
       release = await this.semaphore.acquire(combinedSignal);
 
-      const postAcquireNow = Date.now();
+      const postAcquireNow = this.clock.now();
       if (postAcquireNow < this.circuitOpenUntil) {
         return { ok: false, reason: 'circuit_open', elapsedMs: postAcquireNow - startedAt };
       }
@@ -231,9 +235,9 @@ export class BotAiGuard {
 
       const value = await args.execute({ signal: combinedSignal, remainingTimeoutMs });
       this.consecutiveRateLimits = 0;
-      return { ok: true, value, elapsedMs: Date.now() - startedAt };
+      return { ok: true, value, elapsedMs: this.clock.now() - startedAt };
     } catch (err) {
-      const errNow = Date.now();
+      const errNow = this.clock.now();
       const classified = args.classifyError(err, {
         callerSignal: args.signal,
         timeoutSignal: timeout.signal,

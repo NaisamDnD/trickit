@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ROOM_SETTINGS } from '@trickit/shared';
 import type { GameState } from '@trickit/game-engine';
+import { ManualClock } from './test-helpers.js';
 import {
   buildCompletedGamePayload,
   createAccessTokenVerifier,
@@ -454,6 +455,7 @@ describe('createAccessTokenVerifier', () => {
   });
 
   it('bounds getUser with a timeout and logs timeout errors', async () => {
+    const clock = new ManualClock();
     const logger = { error: vi.fn() };
     const client: AccessTokenVerifierClient = {
       auth: {
@@ -462,15 +464,14 @@ describe('createAccessTokenVerifier', () => {
     };
     const verify = createAccessTokenVerifier(
       { supabaseUrl: undefined, supabaseServiceRoleKey: undefined },
-      { client, timeoutMs: 25, logger },
+      { client, clock, timeoutMs: 5_000, logger },
     );
 
-    const start = Date.now();
-    const result = await verify('slow.jwt.token');
-    const elapsed = Date.now() - start;
+    const verifyPromise = verify('slow.jwt.token');
+    await clock.advance(5_000);
+    const result = await verifyPromise;
 
     expect(result).toBeUndefined();
-    expect(elapsed).toBeLessThan(1_000);
     expect(logger.error).toHaveBeenCalledTimes(1);
     expect(logger.error.mock.calls[0]?.[0]).toContain('timed out');
   });

@@ -726,24 +726,24 @@ describe('Bot thinking delays and configuration defaults', () => {
     try {
       delete process.env.BOT_AI_ENABLED;
       delete process.env.BOT_AI_MODEL;
-      const cfg = loadConfig({ anthropicApiKey: undefined });
+      const cfg = loadConfig({ bots: { ai: { anthropicApiKey: undefined } } });
 
-      expect(cfg.botAiEnabled).toBe(true);
-      expect(cfg.botAiModel).toBe(DEFAULT_BOT_AI_MODEL);
-      expect(cfg.botAiMaxCallsPerRoom).toBe(DEFAULT_BOT_AI_MAX_CALLS_PER_ROOM);
-      expect(cfg.botClueDelayMinMs).toBe(DEFAULT_BOT_CLUE_DELAY_MIN_MS);
-      expect(cfg.botClueDelayMaxMs).toBe(DEFAULT_BOT_CLUE_DELAY_MAX_MS);
-      expect(cfg.botDecoyDelayMinMs).toBe(DEFAULT_BOT_DECOY_DELAY_MIN_MS);
-      expect(cfg.botDecoyDelayMaxMs).toBe(DEFAULT_BOT_DECOY_DELAY_MAX_MS);
-      expect(cfg.botVoteDelayMinMs).toBe(DEFAULT_BOT_VOTE_DELAY_MIN_MS);
-      expect(cfg.botVoteDelayMaxMs).toBe(DEFAULT_BOT_VOTE_DELAY_MAX_MS);
-      expect(cfg.botDeadlineBufferMs).toBe(DEFAULT_BOT_DEADLINE_BUFFER_MS);
+      expect(cfg.bots.ai.enabled).toBe(true);
+      expect(cfg.bots.ai.anthropicModel).toBe(DEFAULT_BOT_AI_MODEL);
+      expect(cfg.bots.ai.maxCallsPerRoom).toBe(DEFAULT_BOT_AI_MAX_CALLS_PER_ROOM);
+      expect(cfg.bots.delays.clue.min).toBe(DEFAULT_BOT_CLUE_DELAY_MIN_MS);
+      expect(cfg.bots.delays.clue.max).toBe(DEFAULT_BOT_CLUE_DELAY_MAX_MS);
+      expect(cfg.bots.delays.decoy.min).toBe(DEFAULT_BOT_DECOY_DELAY_MIN_MS);
+      expect(cfg.bots.delays.decoy.max).toBe(DEFAULT_BOT_DECOY_DELAY_MAX_MS);
+      expect(cfg.bots.delays.vote.min).toBe(DEFAULT_BOT_VOTE_DELAY_MIN_MS);
+      expect(cfg.bots.delays.vote.max).toBe(DEFAULT_BOT_VOTE_DELAY_MAX_MS);
+      expect(cfg.bots.deadlineBufferMs).toBe(DEFAULT_BOT_DEADLINE_BUFFER_MS);
 
       process.env.BOT_AI_ENABLED = 'false';
       process.env.BOT_AI_MODEL = 'claude-custom-test';
       const overridden = loadConfig();
-      expect(overridden.botAiEnabled).toBe(false);
-      expect(overridden.botAiModel).toBe('claude-custom-test');
+      expect(overridden.bots.ai.enabled).toBe(false);
+      expect(overridden.bots.ai.anthropicModel).toBe('claude-custom-test');
     } finally {
       if (prevEnabled === undefined) delete process.env.BOT_AI_ENABLED;
       else process.env.BOT_AI_ENABLED = prevEnabled;

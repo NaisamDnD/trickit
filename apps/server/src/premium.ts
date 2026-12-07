@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { PREMIUM_CURRENCY, PREMIUM_DAYS, PREMIUM_PRICE_LAARI } from '@trickit/shared';
+import { systemClock, type ServerClock } from './clock.js';
 import type { ServerConfig } from './config.js';
-import { isConfiguredServiceKey, isConfiguredSupabaseUrl } from './supabase.js';
+import { createSupabaseServiceClient } from './supabase.js';
 
 const BML_BASE_URLS = {
   production: 'https://api.merchants.bankofmaldives.com.mv/public/',
@@ -38,7 +39,8 @@ export interface PremiumService {
 }
 
 export interface PremiumServiceOptions {
-  client?: SupabaseClient;
+  client?: SupabaseClient | null;
+  clock?: Pick<ServerClock, 'now'>;
   fetchFn?: typeof fetch;
 }
 
@@ -52,12 +54,8 @@ export function createPremiumService(
   options: PremiumServiceOptions = {},
 ): PremiumService {
   const client =
-    options.client ??
-    (isConfiguredSupabaseUrl(config.supabaseUrl) && isConfiguredServiceKey(config.supabaseServiceRoleKey)
-      ? createClient(config.supabaseUrl, config.supabaseServiceRoleKey, {
-          auth: { persistSession: false, autoRefreshToken: false },
-        })
-      : null);
+    options.client !== undefined ? options.client : createSupabaseServiceClient(config);
+  const clock = options.clock ?? systemClock;
   const fetchFn = options.fetchFn ?? fetch;
   const apiKey = config.bmlApiKey;
   const baseUrl = BML_BASE_URLS[config.bmlMode];
@@ -112,7 +110,7 @@ export function createPremiumService(
     async isPremium(userId) {
       if (!client || !apiKey) return false;
       const until = await getPremiumUntil(userId).catch(() => null);
-      return until !== null && Date.parse(until) > Date.now();
+      return until !== null && Date.parse(until) > clock.now();
     },
 
     async startCheckout(userId) {

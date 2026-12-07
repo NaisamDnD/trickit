@@ -34,8 +34,8 @@ name/content.
 | C | Comments half of Fix 6 — remove comments that restate code | **Done** (`581553c`) |
 | R2 | Fix 2 — split bots into `apps/server/src/bots/` + deadline-bounded `decide()` + runner | **Done** (commit "Refactor: split bots into apps/server/src/bots") |
 | W2 | Fix 5 — web UI kit + split the room page by phase | **Done** (commit "Refactor: web UI kit and room page split by phase") |
-| R3 | Fix 3 — split `RoomManager` behind one commit pipeline + injectable clock; one Supabase client; config owns defaults | Not started |
-| T | Tests half of Fix 6 — remove/rewrite tests that restate the implementation, can't fail, or sleep | Not started |
+| R3 | Fix 3 — split `RoomManager` behind one commit pipeline + injectable clock; one Supabase client; config owns defaults | **Done** (commit "Refactor: split RoomManager behind one commit pipeline") |
+| T | Tests half of Fix 6 — remove/rewrite tests that restate the implementation, can't fail, or sleep | **Done** for web + packages (commit "Refactor: tests check behaviour"); server tests moved to the injected clock and off internals during R3 |
 | Loop | Fresh read-only agents re-check for special cases / hidden links / needless links / surplus; fix; repeat | Not started |
 
 ## Order and why

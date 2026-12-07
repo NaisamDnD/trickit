@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import type { CardAsset } from '@trickit/shared';
 import { resolveCardDescriptionsPath, resolveCardManifestPath } from './config.js';
@@ -43,7 +44,10 @@ const cardDescriptionsFileSchema = z.object({
 });
 
 export function loadCardDeck(manifestPath?: string): CardAsset[] {
-  const resolvedPath = resolveCardManifestPath(manifestPath);
+  const resolvedPath =
+    manifestPath && isAbsolute(manifestPath)
+      ? manifestPath
+      : resolveCardManifestPath(manifestPath);
   const raw = readFileSync(resolvedPath, 'utf8');
   const parsedJson: unknown = JSON.parse(raw);
   const manifest = cardManifestSchema.parse(parsedJson);
@@ -84,7 +88,10 @@ export function loadCardDescriptions(
   manifestPath?: string,
   descriptionsPath?: string,
 ): CardDescriptionsCatalog | null {
-  const resolvedPath = resolveCardDescriptionsPath(manifestPath, descriptionsPath);
+  const resolvedPath =
+    descriptionsPath && isAbsolute(descriptionsPath)
+      ? descriptionsPath
+      : resolveCardDescriptionsPath(manifestPath, descriptionsPath);
   if (!existsSync(resolvedPath)) {
     return null;
   }

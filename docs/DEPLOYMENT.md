@@ -1,6 +1,6 @@
 # Trick It — Local Setup & Production Deployment Guide
 
-This guide covers Windows local development, free-tier hosting evaluation, environment variables, Supabase database migrations (`0001`–`0003`), HTTPS/CORS/WebSocket configuration, CI/CD, smoke testing, and automated backup/recovery procedures.
+This guide covers Windows local development, free-tier hosting evaluation, environment variables, Supabase database migrations (`0001`–`0007`), HTTPS/CORS/WebSocket configuration, CI/CD, smoke testing, and automated backup/recovery procedures.
 
 ---
 
@@ -53,9 +53,9 @@ Both copies are kept tracked so Vercel (`Root Directory: apps/web`) and Render (
    pnpm install --frozen-lockfile
    ```
 
-2. **(Optional) Re-import and optimize the 250-card deck** (reads from `CARD_SOURCE_DIR` without modifying originals; pre-built WebPs are already tracked in Git):
+2. **(Optional) Re-import and optimize the card deck** (reads from `CARD_SOURCE_DIR` without modifying originals; pre-built WebPs are already tracked in Git):
    ```powershell
-   $env:CARD_SOURCE_DIR = "D:\Claude Projects\Dixit\pile_40"
+   $env:CARD_SOURCE_DIR = "<path-to-card-artwork>"
    pnpm import-cards
    ```
    This generates WebP cards (`800x1200`), thumbnails (`320x480`), a `25x10` contact sheet, and `manifest.json` in `assets/cards/` and mirrors public WebP assets into `apps/web/public/cards/`.
@@ -94,7 +94,7 @@ Both copies are kept tracked so Vercel (`Root Directory: apps/web`) and Render (
 
 ## 3. Environment Variables Reference
 
-Every variable below matches `.env.example`, `render.yaml`, and the actual `process.env` reads in `apps/server`, `apps/web`, and `scripts/`.
+Every variable below matches the actual `process.env` reads in `apps/server`, `apps/web`, and `scripts/`. Built-in server defaults live in `apps/server/src/config.ts` and `apps/server/src/bots/defaults.ts`; `render.yaml` and `.env.example` only list variables that must be set or overridden.
 
 ### Backend (`apps/server` — `.env` or Render Environment)
 
@@ -105,12 +105,11 @@ Every variable below matches `.env.example`, `render.yaml`, and the actual `proc
 | `CORS_ORIGIN` | **Yes (prod)** | `http://localhost:3000` | Comma-separated list of exact allowed frontend origins (e.g. `https://trickit.nrgnaisam.workers.dev`, no trailing slash). |
 | `OPS_ADMIN_TOKEN` | **Yes (prod)** | — | Secret protecting `/ops/stats` via the `x-ops-token` request header (constant-time comparison). When unset, `/ops/stats` returns `404`. Render generates this automatically (`generateValue: true`). |
 | `VIEW_KEY` | Optional | — | Private owner key (`sync: false` on Render). Leave unset. |
-| `CARD_MANIFEST_PATH` | No | `assets/cards/manifest.json` | Path to the 250-card manifest JSON (resolved relative to cwd, `apps/server`, or repo root). |
+| `CARD_MANIFEST_PATH` | No | `assets/cards/manifest.json` | Path to the card manifest JSON (resolved relative to cwd, `apps/server`, or repo root). |
 | `CARD_DESCRIPTIONS_PATH` | No | `descriptions.json` beside manifest | Path to card artwork descriptions used by AI bots (`assets/cards/descriptions.json`). |
 | `RECONNECT_GRACE_MS` | No | `90000` | Milliseconds a disconnected player's seat is preserved (90s). |
 | `HOST_GRACE_MS` | No | `15000` | Milliseconds before host role transfers after the host disconnects (15s). |
 | `INACTIVE_ROOM_TTL_MS` | No | `1800000` | Milliseconds before an idle/empty room is swept (30m). |
-| `TURN_AFK_TIMEOUT_MS` | No | `120000` | Milliseconds before an AFK player is auto-acted for (120s). |
 | `CARD_REVEAL_DELAY_MS` | No | `2500` | Delay (ms) for the card reveal pause before voting starts. |
 | `CLEANUP_INTERVAL_MS` | No | `60000` | Room garbage-collection sweep interval (ms). |
 | `MAX_ACTIVE_ROOMS` | No | `200` | Maximum concurrent active rooms per server instance. |
@@ -158,20 +157,24 @@ Every variable below matches `.env.example`, `render.yaml`, and the actual `proc
 
 ---
 
-## 4. Supabase Setup & Migration Instructions (`0001`–`0003`)
+## 4. Supabase Setup & Migration Instructions (`0001`–`0007`)
 
 1. Create a free project at [supabase.com](https://supabase.com).
 2. In **Project Settings → API**, copy:
    - **Project URL** → `SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_URL`
    - **anon public** key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - **service_role** key → `SUPABASE_SERVICE_ROLE_KEY` (backend only)
-3. **Apply migrations `0001` through `0003` in order:**
+3. **Apply migrations `0001` through `0007` in order:**
    - `supabase/migrations/0001_initial_schema.sql` — creates core tables, indexes, triggers, and RLS policies.
    - `supabase/migrations/0002_drop_guest_token.sql` — drops `public.game_players.guest_token` so seat credentials are never stored in Postgres.
-   - `supabase/migrations/0003_persistence_and_auth_hardening.sql` — adds `game_players.session_player_id` and a partial unique index on `(game_id, player_id)`, drops the unused `public.cards` table, pins `search_path` on `set_updated_at`, revokes `anon` execute on `is_game_participant`, hardens `handle_new_user` (reads `avatar_id`/`avatar_url`, Unicode-safe sanitization, bounded collision retries), and adds the atomic `public.persist_completed_game(jsonb)` RPC (`service_role` only).
+   - `supabase/migrations/0003_persistence_and_auth_hardening.sql` — adds `game_players.session_player_id` and a partial unique index on `(game_id, player_id)`, drops the unused `public.cards` table, pins `search_path` on `set_updated_at`, revokes `anon` execute on `is_game_participant`, hardens `handle_new_user`, and adds the atomic `public.persist_completed_game(jsonb)` RPC (`service_role` only).
+   - `supabase/migrations/0004_profiles_rls_initplan.sql` — optimizes `profiles` RLS policy evaluation.
+   - `supabase/migrations/0005_lock_down_security_definer_functions.sql` — locks down `handle_new_user` and moves `is_game_participant` to the `private` schema.
+   - `supabase/migrations/0006_premium.sql` — adds `premium_memberships`, `premium_payments`, and `confirm_premium_payment`.
+   - `supabase/migrations/0007_drop_unused_record_player_game_stats.sql` — drops the dead `record_player_game_stats` RPC superseded by `persist_completed_game`.
    - **Option A — Supabase SQL Editor (no CLI required):**
      1. Open **SQL Editor → New Query** in the Supabase dashboard.
-     2. Run `0001_initial_schema.sql`, then `0002_drop_guest_token.sql`, then `0003_persistence_and_auth_hardening.sql` (all three are idempotent).
+     2. Run migrations `0001` through `0007` in order (all migrations are idempotent).
    - **Option B — Supabase CLI:**
      ```powershell
      supabase login
@@ -312,5 +315,5 @@ pg_restore --clean --if-exists --no-owner --no-privileges --dbname="postgresql:/
 ```
 
 ### Schema & Asset Recovery
-- **Schema:** Re-run `supabase/migrations/0001_initial_schema.sql`, `0002_drop_guest_token.sql`, and `0003_persistence_and_auth_hardening.sql` in order against a fresh Supabase project (all migrations are idempotent).
+- **Schema:** Re-run migrations `0001` through `0007` in `supabase/migrations/` in order against a fresh Supabase project (all migrations are idempotent).
 - **Card Assets:** Keep the original source illustrations backed up separately; re-run `pnpm import-cards` at any time to deterministically regenerate all 250 WebP assets, thumbnails, contact sheet, and `manifest.json` (then optionally `pnpm upload-cards` to sync Supabase Storage).

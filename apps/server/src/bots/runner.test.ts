@@ -159,9 +159,13 @@ describe('bots.ts helpers & config.ts bot block', () => {
 
   it('exposes unified config.bots with Gemini-preferred provider precedence and global delay overrides', () => {
     const cfg = loadConfig({
-      anthropicApiKey: 'a-key',
-      geminiApiKey: 'g-key',
-      botAiEnabled: true,
+      bots: {
+        ai: {
+          anthropicApiKey: 'a-key',
+          geminiApiKey: 'g-key',
+          enabled: true,
+        },
+      },
     });
     expect(cfg.bots.ai.provider).toBe('gemini');
     expect(cfg.bots.ai.model).toBe(DEFAULT_GEMINI_MODEL);
@@ -176,14 +180,18 @@ describe('bots.ts helpers & config.ts bot block', () => {
     });
 
     const anthropicOnly = loadConfig({
-      anthropicApiKey: 'a-key',
-      geminiApiKey: undefined,
-      botAiEnabled: true,
+      bots: {
+        ai: {
+          anthropicApiKey: 'a-key',
+          geminiApiKey: undefined,
+          enabled: true,
+        },
+      },
     });
     expect(anthropicOnly.bots.ai.provider).toBe('anthropic');
     expect(anthropicOnly.bots.ai.model).toBe(DEFAULT_BOT_AI_MODEL);
 
-    const fastDelays = loadConfig({ botDelayMinMs: 25, botDelayMaxMs: 50 });
+    const fastDelays = loadConfig({ bots: { delays: { min: 25, max: 50 } } });
     expect(fastDelays.bots.delays).toEqual({
       clue: { min: 25, max: 50 },
       decoy: { min: 25, max: 50 },

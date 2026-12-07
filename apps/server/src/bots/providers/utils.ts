@@ -1,3 +1,5 @@
+import { systemClock, type ServerClock } from '../../clock.js';
+
 export function parseRetryAfterMs(headerValue: string | null | undefined): number | undefined {
   if (!headerValue) {
     return undefined;
@@ -17,15 +19,18 @@ export function parseRetryAfterMs(headerValue: string | null | undefined): numbe
   return undefined;
 }
 
-export function createTimeoutAbortSignal(ms: number): { signal: AbortSignal; clear: () => void } {
+export function createTimeoutAbortSignal(
+  ms: number,
+  clock: Pick<ServerClock, 'setTimeout' | 'clearTimeout'> = systemClock,
+): { signal: AbortSignal; clear: () => void } {
   const controller = new AbortController();
-  const timer = setTimeout(() => {
+  const timer = clock.setTimeout(() => {
     controller.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
   }, ms);
   timer.unref?.();
   return {
     signal: controller.signal,
-    clear: () => clearTimeout(timer),
+    clear: () => clock.clearTimeout(timer),
   };
 }
 

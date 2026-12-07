@@ -1,10 +1,28 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { GameState } from '@trickit/game-engine';
+import type { RoomSettings, RoundSummary } from '@trickit/shared';
+import { systemClock, type ServerClock } from './clock.js';
 import type { ServerConfig } from './config.js';
-import { captureServerException } from './sentry.js';
+
+export interface CompletedGamePlayerSnapshot {
+  id: string;
+  name: string;
+  avatar: string;
+  isHost: boolean;
+  score: number;
+  isSpectator: boolean;
+  isBot: boolean;
+}
+
+export interface CompletedGameSnapshot {
+  roomCode: string;
+  settings: RoomSettings;
+  players: readonly CompletedGamePlayerSnapshot[];
+  roundHistory: readonly RoundSummary[];
+  winnerIds: readonly string[];
+}
 
 export interface PersistCompletedGameInput {
-  state: GameState;
+  state: CompletedGameSnapshot;
   userIdsByPlayerId: ReadonlyMap<string, string>;
 }
 
@@ -13,7 +31,7 @@ export interface GamePersistence {
   persistCompletedGame(input: PersistCompletedGameInput): Promise<void>;
 }
 
-export interface PersistedGamePlayerPayload {
+interface PersistedGamePlayerPayload {
   session_player_id: string;
   player_id: string | null;
   display_name: string;
@@ -25,31 +43,31 @@ export interface PersistedGamePlayerPayload {
   decoy_votes_received: number;
 }
 
-export interface PersistedGameRoundPayload {
+interface PersistedGameRoundPayload {
   round_number: number;
   storyteller_id: string;
   clue: string;
   results: {
-    outcome: GameState['roundHistory'][number]['outcome'];
+    outcome: RoundSummary['outcome'];
     storytellerSubmissionId: string;
     storytellerCardId: string;
-    revealedSubmissions: GameState['roundHistory'][number]['revealedSubmissions'];
-    scoreBreakdowns: GameState['roundHistory'][number]['scoreBreakdowns'];
+    revealedSubmissions: RoundSummary['revealedSubmissions'];
+    scoreBreakdowns: RoundSummary['scoreBreakdowns'];
   };
 }
 
-export interface PersistedGamePayload {
+interface PersistedGamePayload {
   room_code: string;
-  room_visibility: GameState['settings']['visibility'];
+  room_visibility: RoomSettings['visibility'];
   status: 'completed';
   host_id: string | null;
-  settings: GameState['settings'];
+  settings: RoomSettings;
   completed_at: string;
   players: PersistedGamePlayerPayload[];
   rounds: PersistedGameRoundPayload[];
 }
 
-export interface SupabaseRpcResponse {
+interface SupabaseRpcResponse {
   data?: unknown;
   error: {
     message?: string;
@@ -69,7 +87,8 @@ export interface PersistenceRpcClient {
 }
 
 export interface GamePersistenceOptions {
-  client?: PersistenceRpcClient;
+  client?: PersistenceRpcClient | null;
+  clock?: ServerClock;
   maxRetries?: number;
   retryBaseDelayMs?: number;
   sleep?: (ms: number) => Promise<void>;
@@ -86,7 +105,8 @@ export interface AccessTokenVerifierClient {
 }
 
 export interface AccessTokenVerifierOptions {
-  client?: AccessTokenVerifierClient;
+  client?: AccessTokenVerifierClient | null;
+  clock?: ServerClock;
   timeoutMs?: number;
   logger?: Pick<Console, 'error'>;
 }
@@ -124,11 +144,29 @@ export function isConfiguredServiceKey(key: string | undefined): key is string {
   return key !== 'your-supabase-service-role-key' && key.length >= 16;
 }
 
-function defaultSleep(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    timer.unref();
+export function createSupabaseServiceClient(
+  config: Pick<ServerConfig, 'supabaseUrl' | 'supabaseServiceRoleKey'>,
+): SupabaseClient | null {
+  if (
+    !isConfiguredSupabaseUrl(config.supabaseUrl) ||
+    !isConfiguredServiceKey(config.supabaseServiceRoleKey)
+  ) {
+    return null;
+  }
+  return createClient(config.supabaseUrl, config.supabaseServiceRoleKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
   });
+}
+
+function createClockSleep(clock: ServerClock): (ms: number) => Promise<void> {
+  return (ms: number) =>
+    new Promise((resolve) => {
+      const timer = clock.setTimeout(resolve, ms);
+      timer.unref?.();
+    });
 }
 
 export function isTransientSupabaseError(
@@ -227,7 +265,7 @@ export function buildCompletedGamePayload(
   }
 
   const hostPlayer = state.players.find((p) => p.isHost && !p.isBot);
-  const rawHostUserId = hostPlayer ? userIdsByPlayerId.get(hostPlayer.id) ?? null : null;
+  const rawHostUserId = hostPlayer ? (userIdsByPlayerId.get(hostPlayer.id) ?? null) : null;
   const hostId = rawHostUserId && isValidUuid(rawHostUserId) ? rawHostUserId : null;
 
   const sortedScores = [...activePlayers].map((p) => p.score).sort((a, b) => b - a);
@@ -269,9 +307,14 @@ export function buildCompletedGamePayload(
         correctGuesses += 1;
       }
 
-      for (const sub of round.revealedSubmissions) {
-        if (!sub.isStoryteller && sub.ownerId === player.id) {
-          decoyVotesReceived += sub.voterIds?.length ?? 0;
+      const breakdown = round.scoreBreakdowns.find((b) => b.playerId === player.id);
+      if (breakdown !== undefined) {
+        decoyVotesReceived += breakdown.bonusPoints;
+      } else {
+        for (const sub of round.revealedSubmissions) {
+          if (!sub.isStoryteller && sub.ownerId === player.id) {
+            decoyVotesReceived += sub.voterIds?.length ?? 0;
+          }
         }
       }
     }
@@ -324,32 +367,24 @@ export function createAccessTokenVerifier(
   config: Pick<ServerConfig, 'supabaseUrl' | 'supabaseServiceRoleKey'>,
   options: AccessTokenVerifierOptions = {},
 ): AccessTokenVerifier {
-  let client: AccessTokenVerifierClient | null = options.client ?? null;
-
-  if (
-    !client &&
-    isConfiguredSupabaseUrl(config.supabaseUrl) &&
-    isConfiguredServiceKey(config.supabaseServiceRoleKey)
-  ) {
-    client = createClient(config.supabaseUrl, config.supabaseServiceRoleKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-  }
+  const client: AccessTokenVerifierClient | null =
+    options.client !== undefined ? options.client : createSupabaseServiceClient(config);
 
   if (!client) {
     return async () => undefined;
   }
 
   const activeClient = client;
+  const clock = options.clock ?? systemClock;
   const timeoutMs = Math.max(1, options.timeoutMs ?? DEFAULT_VERIFY_TIMEOUT_MS);
   const logger = options.logger ?? console;
   const TIMEOUT_SENTINEL = Symbol('verify_timeout');
 
   return async (accessToken) => {
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    let timeoutHandle: ReturnType<ServerClock['setTimeout']> | undefined;
     const timeoutPromise = new Promise<typeof TIMEOUT_SENTINEL>((resolve) => {
-      timeoutId = setTimeout(() => resolve(TIMEOUT_SENTINEL), timeoutMs);
-      timeoutId.unref();
+      timeoutHandle = clock.setTimeout(() => resolve(TIMEOUT_SENTINEL), timeoutMs);
+      timeoutHandle.unref?.();
     });
 
     try {
@@ -377,8 +412,8 @@ export function createAccessTokenVerifier(
       logger.error('[supabase] Unexpected error verifying access token:', err);
       return undefined;
     } finally {
-      if (timeoutId) {
-        clearTimeout(timeoutId);
+      if (timeoutHandle) {
+        clock.clearTimeout(timeoutHandle);
       }
     }
   };
@@ -392,25 +427,14 @@ export function createGamePersistence(
   config: Pick<ServerConfig, 'supabaseUrl' | 'supabaseServiceRoleKey'>,
   options: GamePersistenceOptions = {},
 ): GamePersistence {
-  let client: PersistenceRpcClient | null = options.client ?? null;
+  const client: PersistenceRpcClient | null =
+    options.client !== undefined ? options.client : createSupabaseServiceClient(config);
 
-  if (
-    !client &&
-    isConfiguredSupabaseUrl(config.supabaseUrl) &&
-    isConfiguredServiceKey(config.supabaseServiceRoleKey)
-  ) {
-    client = createClient(config.supabaseUrl, config.supabaseServiceRoleKey, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-      },
-    }) as SupabaseClient;
-  }
-
+  const clock = options.clock ?? systemClock;
   const maxRetries = Math.max(0, options.maxRetries ?? DEFAULT_PERSIST_MAX_RETRIES);
   const retryBaseDelayMs = Math.max(0, options.retryBaseDelayMs ?? DEFAULT_PERSIST_RETRY_BASE_MS);
-  const sleep = options.sleep ?? defaultSleep;
-  const reportException = options.reportException ?? captureServerException;
+  const sleep = options.sleep ?? createClockSleep(clock);
+  const reportException = options.reportException ?? (() => {});
 
   return {
     isEnabled(): boolean {
@@ -422,7 +446,7 @@ export function createGamePersistence(
         return;
       }
 
-      const payload = buildCompletedGamePayload(input);
+      const payload = buildCompletedGamePayload(input, new Date(clock.now()).toISOString());
       if (!payload) {
         return;
       }
@@ -448,7 +472,11 @@ export function createGamePersistence(
           }
         } catch (thrown) {
           lastErr = thrown instanceof Error ? thrown : new Error(String(thrown));
-          if (attempt >= maxRetries) {
+          const errLike =
+            thrown && typeof thrown === 'object'
+              ? (thrown as { message?: string; code?: string; status?: number })
+              : { message: String(thrown) };
+          if (!isTransientSupabaseError(errLike) || attempt >= maxRetries) {
             break;
           }
         }

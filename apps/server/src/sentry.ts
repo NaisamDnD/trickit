@@ -1,12 +1,5 @@
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import dotenv from 'dotenv';
 import * as Sentry from '@sentry/node';
-import type { Express } from 'express';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-const REPO_ROOT = resolve(__dirname, '..', '..', '..');
+import { loadEnv } from './env.js';
 
 let initialized = false;
 let enabled = false;
@@ -17,10 +10,7 @@ export function initSentry(): boolean {
   }
   initialized = true;
 
-  // Load .env files (without overriding existing process.env) so local dev
-  // SENTRY_DSN works even though initSentry() runs before config.ts is imported.
-  dotenv.config({ path: resolve(REPO_ROOT, '.env') });
-  dotenv.config({ path: resolve(__dirname, '..', '.env') });
+  loadEnv();
 
   const dsn = process.env.SENTRY_DSN?.trim();
   if (!dsn) {
@@ -36,17 +26,6 @@ export function initSentry(): boolean {
 
   enabled = true;
   return true;
-}
-
-export function isSentryEnabled(): boolean {
-  return enabled;
-}
-
-export function setupSentryExpressErrorHandler(app: Express): void {
-  if (!enabled) {
-    return;
-  }
-  Sentry.setupExpressErrorHandler(app);
 }
 
 export function captureServerException(err: unknown): void {

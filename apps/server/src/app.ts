@@ -1,5 +1,6 @@
 import { createServer as createHttpServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import * as Sentry from '@sentry/node';
 import cors from 'cors';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
@@ -11,26 +12,28 @@ import type {
   SocketData,
   SocketHandshakeAuth,
 } from '@trickit/shared';
-import { BotBrain, type BotAnthropicClient } from './bot-brain.js';
+import { BotBrain, type BotAiProvider } from './bot-brain.js';
 import {
   loadCardDeck,
   loadCardDescriptions,
   type CardDescriptionsCatalog,
 } from './cards.js';
-import { loadConfig, type ServerConfig } from './config.js';
+import { systemClock, type ServerClock } from './clock.js';
+import { loadConfig, type ServerConfig, type ServerConfigOverrides } from './config.js';
 import {
-  RATE_LIMIT_RULES,
-  SlidingWindowRateLimiter,
   createHttpRateLimitMiddleware,
   getClientIpFromHeaders,
+  setSocketClientIp,
   timingSafeTokenMatch,
-} from './rate-limiter.js';
+} from './http-security.js';
 import { createPremiumService, PremiumError, type PremiumService } from './premium.js';
+import { RATE_LIMIT_RULES, SlidingWindowRateLimiter } from './rate-limiter.js';
 import { RoomManager, type TypedIO } from './room-manager.js';
-import { setupSentryExpressErrorHandler } from './sentry.js';
+import { captureServerException } from './sentry.js';
 import {
   createAccessTokenVerifier,
   createGamePersistence,
+  createSupabaseServiceClient,
   type AccessTokenVerifier,
   type GamePersistence,
 } from './supabase.js';
@@ -38,20 +41,19 @@ import {
 const MAX_HTTP_BUFFER_SIZE_BYTES = 16 * 1024;
 const MAX_ACCESS_TOKEN_LENGTH = 4096;
 const JWT_SHAPE_REGEX = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
-const DEFAULT_VERIFY_ACCESS_TOKEN_TIMEOUT_MS = 5_000;
 const SHUTDOWN_PERSISTENCE_DRAIN_MS = 5_000;
 
 export interface CreateServerOptions {
-  config?: Partial<ServerConfig>;
+  config?: ServerConfigOverrides;
   cards?: CardAsset[];
   cardDescriptions?: CardDescriptionsCatalog | null;
   botBrain?: BotBrain;
-  anthropicClient?: BotAnthropicClient;
+  botProvider?: BotAiProvider;
   persistence?: GamePersistence;
   verifyAccessToken?: AccessTokenVerifier;
   verifyAccessTokenTimeoutMs?: number;
   premium?: PremiumService;
-  botDelayMs?: { min: number; max: number };
+  clock?: ServerClock;
 }
 
 export interface ServerInstance {
@@ -75,55 +77,98 @@ function isJwtShaped(token: string): boolean {
   );
 }
 
-export function createServer(options: CreateServerOptions = {}): ServerInstance {
-  const botDelayOverride = options.botDelayMs
-    ? {
-        min: Math.max(0, options.botDelayMs.min),
-        max: Math.max(options.botDelayMs.min, options.botDelayMs.max),
+function wrapVerifierWithTimeout(
+  verify: AccessTokenVerifier,
+  timeoutMs: number,
+  clock: ServerClock,
+): AccessTokenVerifier {
+  const safeTimeout = Math.max(1, timeoutMs);
+  return async (accessToken) => {
+    let timer: ReturnType<ServerClock['setTimeout']> | undefined;
+    const timeoutPromise = new Promise<undefined>((resolve) => {
+      timer = clock.setTimeout(() => resolve(undefined), safeTimeout);
+      timer.unref?.();
+    });
+    try {
+      const verifyPromise = verify(accessToken);
+      void verifyPromise.catch(() => undefined);
+      return await Promise.race([verifyPromise, timeoutPromise]);
+    } catch {
+      return undefined;
+    } finally {
+      if (timer) {
+        clock.clearTimeout(timer);
       }
-    : undefined;
-
-  const configOverrides: Partial<ServerConfig> = {
-    ...options.config,
-    ...(botDelayOverride
-      ? {
-          botDelayMinMs: botDelayOverride.min,
-          botDelayMaxMs: botDelayOverride.max,
-          botClueDelayMinMs: botDelayOverride.min,
-          botClueDelayMaxMs: botDelayOverride.max,
-          botDecoyDelayMinMs: botDelayOverride.min,
-          botDecoyDelayMaxMs: botDelayOverride.max,
-          botVoteDelayMinMs: botDelayOverride.min,
-          botVoteDelayMaxMs: botDelayOverride.max,
-        }
-      : {}),
+    }
   };
-  const config = loadConfig(configOverrides);
+}
+
+export function createServer(options: CreateServerOptions = {}): ServerInstance {
+  const clock = options.clock ?? systemClock;
+  const config = loadConfig(options.config);
   const cards = options.cards ?? loadCardDeck(config.cardManifestPath);
   const cardDescriptions =
     options.cardDescriptions !== undefined
       ? options.cardDescriptions
       : loadCardDescriptions(config.cardManifestPath, config.cardDescriptionsPath);
   const cardDescriptionsCount = cardDescriptions ? Object.keys(cardDescriptions).length : 0;
+
   const botBrain =
     options.botBrain ??
     new BotBrain({
       descriptions: cardDescriptions,
-      apiKey: config.anthropicApiKey,
-      model: config.botAiModel,
-      geminiApiKey: config.geminiApiKey,
-      geminiModel: config.geminiModel,
-      enabled: config.botAiEnabled,
-      timeoutMs: config.botAiTimeoutMs,
-      maxAiCallsPerRoom: config.botAiMaxCallsPerRoom,
-      client: options.anthropicClient,
+      apiKey: config.bots.ai.anthropicApiKey,
+      model: config.bots.ai.anthropicModel,
+      geminiApiKey: config.bots.ai.geminiApiKey,
+      geminiModel: config.bots.ai.geminiModel,
+      enabled: config.bots.ai.enabled,
+      timeoutMs: config.bots.ai.timeoutMs,
+      maxAiCallsPerRoom: config.bots.ai.maxCallsPerRoom,
+      maxAiCallsPerHour: config.bots.ai.maxCallsPerHour,
+      maxConcurrentAiCalls: config.bots.ai.maxConcurrent,
+      provider: options.botProvider,
+      clock,
     });
-  const persistence = options.persistence ?? createGamePersistence(config);
-  const rateLimiter = new SlidingWindowRateLimiter();
+
+  const needsSupabaseClient =
+    !options.persistence || !options.verifyAccessToken || !options.premium;
+  const supabaseClient = needsSupabaseClient ? createSupabaseServiceClient(config) : null;
+
+  const persistence =
+    options.persistence ??
+    createGamePersistence(config, {
+      client: supabaseClient,
+      clock,
+      reportException: captureServerException,
+    });
+
+  const verifyAccessToken = options.verifyAccessToken
+    ? options.verifyAccessTokenTimeoutMs !== undefined
+      ? wrapVerifierWithTimeout(
+          options.verifyAccessToken,
+          options.verifyAccessTokenTimeoutMs,
+          clock,
+        )
+      : options.verifyAccessToken
+    : createAccessTokenVerifier(config, {
+        client: supabaseClient,
+        timeoutMs: options.verifyAccessTokenTimeoutMs,
+        clock,
+      });
+
+  const premium =
+    options.premium ??
+    createPremiumService(config, {
+      client: supabaseClient,
+      clock,
+    });
+
+  const rateLimiter = new SlidingWindowRateLimiter(undefined, clock);
 
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
+  app.use(express.json({ limit: '64kb' }));
 
   // The app uses no cookies; never enable credentials alongside wildcard or reflected origins.
   const corsOriginOption = config.corsOrigins.includes('*') ? '*' : config.corsOrigins;
@@ -131,16 +176,6 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
     origin: corsOriginOption,
     credentials: false,
   });
-
-  // Never send CORS headers on /ops endpoints.
-  app.use((req, res, next) => {
-    if (req.path === '/ops' || req.path.startsWith('/ops/')) {
-      next();
-      return;
-    }
-    corsMiddleware(req, res, next);
-  });
-  app.use(express.json({ limit: '64kb' }));
 
   const httpServer = createHttpServer(app);
   const io: TypedIO = new SocketIOServer<ClientToServerEvents, ServerToClientEvents, never, SocketData>(
@@ -163,14 +198,9 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
     persistence,
     rateLimiter,
     botBrain,
+    clock,
   });
 
-  const verifyAccessToken = options.verifyAccessToken ?? createAccessTokenVerifier(config);
-  const verifyTimeoutMs = Math.max(
-    1,
-    options.verifyAccessTokenTimeoutMs ?? DEFAULT_VERIFY_ACCESS_TOKEN_TIMEOUT_MS,
-  );
-  const premium = options.premium ?? createPremiumService(config);
   const activeSocketsByIp = new Map<string, number>();
 
   io.use((socket, next) => {
@@ -179,6 +209,7 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
       socket.handshake.address,
       socket.id,
     );
+    setSocketClientIp(socket, ip);
 
     const connectRate = rateLimiter.consume(
       `socket_connect:${ip}`,
@@ -222,30 +253,15 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
       return;
     }
 
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
-    const timeoutPromise = new Promise<undefined>((resolve) => {
-      timeoutId = setTimeout(() => resolve(undefined), verifyTimeoutMs);
-      timeoutId.unref();
-    });
-
-    const verifyWithPremium = verifyAccessToken(accessToken).then(async (userId) => ({
-      userId,
-      isPremium: userId ? await premium.isPremium(userId) : false,
-    }));
-    Promise.race([verifyWithPremium, timeoutPromise])
-      .then(
-        (result) => {
-          socket.data.userId = result?.userId;
-          socket.data.isPremium = result?.isPremium;
-        },
-        () => {
-          socket.data.userId = undefined;
-        },
-      )
+    verifyAccessToken(accessToken)
+      .then(async (userId) => {
+        socket.data.userId = userId;
+        socket.data.isPremium = userId ? await premium.isPremium(userId) : false;
+      })
+      .catch(() => {
+        socket.data.userId = undefined;
+      })
       .finally(() => {
-        if (timeoutId) {
-          clearTimeout(timeoutId);
-        }
         next();
       });
   });
@@ -254,25 +270,27 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
     roomManager.attachSocket(socket);
   });
 
-  const startedAt = Date.now();
+  const startedAt = clock.now();
   const httpRateLimit = createHttpRateLimitMiddleware(
     rateLimiter,
     RATE_LIMIT_RULES.httpApi,
   );
 
-  app.get('/health', (_req, res) => {
+  const publicRouter = express.Router();
+  publicRouter.use(corsMiddleware);
+
+  publicRouter.get('/health', (_req, res) => {
     res.json({
       status: 'ok',
-      uptime: Math.floor((Date.now() - startedAt) / 1000),
+      uptime: Math.floor((clock.now() - startedAt) / 1000),
       rooms: roomManager.getActiveRoomCount(),
       players: roomManager.getConnectedPlayerCount(),
       cardsLoaded: cards.length,
     });
   });
 
-  app.get('/api/rooms/public', httpRateLimit, (_req, res) => {
-    const rooms = roomManager.getPublicRooms();
-    res.json({ rooms });
+  publicRouter.get('/api/rooms/public', httpRateLimit, (_req, res) => {
+    res.json({ rooms: roomManager.getPublicRooms() });
   });
 
   const requireUserId = async (req: Request): Promise<string> => {
@@ -287,7 +305,7 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
     res.status(status).json({ error: err instanceof PremiumError ? err.message : 'Payment failed.' });
   };
 
-  app.post('/api/premium/checkout', httpRateLimit, async (req, res) => {
+  publicRouter.post('/api/premium/checkout', httpRateLimit, async (req, res) => {
     try {
       res.json({ url: await premium.startCheckout(await requireUserId(req)) });
     } catch (err) {
@@ -295,7 +313,7 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
     }
   });
 
-  app.post('/api/premium/confirm', httpRateLimit, async (req, res) => {
+  publicRouter.post('/api/premium/confirm', httpRateLimit, async (req, res) => {
     try {
       res.json({ premiumUntil: await premium.confirmPending(await requireUserId(req)) });
     } catch (err) {
@@ -304,7 +322,7 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
   });
 
   // The body is only a hint: the transaction is re-read from BML with our API key before anything is granted.
-  app.post('/api/premium/webhook', httpRateLimit, async (req, res) => {
+  publicRouter.post('/api/premium/webhook', httpRateLimit, async (req, res) => {
     const body = (req.body ?? {}) as { transactionId?: unknown; id?: unknown };
     const transactionId = body.transactionId ?? body.id;
     if (typeof transactionId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(transactionId)) {
@@ -313,7 +331,9 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
     res.json({ ok: true });
   });
 
-  app.get('/ops/stats', httpRateLimit, (req, res) => {
+  // Internal ops router intentionally omits CORS headers.
+  const opsRouter = express.Router();
+  opsRouter.get('/stats', httpRateLimit, (req, res) => {
     if (!config.opsAdminToken) {
       res.status(404).json({
         error: 'Not found.',
@@ -338,7 +358,12 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
     });
   });
 
-  setupSentryExpressErrorHandler(app);
+  app.use('/ops', opsRouter);
+  app.use('/', publicRouter);
+
+  if (Sentry.isInitialized()) {
+    Sentry.setupExpressErrorHandler(app);
+  }
 
   // Return clean JSON error responses with no stack traces.
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

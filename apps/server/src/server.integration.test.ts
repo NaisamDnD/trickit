@@ -1,99 +1,51 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { io as ioClient, type Socket } from 'socket.io-client';
 import {
   AVATAR_PRESETS,
-  type AckResponse,
-  type ClientToServerEvents,
   type PublicRoomSummary,
   type SanitizedGameState,
-  type ServerToClientEvents,
   type SessionJoinResult,
 } from '@trickit/shared';
 import { createServer, type ServerInstance } from './app.js';
-import type { BotAnthropicClient } from './bot-brain.js';
-import type { CardDescriptionsCatalog } from './cards.js';
+import { loadCardDeck } from './cards.js';
 import type { GamePersistence, PersistCompletedGameInput } from './supabase.js';
-
-type ClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+import {
+  ManualClock,
+  buildSyntheticDescriptions,
+  connectClient,
+  createMockBotProvider,
+  disconnectAndWait,
+  emitWithAck,
+  waitForState,
+  type ClientSocket,
+} from './test-helpers.js';
 
 const PREMIUM_JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJwcmVtaXVtIn0.signature';
 
-function connectClient(url: string, auth?: { accessToken: string }): Promise<ClientSocket> {
-  return new Promise((resolve, reject) => {
-    const socket: ClientSocket = ioClient(url, {
-      transports: ['websocket'],
-      forceNew: true,
-      reconnection: false,
-      auth,
-    });
-    const onConnect = () => {
-      socket.off('connect_error', onError);
-      resolve(socket);
-    };
-    const onError = (err: Error) => {
-      socket.off('connect', onConnect);
-      reject(err);
-    };
-    socket.once('connect', onConnect);
-    socket.once('connect_error', onError);
-  });
-}
-
-function waitForState(
-  socket: ClientSocket,
-  predicate: (state: SanitizedGameState) => boolean,
-  timeoutMs = 5000,
-): Promise<SanitizedGameState> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      socket.off('game:state', handler);
-      reject(new Error(`Timed out waiting for matching game:state after ${timeoutMs}ms`));
-    }, timeoutMs);
-
-    const handler = (state: SanitizedGameState) => {
-      if (predicate(state)) {
-        clearTimeout(timer);
-        socket.off('game:state', handler);
-        resolve(state);
-      }
-    };
-
-    socket.on('game:state', handler);
-  });
-}
-
-function emitWithAck<T>(
-  emitFn: (ack: (res: AckResponse<T>) => void) => void,
-): Promise<AckResponse<T>> {
-  return new Promise((resolve) => {
-    emitFn((res) => resolve(res));
-  });
-}
-
 describe('Trick It Multiplayer Server Integration', () => {
   let server: ServerInstance;
+  let clock: ManualClock;
   let baseUrl: string;
   const openSockets: ClientSocket[] = [];
 
   const trackSocket = async (auth?: { accessToken: string }): Promise<ClientSocket> => {
-    const s = await connectClient(baseUrl, auth);
+    const s = await connectClient(baseUrl, auth ? { auth } : {});
     openSockets.push(s);
     return s;
   };
 
   beforeEach(async () => {
+    clock = new ManualClock();
     server = createServer({
+      clock,
       config: {
         port: 0,
         cardRevealDelayMs: 50,
         reconnectGraceMs: 30_000,
         hostGraceMs: 100,
-        turnAfkTimeoutMs: 60_000,
         opsAdminToken: 'test-ops-secret',
         supabaseUrl: undefined,
         supabaseServiceRoleKey: undefined,
-        anthropicApiKey: undefined,
-        botAiEnabled: false,
+        bots: { ai: { enabled: false, anthropicApiKey: undefined, geminiApiKey: undefined } },
       },
       verifyAccessToken: async (token) =>
         token === PREMIUM_JWT ? '33333333-3333-4333-8333-333333333333' : undefined,
@@ -128,7 +80,8 @@ describe('Trick It Multiplayer Server Integration', () => {
       players: number;
     };
     expect(health.status).toBe('ok');
-    expect(health.cardsLoaded).toBe(334);
+    expect(health.cardsLoaded).toBeGreaterThan(0);
+    expect(health.cardsLoaded).toBe(server.cards.length);
     expect(health.rooms).toBe(0);
     expect(health.players).toBe(0);
 
@@ -148,7 +101,7 @@ describe('Trick It Multiplayer Server Integration', () => {
     expect(opsData.activeRooms).toBe(0);
     expect(opsData.connectedPlayers).toBe(0);
     expect(opsData.gamesCompleted).toBe(0);
-    expect(opsData.cardsLoaded).toBe(334);
+    expect(opsData.cardsLoaded).toBe(server.cards.length);
   });
 
   it('creates rooms with cryptographically unique unambiguous 6-char codes and filters private rooms', async () => {
@@ -290,7 +243,6 @@ describe('Trick It Multiplayer Server Integration', () => {
     expect(startRes.ok).toBe(true);
     const [st1, st2, st3] = await Promise.all(clueStatePromises);
 
-    // Verify 3-player hand size (7 cards) and strict private hand isolation
     expect(st1!.myHand).toHaveLength(7);
     expect(st2!.myHand).toHaveLength(7);
     expect(st3!.myHand).toHaveLength(7);
@@ -367,16 +319,15 @@ describe('Trick It Multiplayer Server Integration', () => {
 
     const revealState = await revealPromise;
     expect(revealState.revealedSubmissions).toHaveLength(5);
-    // Owners MUST be hidden during CARD_REVEAL
     for (const sub of revealState.revealedSubmissions) {
       expect(sub.ownerId).toBeUndefined();
       expect(sub.isStoryteller).toBeUndefined();
       expect(sub.voterIds).toBeUndefined();
     }
 
+    await clock.advance(50);
     const [voteState1] = await Promise.all(votingPromises);
     expect(voteState1!.revealedSubmissions).toHaveLength(5);
-    // Owners MUST remain hidden during VOTING
     for (const sub of voteState1!.revealedSubmissions) {
       expect(sub.ownerId).toBeUndefined();
       expect(sub.isStoryteller).toBeUndefined();
@@ -393,7 +344,6 @@ describe('Trick It Multiplayer Server Integration', () => {
       ns2Cards.includes(s.cardId),
     )!;
 
-    // Self-voting MUST be rejected
     const selfVoteRes = await emitWithAck<void>((ack) =>
       ns1Socket.emit('game:cast_vote', { submissionId: ns1OwnSub.submissionId }, ack),
     );
@@ -402,8 +352,6 @@ describe('Trick It Multiplayer Server Integration', () => {
       expect(selfVoteRes.code).toBe('CANNOT_VOTE_OWN_CARD');
     }
 
-    // ns1 votes for storyteller card (+3), ns2 votes for ns1's decoy card (+1 bonus to ns1)
-    // Outcome: SOME_GUESSED -> storyteller +3, ns1 +4 (3 + 1 decoy), ns2 +0
     const resultsPromises = [p1, p2, p3].map((s) =>
       waitForState(s, (st) => st.phase === 'ROUND_RESULTS'),
     );
@@ -564,7 +512,6 @@ describe('Trick It Multiplayer Server Integration', () => {
     expect(j2.ok && j3.ok).toBe(true);
     if (!j2.ok || !j3.ok) return;
 
-    // Add a bot so we can also verify bots are never claimed by name
     const botAdded = waitForState(p1, (st) => st.players.some((p) => p.isBot));
     const addBotRes = await emitWithAck<void>((ack) => p1.emit('host:add_bot', ack));
     expect(addBotRes.ok).toBe(true);
@@ -584,45 +531,18 @@ describe('Trick It Multiplayer Server Integration', () => {
     p2.disconnect();
     await p1SeesBobOffline;
 
-    // 1. Unknown name without token still gets GAME_IN_PROGRESS
     const strangerSocket = await trackSocket();
-    const strangerJoin = await emitWithAck<SessionJoinResult>((ack) =>
-      strangerSocket.emit('room:join', { roomCode, playerName: 'Stranger', avatar: 'moon' }, ack),
-    );
-    expect(strangerJoin.ok).toBe(false);
-    if (!strangerJoin.ok) {
-      expect(strangerJoin.code).toBe('GAME_IN_PROGRESS');
+    for (const attemptedName of ['Stranger', 'alice', botName, '  bOb  ']) {
+      const sock = attemptedName === '  bOb  ' ? await trackSocket() : strangerSocket;
+      const res = await emitWithAck<SessionJoinResult>((ack) =>
+        sock.emit('room:join', { roomCode, playerName: attemptedName, avatar: 'moon' }, ack),
+      );
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.code).toBe('GAME_IN_PROGRESS');
+      }
     }
 
-    // 2. Connected human's name without token still gets GAME_IN_PROGRESS
-    const connectedJoin = await emitWithAck<SessionJoinResult>((ack) =>
-      strangerSocket.emit('room:join', { roomCode, playerName: 'alice', avatar: 'moon' }, ack),
-    );
-    expect(connectedJoin.ok).toBe(false);
-    if (!connectedJoin.ok) {
-      expect(connectedJoin.code).toBe('GAME_IN_PROGRESS');
-    }
-
-    // 3. Bot's name without token still gets GAME_IN_PROGRESS
-    const botNameJoin = await emitWithAck<SessionJoinResult>((ack) =>
-      strangerSocket.emit('room:join', { roomCode, playerName: botName, avatar: 'moon' }, ack),
-    );
-    expect(botNameJoin.ok).toBe(false);
-    if (!botNameJoin.ok) {
-      expect(botNameJoin.code).toBe('GAME_IN_PROGRESS');
-    }
-
-    // 4. A disconnected player's name without their token is rejected: names are not credentials
-    const impostor = await trackSocket();
-    const impostorJoin = await emitWithAck<SessionJoinResult>((ack) =>
-      impostor.emit('room:join', { roomCode, playerName: '  bOb  ', avatar: 'dragon' }, ack),
-    );
-    expect(impostorJoin.ok).toBe(false);
-    if (!impostorJoin.ok) {
-      expect(impostorJoin.code).toBe('GAME_IN_PROGRESS');
-    }
-
-    // 5. The real Bob, with his token, gets his seat and hand back
     const bobBack = await trackSocket();
     const rejoined = await emitWithAck<SessionJoinResult>((ack) =>
       bobBack.emit(
@@ -663,7 +583,8 @@ describe('Trick It Multiplayer Server Integration', () => {
       (st) => st.isHost === true && st.myPlayerId === joined.data.playerId,
     );
 
-    host.disconnect();
+    await disconnectAndWait(host, server.io);
+    await clock.advance(100);
 
     const updatedState = await guestBecomesHost;
     expect(updatedState.isHost).toBe(true);
@@ -704,7 +625,6 @@ describe('Trick It Multiplayer Server Integration', () => {
     expect(avatarsById.get(j2.data.playerId)).toBe(AVATAR_PRESETS[1]!.id);
     expect(avatarsById.get(j3.data.playerId)).toBe(AVATAR_PRESETS[2]!.id);
 
-    // Updating profile to an avatar already taken by another player resolves to an unused preset
     const p3UpdateState = waitForState(p3, (st) =>
       st.players.some((p) => p.id === j3.data.playerId && p.name === 'Charles'),
     );
@@ -718,7 +638,6 @@ describe('Trick It Multiplayer Server Integration', () => {
       AVATAR_PRESETS[2]!.id,
     );
 
-    // Reconnecting player keeps their own assigned avatar even if sending 'fox'
     const p1SeesP2Offline = waitForState(
       p1,
       (st) => st.players.find((p) => p.id === j2.data.playerId)?.isConnected === false,
@@ -846,6 +765,7 @@ describe('Trick It Multiplayer Server Integration', () => {
       expect(nonStorytellerIds).toHaveLength(playerCount - 1);
 
       const submittedCardByPlayer = new Map<string, string>();
+      const revealPromise = waitForState(hostSocket, (st) => st.phase === 'CARD_REVEAL');
       const votingPromises = sockets.map((s) =>
         waitForState(s, (st) => st.phase === 'VOTING'),
       );
@@ -861,6 +781,8 @@ describe('Trick It Multiplayer Server Integration', () => {
         }),
       );
       expect(submitResults.every((r) => r.ok)).toBe(true);
+      await revealPromise;
+      await clock.advance(50);
 
       const votingStates = await Promise.all(votingPromises);
       const sampleVotingState = votingStates[0]!;
@@ -877,13 +799,6 @@ describe('Trick It Multiplayer Server Integration', () => {
       )!;
       expect(storytellerSub).toBeDefined();
 
-      // Simultaneous voting via Promise.all:
-      // - nonStorytellerIds[0] guesses storyteller's card (+3 base)
-      // - all remaining (N - 2) non-storytellers vote for nonStorytellerIds[0]'s decoy card (+1 bonus each)
-      // Expected outcome: SOME_GUESSED
-      //   storyteller: +3
-      //   nonStorytellerIds[0]: 3 + (N - 2)
-      //   all other non-storytellers: 0
       const savvyPlayerId = nonStorytellerIds[0]!;
       const savvyCardId = submittedCardByPlayer.get(savvyPlayerId)!;
       const savvySub = sampleVotingState.revealedSubmissions.find(
@@ -932,6 +847,7 @@ describe('Trick It Multiplayer Server Integration', () => {
 
 describe('Trick It Server-Driven Bots Integration', () => {
   let server: ServerInstance;
+  let clock: ManualClock;
   let baseUrl: string;
   const openSockets: ClientSocket[] = [];
   const persistedGames: PersistCompletedGameInput[] = [];
@@ -943,6 +859,7 @@ describe('Trick It Server-Driven Bots Integration', () => {
   };
 
   beforeEach(async () => {
+    clock = new ManualClock();
     persistedGames.length = 0;
     const mockPersistence: GamePersistence = {
       isEnabled: () => true,
@@ -952,18 +869,19 @@ describe('Trick It Server-Driven Bots Integration', () => {
     };
 
     server = createServer({
+      clock,
       config: {
         port: 0,
         cardRevealDelayMs: 30,
         reconnectGraceMs: 30_000,
         hostGraceMs: 100,
-        turnAfkTimeoutMs: 60_000,
         supabaseUrl: undefined,
         supabaseServiceRoleKey: undefined,
-        anthropicApiKey: undefined,
-        botAiEnabled: false,
+        bots: {
+          delays: { min: 15, max: 40 },
+          ai: { enabled: false, anthropicApiKey: undefined, geminiApiKey: undefined },
+        },
       },
-      botDelayMs: { min: 15, max: 40 },
       persistence: mockPersistence,
     });
     const started = await server.start(0);
@@ -1002,7 +920,6 @@ describe('Trick It Server-Driven Bots Integration', () => {
     latestState = created.data.state;
     expect(latestState.phase).toBe('WAITING_FOR_PLAYERS');
 
-    // Add 2 bots to reach MIN_PLAYERS (3) and fill the 3-seat room
     const bot1StatePromise = waitForState(host, (st) => st.players.length === 2);
     const add1 = await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
     expect(add1.ok).toBe(true);
@@ -1015,7 +932,6 @@ describe('Trick It Server-Driven Bots Integration', () => {
     const lobbyState = await bot2StatePromise;
     expect(lobbyState.phase).toBe('LOBBY');
 
-    // Distinct names, distinct avatars, bots flagged with isBot: true & ready & connected
     const bots = lobbyState.players.filter((p) => p.isBot);
     expect(bots).toHaveLength(2);
     expect(new Set(lobbyState.players.map((p) => p.name)).size).toBe(3);
@@ -1073,12 +989,18 @@ describe('Trick It Server-Driven Bots Integration', () => {
           ),
         );
         expect(clueRes.ok).toBe(true);
+        // Bots submit decoys (<=40ms), reveal pause (30ms), bots vote (<=40ms).
+        await clock.advance(50);
+        await clock.advance(40);
+        await clock.advance(50);
       } else {
-        const cardSubState = await waitForState(
+        const cardSubPromise = waitForState(
           host,
           (st) => st.roundNumber === roundNum && st.phase === 'CARD_SUBMISSION',
           5000,
         );
+        await clock.advance(50);
+        const cardSubState = await cardSubPromise;
         expect(cardSubState.clue).toBeTruthy();
         expect(cardSubState.requiredSubmissions).toBe(2);
 
@@ -1093,6 +1015,8 @@ describe('Trick It Server-Driven Bots Integration', () => {
           host.emit('game:submit_cards', { cardIds: chosenCards }, ack),
         );
         expect(subRes.ok).toBe(true);
+        await clock.advance(50);
+        await clock.advance(40);
 
         const votingState = await votingPromise;
         expect(votingState.revealedSubmissions).toHaveLength(5);
@@ -1104,6 +1028,7 @@ describe('Trick It Server-Driven Bots Integration', () => {
           host.emit('game:cast_vote', { submissionId: eligible.submissionId }, ack),
         );
         expect(voteRes.ok).toBe(true);
+        await clock.advance(50);
       }
 
       const roundResults = await resultsPromise;
@@ -1118,8 +1043,8 @@ describe('Trick It Server-Driven Bots Integration', () => {
     const r1Results = await playRoundToResults(1, r1Clue);
     expect(r1Results.phase).toBe('ROUND_RESULTS');
 
-    // Wait briefly beyond bot delay to verify bots NEVER auto-advance ROUND_RESULTS
-    await new Promise((r) => setTimeout(r, 120));
+    // Advance well beyond bot delays to verify bots NEVER auto-advance ROUND_RESULTS.
+    await clock.advance(5_000);
     expect(latestState!.phase).toBe('ROUND_RESULTS');
     expect(latestState!.roundNumber).toBe(1);
 
@@ -1142,18 +1067,16 @@ describe('Trick It Server-Driven Bots Integration', () => {
     const gameResults = await gameResultsPromise;
     expect(gameResults.gameEndReason).toBe('MAX_ROUNDS');
 
-    // Persistence must NOT include bot IDs in user/guest maps
     expect(persistedGames).toHaveLength(1);
     const persisted = persistedGames[0]!;
     for (const bot of bots) {
       expect(persisted.userIdsByPlayerId.has(bot.id)).toBe(false);
     }
-    // Guests are persisted without any credential; their reconnect token never leaves the server
     expect(persisted.userIdsByPlayerId.has(created.data.playerId)).toBe(false);
     expect(JSON.stringify(persisted)).not.toContain('reconnect');
 
-    // Bots never auto-reset GAME_RESULTS; host playAgain returns to LOBBY with bots ready
-    await new Promise((r) => setTimeout(r, 100));
+    // Bots never auto-reset GAME_RESULTS; host playAgain returns to LOBBY with bots ready.
+    await clock.advance(5_000);
     expect(latestState!.phase).toBe('GAME_RESULTS');
 
     const rematchLobbyPromise = waitForState(host, (st) => st.phase === 'LOBBY');
@@ -1174,7 +1097,6 @@ describe('Trick It Server-Driven Bots Integration', () => {
     if (!created.ok) return;
     const { roomCode } = created.data;
 
-    // Host adds a bot before guest joins so bot has an earlier seat index than guest
     const botAddedState = waitForState(host, (st) => st.players.length === 2);
     const addBotRes = await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
     expect(addBotRes.ok).toBe(true);
@@ -1201,12 +1123,12 @@ describe('Trick It Server-Driven Bots Integration', () => {
       expect(guestRemove.code).toBe('NOT_HOST');
     }
 
-    // Host disconnects -> host MUST pass to GuestBob (human), never to the earlier-seated bot
     const guestBecomesHost = waitForState(
       guest,
       (st) => st.isHost === true && st.myPlayerId === joined.data.playerId,
     );
-    host.disconnect();
+    await disconnectAndWait(host, server.io);
+    await clock.advance(100);
     const afterTransfer = await guestBecomesHost;
     expect(afterTransfer.players.find((p) => p.id === botId)?.isHost).toBe(false);
     expect(afterTransfer.players.find((p) => p.id === joined.data.playerId)?.isHost).toBe(true);
@@ -1241,64 +1163,28 @@ describe('Trick It Server-Driven Bots Integration', () => {
 });
 
 describe('Trick It Bot AI Timing & Deadline Guards', () => {
-  const buildFullDescriptions = (cardIds: readonly string[]): CardDescriptionsCatalog => {
-    const entries: Record<
-      string,
-      { description: string; mood: string; keywords: string[]; themes: string[] }
-    > = {};
-    for (const id of cardIds) {
-      entries[id] = {
-        description: `Dreamlike painted illustration for ${id} under a lantern sky.`,
-        mood: 'quiet wonder',
-        keywords: ['lantern', 'sky', id],
-        themes: ['nostalgia', 'voyage', 'solitude'],
-      };
-    }
-    return entries;
-  };
+  const fullCatalog = buildSyntheticDescriptions(loadCardDeck().map((c) => c.id));
 
   it('aborts a hanging AI call before the phase deadline and submits via heuristic fallback', async () => {
-    const decoySignals: AbortSignal[] = [];
-    const hangingClient: BotAnthropicClient = {
-      messages: {
-        parse: (params, options) =>
-          new Promise((_resolve, reject) => {
-            const signal = options?.signal;
-            const content =
-              typeof params.messages[0]?.content === 'string' ? params.messages[0].content : '';
-            if (signal && content.includes('CHOOSE DECOY CARDS')) {
-              decoySignals.push(signal);
-            }
-            if (signal) {
-              signal.addEventListener('abort', () => {
-                reject(new Error('aborted by deadline'));
-              });
-            }
-          }),
-      },
-    };
-
-    const tempCardsServer = createServer({
-      config: { port: 0, botAiEnabled: false, anthropicApiKey: undefined },
-    });
-    const fullCatalog = buildFullDescriptions(tempCardsServer.cards.map((c) => c.id));
-    await tempCardsServer.stop();
+    const clock = new ManualClock();
+    const { provider, calls } = createMockBotProvider({ hangOnDecoy: true });
 
     const deadlineServer = createServer({
+      clock,
       config: {
         port: 0,
         cardRevealDelayMs: 500,
         reconnectGraceMs: 30_000,
-        turnAfkTimeoutMs: 60_000,
-        botDeadlineBufferMs: 14_750,
-        botAiEnabled: true,
-        anthropicApiKey: undefined,
         supabaseUrl: undefined,
         supabaseServiceRoleKey: undefined,
+        bots: {
+          delays: { min: 1_000, max: 2_000 },
+          deadlineBufferMs: 5_000,
+          ai: { enabled: true, anthropicApiKey: undefined, geminiApiKey: undefined },
+        },
       },
-      botDelayMs: { min: 40, max: 60 },
       cardDescriptions: fullCatalog,
-      anthropicClient: hangingClient,
+      botProvider: provider,
     });
 
     const { url } = await deadlineServer.start(0);
@@ -1326,11 +1212,8 @@ describe('Trick It Bot AI Timing & Deadline Guards', () => {
       const clueState = await cluePromise;
       expect(clueState.isStoryteller).toBe(true);
 
-      // Human submits clue; both bots enter CARD_SUBMISSION with a hanging AI client.
-      // They should abort AI at ~250ms (turnAfkTimeoutMs 500 - buffer 250) and submit heuristics,
-      // advancing to CARD_REVEAL well before the 500ms AFK timeout.
+      // Phase deadline is 15s; deadlineBufferMs is 5s -> bots abort AI at 10s.
       const revealPromise = waitForState(host, (st) => st.phase === 'CARD_REVEAL', 2000);
-      const startedAt = Date.now();
       const submitRes = await emitWithAck<void>((ack) =>
         host.emit(
           'game:submit_clue',
@@ -1340,15 +1223,16 @@ describe('Trick It Bot AI Timing & Deadline Guards', () => {
       );
       expect(submitRes.ok).toBe(true);
 
+      await clock.advance(9_900);
+      expect(calls).toHaveLength(2);
+      expect(calls.every((c) => !c.signal.aborted)).toBe(true);
+      expect(deadlineServer.roomManager.getOpsStats().rooms[0]?.phase).toBe('CARD_SUBMISSION');
+
+      await clock.advance(100);
       const revealState = await revealPromise;
-      const elapsed = Date.now() - startedAt;
 
       expect(revealState.revealedSubmissions).toHaveLength(5);
-      expect(decoySignals).toHaveLength(2);
-      expect(decoySignals.every((s) => s.aborted)).toBe(true);
-      // Should have acted around the deadline cutoff (~250ms), not at 40ms or AFK timeout (500ms)
-      expect(elapsed).toBeGreaterThanOrEqual(180);
-      expect(elapsed).toBeLessThan(480);
+      expect(calls.every((c) => c.signal.aborted)).toBe(true);
     } finally {
       host.disconnect();
       await deadlineServer.stop();
@@ -1356,56 +1240,25 @@ describe('Trick It Bot AI Timing & Deadline Guards', () => {
   });
 
   it('waits until max(AI finished, chosen delay) when AI resolves faster than the thinking delay', async () => {
-    let parseCalls = 0;
-    const fastClient: BotAnthropicClient = {
-      messages: {
-        parse: async (params) => {
-          parseCalls += 1;
-          // Extract first two card IDs mentioned in the prompt so AI returns valid IDs immediately
-          const content =
-            typeof params.messages[0]?.content === 'string' ? params.messages[0].content : '';
-          const matches = [...content.matchAll(/- (\d+):/g)].map((m) => m[1]!);
-          if (content.includes('CHOOSE DECOY CARDS')) {
-            return {
-              stop_reason: 'end_turn',
-              parsed_output: { cardIds: matches.slice(0, 2) },
-            };
-          }
-          if (content.includes('VOTE FOR THE STORYTELLER')) {
-            return {
-              stop_reason: 'end_turn',
-              parsed_output: { cardId: matches[0]! },
-            };
-          }
-          return {
-            stop_reason: 'end_turn',
-            parsed_output: { cardId: matches[0]!, clue: 'Mocked AI clue' },
-          };
-        },
-      },
-    };
-
-    const tempCardsServer = createServer({
-      config: { port: 0, botAiEnabled: false, anthropicApiKey: undefined },
-    });
-    const fullCatalog = buildFullDescriptions(tempCardsServer.cards.map((c) => c.id));
-    await tempCardsServer.stop();
+    const clock = new ManualClock();
+    const { provider, calls } = createMockBotProvider();
 
     const pacedServer = createServer({
+      clock,
       config: {
         port: 0,
         cardRevealDelayMs: 500,
         reconnectGraceMs: 30_000,
-        turnAfkTimeoutMs: 10_000,
-        botDeadlineBufferMs: 1_000,
-        botAiEnabled: true,
-        anthropicApiKey: undefined,
         supabaseUrl: undefined,
         supabaseServiceRoleKey: undefined,
+        bots: {
+          delays: { min: 1_000, max: 1_000 },
+          deadlineBufferMs: 1_000,
+          ai: { enabled: true, anthropicApiKey: undefined, geminiApiKey: undefined },
+        },
       },
-      botDelayMs: { min: 140, max: 160 },
       cardDescriptions: fullCatalog,
-      anthropicClient: fastClient,
+      botProvider: provider,
     });
 
     const { url } = await pacedServer.start(0);
@@ -1431,7 +1284,6 @@ describe('Trick It Bot AI Timing & Deadline Guards', () => {
       const clueState = await cluePromise;
 
       const revealPromise = waitForState(host, (st) => st.phase === 'CARD_REVEAL', 2000);
-      const startedAt = Date.now();
       await emitWithAck<void>((ack) =>
         host.emit(
           'game:submit_clue',
@@ -1440,12 +1292,13 @@ describe('Trick It Bot AI Timing & Deadline Guards', () => {
         ),
       );
 
-      await revealPromise;
-      const elapsed = Date.now() - startedAt;
+      // AI already resolved immediately, but bots must wait out their 1000ms thinking delay.
+      await clock.advance(999);
+      expect(calls).toHaveLength(2);
+      expect(pacedServer.roomManager.getOpsStats().rooms[0]?.phase).toBe('CARD_SUBMISSION');
 
-      expect(parseCalls).toBe(2);
-      // Even though AI returned in ~1ms, bots must wait for their chosen thinking delay (>= 140ms)
-      expect(elapsed).toBeGreaterThanOrEqual(125);
+      await clock.advance(1);
+      await revealPromise;
     } finally {
       host.disconnect();
       await pacedServer.stop();
@@ -1456,11 +1309,15 @@ describe('Trick It Bot AI Timing & Deadline Guards', () => {
 describe('Storyteller card visibility', () => {
   it("sends the storyteller's card only to a connection presenting the view key", async () => {
     const server = createServer({
-      config: { port: 0, botAiEnabled: false, anthropicApiKey: undefined, viewKey: 'test-view-key' },
+      config: {
+        port: 0,
+        viewKey: 'test-view-key',
+        bots: { ai: { enabled: false, anthropicApiKey: undefined, geminiApiKey: undefined } },
+      },
     });
     const { url } = await server.start(0);
-    const keyed: ClientSocket = ioClient(url, { transports: ['websocket'], forceNew: true, reconnection: false, auth: { k: 'test-view-key' } });
-    const wrongKey: ClientSocket = ioClient(url, { transports: ['websocket'], forceNew: true, reconnection: false, auth: { k: 'nope' } });
+    const keyed = await connectClient(url, { auth: { k: 'test-view-key' } });
+    const wrongKey = await connectClient(url, { auth: { k: 'nope' } });
     const plain = await connectClient(url);
     const sockets: ClientSocket[] = [keyed, wrongKey, plain];
     try {
@@ -1501,28 +1358,28 @@ describe('Storyteller card visibility', () => {
 
 describe('Security and robustness', () => {
   let server: ServerInstance;
+  let clock: ManualClock;
   let url: string;
   const sockets: ClientSocket[] = [];
   const persisted: PersistCompletedGameInput[] = [];
 
-  const open = (opts: Parameters<typeof ioClient>[1] = {}): Promise<ClientSocket> =>
-    new Promise((resolve, reject) => {
-      const s: ClientSocket = ioClient(url, { transports: ['websocket'], forceNew: true, reconnection: false, ...opts });
-      sockets.push(s);
-      s.once('connect', () => resolve(s));
-      s.once('connect_error', reject);
-    });
+  const open = async (opts: Parameters<typeof connectClient>[1] = {}): Promise<ClientSocket> => {
+    const s = await connectClient(url, opts);
+    sockets.push(s);
+    return s;
+  };
 
   const VALID_JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMTExIn0.signature';
 
   beforeEach(async () => {
+    clock = new ManualClock();
     server = createServer({
+      clock,
       config: {
         port: 0,
-        botAiEnabled: false,
-        anthropicApiKey: undefined,
-        turnAfkTimeoutMs: 60_000,
+        cardRevealDelayMs: 50,
         maxActiveRoomsPerIp: 20,
+        bots: { ai: { enabled: false, anthropicApiKey: undefined, geminiApiKey: undefined } },
       },
       verifyAccessToken: async (token) =>
         token === VALID_JWT ? '11111111-1111-4111-8111-111111111111' : undefined,
@@ -1609,12 +1466,54 @@ describe('Security and robustness', () => {
       ids.push(j.data.playerId);
     }
 
-    const room = server.roomManager as unknown as {
-      roomsById: Map<string, { playersById: Map<string, { userId?: string }> }>;
-    };
-    const sessions = [...room.roomsById.values()][0]!.playersById;
-    expect(sessions.get(ids[0]!)?.userId).toBe('11111111-1111-4111-8111-111111111111');
-    expect(sessions.get(ids[1]!)?.userId).toBeUndefined();
-    expect(sessions.get(ids[2]!)?.userId).toBeUndefined();
+    const all = [signedIn, forged, guest];
+    const clueRes = await Promise.all([
+      ...all.map((s) => waitForState(s, (st) => st.phase === 'CLUE_SUBMISSION')),
+      emitWithAck<void>((ack) => signedIn.emit('room:start_game', ack)),
+    ]);
+    const states = clueRes.slice(0, 3) as SanitizedGameState[];
+    const tellerIdx = states.findIndex((st) => st.isStoryteller);
+    const nonT = [0, 1, 2].filter((i) => i !== tellerIdx);
+
+    const subPs = nonT.map((i) => waitForState(all[i]!, (st) => st.phase === 'CARD_SUBMISSION'));
+    await emitWithAck<void>((ack) =>
+      all[tellerIdx]!.emit(
+        'game:submit_clue',
+        { cardId: states[tellerIdx]!.myHand[0]!, clue: 'Verified seat' },
+        ack,
+      ),
+    );
+    const subStates = await Promise.all(subPs);
+
+    const revealP = waitForState(signedIn, (st) => st.phase === 'CARD_REVEAL');
+    const votePs = nonT.map((i) => waitForState(all[i]!, (st) => st.phase === 'VOTING'));
+    for (let k = 0; k < nonT.length; k += 1) {
+      await emitWithAck<void>((ack) =>
+        all[nonT[k]!]!.emit('game:submit_cards', { cardIds: subStates[k]!.myHand.slice(0, 2) }, ack),
+      );
+    }
+    await revealP;
+    await clock.advance(50);
+    const voteStates = await Promise.all(votePs);
+
+    const roundResP = waitForState(signedIn, (st) => st.phase === 'ROUND_RESULTS');
+    for (let k = 0; k < nonT.length; k += 1) {
+      const choice = voteStates[k]!.revealedSubmissions.find(
+        (s) => !voteStates[k]!.mySubmittedCardIds.includes(s.cardId),
+      )!;
+      await emitWithAck<void>((ack) =>
+        all[nonT[k]!]!.emit('game:cast_vote', { submissionId: choice.submissionId }, ack),
+      );
+    }
+    await roundResP;
+
+    const endP = waitForState(signedIn, (st) => st.phase === 'GAME_RESULTS');
+    await emitWithAck<void>((ack) => signedIn.emit('game:next_round', ack));
+    await endP;
+
+    expect(persisted).toHaveLength(1);
+    expect(persisted[0]!.userIdsByPlayerId.get(ids[0]!)).toBe('11111111-1111-4111-8111-111111111111');
+    expect(persisted[0]!.userIdsByPlayerId.get(ids[1]!)).toBeUndefined();
+    expect(persisted[0]!.userIdsByPlayerId.get(ids[2]!)).toBeUndefined();
   });
 });

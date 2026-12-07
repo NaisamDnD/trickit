@@ -1,101 +1,39 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { io as ioClient, type Socket } from 'socket.io-client';
 import {
   chatMessageSchema,
   playerNameSchema,
   sanitizeText,
-  type AckResponse,
-  type ClientToServerEvents,
   type PublicRoomSummary,
   type SanitizedGameState,
-  type ServerToClientEvents,
   type SessionJoinResult,
 } from '@trickit/shared';
 import { createServer, type ServerInstance } from './app.js';
-import type { BotAnthropicClient } from './bot-brain.js';
-import type { CardDescription, CardDescriptionsCatalog } from './cards.js';
+import { loadCardDeck } from './cards.js';
 import { SlidingWindowRateLimiter } from './rate-limiter.js';
 import * as sentryModule from './sentry.js';
 import type { PersistCompletedGameInput } from './supabase.js';
-
-type ClientSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+import {
+  ManualClock,
+  buildSyntheticDescriptions,
+  connectClient,
+  createMockBotProvider,
+  disconnectAndWait,
+  emitWithAck,
+  waitForState,
+  type ClientSocket,
+} from './test-helpers.js';
 
 const JWT_A = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyLWEifQ.signature_a';
 const UUID_A = '11111111-1111-4111-8111-111111111111';
 
-function connectClient(
-  url: string,
-  opts: Parameters<typeof ioClient>[1] = {},
-): Promise<ClientSocket> {
-  return new Promise((resolve, reject) => {
-    const socket: ClientSocket = ioClient(url, {
-      transports: ['websocket'],
-      forceNew: true,
-      reconnection: false,
-      ...opts,
-    });
-    const onConnect = () => {
-      socket.off('connect_error', onError);
-      resolve(socket);
-    };
-    const onError = (err: Error) => {
-      socket.off('connect', onConnect);
-      reject(err);
-    };
-    socket.once('connect', onConnect);
-    socket.once('connect_error', onError);
-  });
-}
-
-function emitWithAck<T>(
-  emitFn: (ack: (res: AckResponse<T>) => void) => void,
-): Promise<AckResponse<T>> {
-  return new Promise((resolve) => emitFn(resolve));
-}
-
-function waitForState(
-  socket: ClientSocket,
-  predicate: (state: SanitizedGameState) => boolean,
-  timeoutMs = 4000,
-): Promise<SanitizedGameState> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      socket.off('game:state', handler);
-      reject(new Error(`Timed out waiting for game:state after ${timeoutMs}ms`));
-    }, timeoutMs);
-    const handler = (state: SanitizedGameState) => {
-      if (predicate(state)) {
-        clearTimeout(timer);
-        socket.off('game:state', handler);
-        resolve(state);
-      }
-    };
-    socket.on('game:state', handler);
-  });
-}
-
-function buildDescriptions(cardIds: readonly string[]): CardDescriptionsCatalog {
-  const out: Record<string, CardDescription> = {};
-  for (const id of cardIds) {
-    out[id] = {
-      description: `Painted dreamscape for ${id} beneath a lantern moon.`,
-      mood: 'quiet wonder',
-      keywords: ['lantern', 'moon', id],
-      themes: ['nostalgia', 'voyage'],
-    };
-  }
-  return out;
-}
-
 describe('Server Audit Regression Suite', () => {
   const openSockets: ClientSocket[] = [];
   const servers: ServerInstance[] = [];
+  const catalog = buildSyntheticDescriptions(loadCardDeck().map((c) => c.id));
 
   const open = async (
     url: string,
-    opts: Parameters<typeof ioClient>[1] = {},
+    opts: Parameters<typeof connectClient>[1] = {},
   ): Promise<ClientSocket> => {
     const s = await connectClient(url, opts);
     openSockets.push(s);
@@ -120,21 +58,24 @@ describe('Server Audit Regression Suite', () => {
   });
 
   it('M1/S5: preserves host across quick refresh, never promotes spectators, and recovers from dual-drop in ROUND_RESULTS', async () => {
+    const clock = new ManualClock();
     const server = trackServer(
       createServer({
+        clock,
         config: {
           port: 0,
-          botAiEnabled: false,
           hostGraceMs: 250,
           reconnectGraceMs: 600,
           cardRevealDelayMs: 30,
+          bots: {
+            delays: { min: 15, max: 30 },
+            ai: { enabled: false, anthropicApiKey: undefined, geminiApiKey: undefined },
+          },
         },
-        botDelayMs: { min: 15, max: 30 },
       }),
     );
     const { url } = await server.start(0);
 
-    // 1. Host refresh within hostGraceMs keeps host; spectator never becomes host
     const host = await open(url);
     const created = await emitWithAck<SessionJoinResult>((ack) =>
       host.emit(
@@ -173,13 +114,18 @@ describe('Server Audit Regression Suite', () => {
       true,
     );
 
-    // Host drops briefly (60ms < hostGraceMs=250ms) and refreshes -> keeps host!
+    // Host drops briefly (60ms < hostGraceMs=250ms) and refreshes -> keeps host.
     let bobLatest: SanitizedGameState = jBob.data.state;
     bob.on('game:state', (st) => {
       bobLatest = st;
     });
-    host.disconnect();
-    await sleep(60);
+    const bobSeesHostOffline = waitForState(
+      bob,
+      (st) => st.players.find((p) => p.id === created.data.playerId)?.isConnected === false,
+    );
+    await disconnectAndWait(host, server.io);
+    await bobSeesHostOffline;
+    await clock.advance(60);
     expect(bobLatest.isHost).toBe(false);
 
     const hostRefreshed = await open(url);
@@ -205,6 +151,7 @@ describe('Server Audit Regression Suite', () => {
     });
     const roundResultsP = waitForState(bob, (st) => st.phase === 'ROUND_RESULTS');
     if (hostState.isStoryteller) {
+      const bobSubP = waitForState(bob, (st) => st.phase === 'CARD_SUBMISSION');
       await emitWithAck<void>((ack) =>
         hostRefreshed.emit(
           'game:submit_clue',
@@ -212,36 +159,51 @@ describe('Server Audit Regression Suite', () => {
           ack,
         ),
       );
-      const bobSub = await waitForState(bob, (st) => st.phase === 'CARD_SUBMISSION');
+      const bobSub = await bobSubP;
+      const bobVoteP = waitForState(bob, (st) => st.phase === 'VOTING');
       await emitWithAck<void>((ack) =>
         bob.emit('game:submit_cards', { cardIds: bobSub.myHand.slice(0, 2) }, ack),
       );
-      const bobVote = await waitForState(bob, (st) => st.phase === 'VOTING');
+      await clock.advance(40);
+      await clock.advance(40);
+      const bobVote = await bobVoteP;
       const choice = bobVote.revealedSubmissions.find(
         (s) => !bobVote.mySubmittedCardIds.includes(s.cardId),
       )!;
       await emitWithAck<void>((ack) =>
         bob.emit('game:cast_vote', { submissionId: choice.submissionId }, ack),
       );
+      await clock.advance(40);
     } else if (bobLatest.isStoryteller) {
+      const hostSubP = waitForState(hostRefreshed, (st) => st.phase === 'CARD_SUBMISSION');
       await emitWithAck<void>((ack) =>
         bob.emit('game:submit_clue', { cardId: bobLatest.myHand[0]!, clue: 'Quiet tide' }, ack),
       );
-      const hostSub = await waitForState(hostRefreshed, (st) => st.phase === 'CARD_SUBMISSION');
+      const hostSub = await hostSubP;
+      const hostVoteP = waitForState(hostRefreshed, (st) => st.phase === 'VOTING');
       await emitWithAck<void>((ack) =>
         hostRefreshed.emit('game:submit_cards', { cardIds: hostSub.myHand.slice(0, 2) }, ack),
       );
-      const hostVote = await waitForState(hostRefreshed, (st) => st.phase === 'VOTING');
+      await clock.advance(40);
+      await clock.advance(40);
+      const hostVote = await hostVoteP;
       const choice = hostVote.revealedSubmissions.find(
         (s) => !hostVote.mySubmittedCardIds.includes(s.cardId),
       )!;
       await emitWithAck<void>((ack) =>
         hostRefreshed.emit('game:cast_vote', { submissionId: choice.submissionId }, ack),
       );
+      await clock.advance(40);
     } else {
-      const [hSub, bSub] = await Promise.all([
+      const subPs = Promise.all([
         waitForState(hostRefreshed, (st) => st.phase === 'CARD_SUBMISSION'),
         waitForState(bob, (st) => st.phase === 'CARD_SUBMISSION'),
+      ]);
+      await clock.advance(40);
+      const [hSub, bSub] = await subPs;
+      const votePs = Promise.all([
+        waitForState(hostRefreshed, (st) => st.phase === 'VOTING'),
+        waitForState(bob, (st) => st.phase === 'VOTING'),
       ]);
       await emitWithAck<void>((ack) =>
         hostRefreshed.emit('game:submit_cards', { cardIds: hSub.myHand.slice(0, 2) }, ack),
@@ -249,10 +211,8 @@ describe('Server Audit Regression Suite', () => {
       await emitWithAck<void>((ack) =>
         bob.emit('game:submit_cards', { cardIds: bSub.myHand.slice(0, 2) }, ack),
       );
-      const [hVote, bVote] = await Promise.all([
-        waitForState(hostRefreshed, (st) => st.phase === 'VOTING'),
-        waitForState(bob, (st) => st.phase === 'VOTING'),
-      ]);
+      await clock.advance(40);
+      const [hVote, bVote] = await votePs;
       const hChoice = hVote.revealedSubmissions.find(
         (s) => !hVote.mySubmittedCardIds.includes(s.cardId),
       )!;
@@ -268,19 +228,18 @@ describe('Server Audit Regression Suite', () => {
     }
     await roundResultsP;
 
-    // 2. Dual-drop in ROUND_RESULTS: Bob drops, then Host drops (never returns);
-    //    Spectator stays connected the whole time -> spectator MUST NOT become host!
+    // Dual-drop in ROUND_RESULTS: spectator stays connected -> spectator MUST NOT become host.
     let specEverHost = false;
     spec.on('game:state', (st) => {
       if (st.isHost) specEverHost = true;
     });
-    bob.disconnect();
-    await sleep(30);
-    hostRefreshed.disconnect();
-    await sleep(320); // past hostGraceMs (250ms)
+    await disconnectAndWait(bob, server.io);
+    await clock.advance(30);
+    await disconnectAndWait(hostRefreshed, server.io);
+    await clock.advance(320); // past hostGraceMs (250ms)
     expect(specEverHost).toBe(false);
 
-    // Bob reconnects after hostGraceMs already expired -> immediately becomes host and unblocks ROUND_RESULTS!
+    // Bob reconnects after hostGraceMs already expired -> immediately becomes host and unblocks ROUND_RESULTS.
     const bobBack = await open(url);
     const bobRejoin = await emitWithAck<SessionJoinResult>((ack) =>
       bobBack.emit(
@@ -304,21 +263,25 @@ describe('Server Audit Regression Suite', () => {
   });
 
   it('M3: deletes zombie rooms when only expired ghosts + bots remain and prunes ghosts on game end / playAgain', async () => {
+    const clock = new ManualClock();
     const server = trackServer(
       createServer({
+        clock,
         config: {
           port: 0,
-          botAiEnabled: false,
           reconnectGraceMs: 120,
           hostGraceMs: 80,
           cardRevealDelayMs: 25,
+          bots: {
+            delays: { min: 15, max: 25 },
+            ai: { enabled: false, anthropicApiKey: undefined, geminiApiKey: undefined },
+          },
         },
-        botDelayMs: { min: 15, max: 25 },
       }),
     );
     const { url } = await server.start(0);
 
-    // Scenario A: Bob's grace expires mid-game, then Alice leaves -> room deleted immediately
+    // Scenario A: Bob's grace expires mid-game, then Alice leaves -> room deleted immediately.
     const alice1 = await open(url);
     const bob1 = await open(url);
     const rA1 = await emitWithAck<SessionJoinResult>((ack) =>
@@ -337,15 +300,14 @@ describe('Server Audit Regression Suite', () => {
     await emitWithAck<void>((ack) => alice1.emit('host:add_bot', ack));
     await emitWithAck<void>((ack) => alice1.emit('room:start_game', ack));
 
-    bob1.disconnect();
-    await sleep(200); // Bob's grace expired mid-game
+    await disconnectAndWait(bob1, server.io);
+    await clock.advance(150);
 
     await emitWithAck<void>((ack) => alice1.emit('room:leave', ack));
     expect(server.roomManager.getActiveRoomCount()).toBe(0);
     expect(server.roomManager.getPublicRooms()).toHaveLength(0);
 
-    // Scenario B: Bob's grace expires mid-game -> game ends (GAME_RESULTS) -> ghost Bob is pruned
-    //             -> playAgain has no ghost Bob -> Alice disconnects & expires -> room deleted
+    // Scenario B: Bob2 expires mid-game, then Alice2 disconnects & expires -> zombie room deleted.
     const alice2 = await open(url);
     const bob2 = await open(url);
     const rA2 = await emitWithAck<SessionJoinResult>((ack) =>
@@ -368,24 +330,15 @@ describe('Server Audit Regression Suite', () => {
     await emitWithAck<void>((ack) => alice2.emit('room:start_game', ack));
     await pClue2;
 
-    bob2.disconnect();
-    await sleep(200); // Bob2's grace expires mid-game
+    await disconnectAndWait(bob2, server.io);
+    await clock.advance(150);
+    expect(server.roomManager.getActiveRoomCount()).toBe(1);
 
-    const roomMap = (
-      server.roomManager as unknown as {
-        roomsById: Map<string, { state: { phaseDeadlineAt: number | null } }>;
-      }
-    ).roomsById;
-    const managed = roomMap.get(rA2.data.roomId)!;
-    const gameResultsP = waitForState(alice2, (st) => st.phase === 'ROUND_RESULTS');
-    expect(managed).toBeDefined();
-    alice2.disconnect();
-    await sleep(200); // Alice2's grace also expires -> room with ghost Bob2 + Bot MUST be deleted!
+    await disconnectAndWait(alice2, server.io);
+    await clock.advance(150);
     expect(server.roomManager.getActiveRoomCount()).toBe(0);
-    // Discard unused promise
-    gameResultsP.catch(() => {});
 
-    // Scenario C: Bob expires mid-game, Carol leaves -> GAME_RESULTS -> Bob ghost pruned -> playAgain has no ghost Bob
+    // Scenario C: Bob3 expires mid-game, Carol3 leaves -> GAME_RESULTS -> ghost pruned -> playAgain clean.
     const a3 = await open(url);
     const b3 = await open(url);
     const c3 = await open(url);
@@ -402,13 +355,12 @@ describe('Server Audit Regression Suite', () => {
     );
     await emitWithAck<void>((ack) => a3.emit('room:start_game', ack));
 
-    b3.disconnect();
-    await sleep(200); // B3 grace expires mid-game
+    await disconnectAndWait(b3, server.io);
+    await clock.advance(150);
 
     const pEnd3 = waitForState(a3, (st) => st.phase === 'GAME_RESULTS');
     await emitWithAck<void>((ack) => c3.emit('room:leave', ack));
     const endState3 = await pEnd3;
-    // Ghost B3 must already be pruned upon entering GAME_RESULTS!
     expect(endState3.players.some((p) => p.name === 'B3')).toBe(false);
 
     const pWait3 = waitForState(a3, (st) => st.phase === 'WAITING_FOR_PLAYERS');
@@ -420,89 +372,36 @@ describe('Server Audit Regression Suite', () => {
   });
 
   it('B3: pauses bot timers and makes zero AI calls while no human is connected, then resumes on reconnect', async () => {
+    const clock = new ManualClock();
     let aiCallsWhileDisconnected = 0;
     let humanDisconnected = false;
 
-    const mockClient: BotAnthropicClient = {
-      messages: {
-        parse: async (params) => {
-          if (humanDisconnected) {
-            aiCallsWhileDisconnected += 1;
-          }
-          const content = String(params.messages[0]?.content ?? '');
-          const matches = [...content.matchAll(/- (\d+):/g)].map((m) => m[1]!);
-          if (content.includes('CHOOSE DECOY')) {
-            return { stop_reason: 'end_turn', parsed_output: { cardIds: matches.slice(0, 2) } };
-          }
-          if (content.includes('VOTE FOR')) {
-            return { stop_reason: 'end_turn', parsed_output: { cardId: matches[0]! } };
-          }
-          return { stop_reason: 'end_turn', parsed_output: { cardId: matches[0]!, clue: 'Moonlit oar' } };
-        },
+    const { provider } = createMockBotProvider({
+      onCall: () => {
+        if (humanDisconnected) {
+          aiCallsWhileDisconnected += 1;
+        }
       },
-    };
-
-    const tempSrv = createServer({ config: { port: 0, botAiEnabled: false } });
-    const catalog = buildDescriptions(tempSrv.cards.map((c) => c.id));
-    await tempSrv.stop();
-
-    const server = trackServer(
-      createServer({
-        config: {
-          port: 0,
-          reconnectGraceMs: 5_000,
-          cardRevealDelayMs: 30,
-          botAiEnabled: true,
-          anthropicApiKey: undefined,
-          geminiApiKey: undefined,
-        },
-        botDelayMs: { min: 15, max: 30 },
-        cardDescriptions: catalog,
-        anthropicClient: mockClient,
-      }),
-    );
-    const { url } = await server.start(0);
-
-    const host = await open(url);
-    const created = await emitWithAck<SessionJoinResult>((ack) =>
-      host.emit('room:create', { playerName: 'Solo', avatar: 'fox', settings: { maxPlayers: 3 } }, ack),
-    );
-    expect(created.ok).toBe(true);
-    if (!created.ok) return;
-
-    await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
-    await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
-
-    const pClue = waitForState(host, (st) => st.phase === 'CLUE_SUBMISSION');
-    await emitWithAck<void>((ack) => host.emit('room:start_game', ack));
-    const clueState = await pClue;
-
-    const subPromise = waitForState(host, (st) => st.phase === 'CARD_SUBMISSION');
-    await emitWithAck<void>((ack) =>
-      host.emit('game:submit_clue', { cardId: clueState.myHand[0]!, clue: 'Lantern harbor' }, ack),
-    );
-    await subPromise;
-
-    const pR1End = waitForState(host, (st) => st.phase === 'ROUND_RESULTS');
-    await pR1End;
+    });
 
     const slowBotServer = trackServer(
       createServer({
+        clock,
         config: {
           port: 0,
           reconnectGraceMs: 5_000,
           cardRevealDelayMs: 30,
-          botAiEnabled: true,
-          anthropicApiKey: undefined,
-          geminiApiKey: undefined,
+          bots: {
+            delays: { min: 150, max: 200 },
+            ai: { enabled: true, anthropicApiKey: undefined, geminiApiKey: undefined },
+          },
         },
-        botDelayMs: { min: 150, max: 200 },
         cardDescriptions: catalog,
-        anthropicClient: mockClient,
+        botProvider: provider,
       }),
     );
-    const { url: url2 } = await slowBotServer.start(0);
-    const h2 = await open(url2);
+    const { url } = await slowBotServer.start(0);
+    const h2 = await open(url);
     const c2 = await emitWithAck<SessionJoinResult>((ack) =>
       h2.emit('room:create', { playerName: 'Solo2', avatar: 'fox', settings: { maxPlayers: 3 } }, ack),
     );
@@ -519,16 +418,16 @@ describe('Server Audit Regression Suite', () => {
     );
     humanDisconnected = true;
     aiCallsWhileDisconnected = 0;
-    h2.disconnect();
+    await disconnectAndWait(h2, slowBotServer.io);
 
-    // Wait well past botDelayMs (200ms) -> bots MUST be paused and NOT advance phase or call AI
-    await sleep(350);
+    // Advance well past bot delays (200ms) -> bots MUST remain paused with zero AI calls.
+    await clock.advance(1_000);
     expect(aiCallsWhileDisconnected).toBe(0);
-    const opsWhileOffline = slowBotServer.roomManager.getOpsStats();
-    expect(opsWhileOffline.rooms[0]?.phase).toBe('CARD_SUBMISSION');
+    expect(slowBotServer.roomManager.getOpsStats().rooms[0]?.phase).toBe('CARD_SUBMISSION');
 
     humanDisconnected = false;
-    const h2Back = await open(url2);
+    const h2Back = await open(url);
+    const resultsAfterResumeP = waitForState(h2Back, (st) => st.phase === 'ROUND_RESULTS');
     const r2Back = await emitWithAck<SessionJoinResult>((ack) =>
       h2Back.emit(
         'room:join',
@@ -542,12 +441,18 @@ describe('Server Audit Regression Suite', () => {
       ),
     );
     expect(r2Back.ok).toBe(true);
-    const resultsAfterResume = await waitForState(h2Back, (st) => st.phase === 'ROUND_RESULTS');
+
+    await clock.advance(250); // decoys submitted -> CARD_REVEAL
+    await clock.advance(50);  // reveal complete -> VOTING
+    await clock.advance(250); // votes cast -> ROUND_RESULTS
+    const resultsAfterResume = await resultsAfterResumeP;
     expect(resultsAfterResume.phase).toBe('ROUND_RESULTS');
   });
 
   it('M6: handles same-socket re-join to the same room without deleting the room', async () => {
-    const server = trackServer(createServer({ config: { port: 0, botAiEnabled: false } }));
+    const server = trackServer(
+      createServer({ config: { port: 0, bots: { ai: { enabled: false } } } }),
+    );
     const { url } = await server.start(0);
 
     const s1 = await open(url);
@@ -569,14 +474,15 @@ describe('Server Audit Regression Suite', () => {
     expect(readyRes.ok).toBe(true);
   });
 
-  it('M7: AFK timer honors phaseDeadlineAt without clamping to turnAfkTimeoutMs and is not reset by partial submissions', async () => {
+  it('M7: AFK timer strictly honors phaseDeadlineAt and is not reset by partial submissions', async () => {
+    const clock = new ManualClock();
     const server = trackServer(
       createServer({
+        clock,
         config: {
           port: 0,
-          botAiEnabled: false,
-          turnAfkTimeoutMs: 120, // much smaller than turnTimeoutSeconds=180
           cardRevealDelayMs: 30,
+          bots: { ai: { enabled: false, anthropicApiKey: undefined, geminiApiKey: undefined } },
         },
       }),
     );
@@ -606,12 +512,10 @@ describe('Server Audit Regression Suite', () => {
       emitWithAck<void>((ack) => s1.emit('room:start_game', ack)),
     ]);
 
-    // Wait > turnAfkTimeoutMs (120ms): AFK MUST NOT fire because phaseDeadlineAt is 180s away!
-    await sleep(250);
-    const ops = server.roomManager.getOpsStats();
-    expect(ops.rooms[0]?.phase).toBe('CLUE_SUBMISSION');
+    // Wait 120s (< 180s turnTimeoutSeconds): AFK MUST NOT fire early!
+    await clock.advance(120_000);
+    expect(server.roomManager.getOpsStats().rooms[0]?.phase).toBe('CLUE_SUBMISSION');
 
-    // Submit clue -> CARD_SUBMISSION, capture turnTimer reference, verify partial submit keeps same timer!
     const states = clueStates.slice(0, 3) as SanitizedGameState[];
     const sockets = [s1, s2, s3];
     const tellerIdx = states.findIndex((st) => st.isStoryteller);
@@ -627,13 +531,8 @@ describe('Server Audit Regression Suite', () => {
     );
     const subState = await pSub;
 
-    const roomsMap = (
-      server.roomManager as unknown as { roomsById: Map<string, { turnTimer?: unknown }> }
-    ).roomsById;
-    const timerBeforePartial = roomsMap.get(r1.data.roomId)!.turnTimer;
-    expect(timerBeforePartial).toBeDefined();
-
-    // Non-storyteller 1 submits cards (partial submission: 1 of 2 non-storytellers)
+    // Advance 100s into the 180s CARD_SUBMISSION window, then submit 1 of 2 non-storytellers' cards.
+    await clock.advance(100_000);
     const partialRes = await emitWithAck<void>((ack) =>
       sockets[nonTellerIdx]!.emit(
         'game:submit_cards',
@@ -642,14 +541,23 @@ describe('Server Audit Regression Suite', () => {
       ),
     );
     expect(partialRes.ok).toBe(true);
-    const timerAfterPartial = roomsMap.get(r1.data.roomId)!.turnTimer;
-    expect(timerAfterPartial).toBe(timerBeforePartial);
+
+    // 79s later (179s total): still waiting for the original 180s deadline.
+    await clock.advance(79_000);
+    expect(server.roomManager.getOpsStats().rooms[0]?.phase).toBe('CARD_SUBMISSION');
+
+    // 1s later (180s total): original deadline fires even though a partial submission arrived at 100s!
+    const revealP = waitForState(s1, (st) => st.phase === 'CARD_REVEAL');
+    await clock.advance(1_000);
+    await revealP;
   });
 
   it('M9: sweepInactiveRooms emits ROOM_EXPIRED to connected sockets and removes them from the room', async () => {
+    const clock = new ManualClock();
     const server = trackServer(
       createServer({
-        config: { port: 0, botAiEnabled: false, inactiveRoomTtlMs: 1_000 },
+        clock,
+        config: { port: 0, inactiveRoomTtlMs: 1_000, bots: { ai: { enabled: false } } },
       }),
     );
     const { url } = await server.start(0);
@@ -664,7 +572,7 @@ describe('Server Audit Regression Suite', () => {
       s1.once('room:error', resolve);
     });
 
-    const removed = server.roomManager.sweepInactiveRooms(Date.now() + 2_000);
+    const removed = server.roomManager.sweepInactiveRooms(clock.now() + 2_000);
     expect(removed).toBe(1);
 
     const err = await errorP;
@@ -678,41 +586,27 @@ describe('Server Audit Regression Suite', () => {
   });
 
   it('M11: clears usedClues and botBrain room AI call count on playAgain, and omits chatHistory', async () => {
-    let parseCount = 0;
-    const mockClient: BotAnthropicClient = {
-      messages: {
-        parse: async (params) => {
-          parseCount += 1;
-          const content = String(params.messages[0]?.content ?? '');
-          const matches = [...content.matchAll(/- (\d+):/g)].map((m) => m[1]!);
-          if (content.includes('CHOOSE DECOY')) {
-            return { stop_reason: 'end_turn', parsed_output: { cardIds: matches.slice(0, 2) } };
-          }
-          if (content.includes('VOTE FOR')) {
-            return { stop_reason: 'end_turn', parsed_output: { cardId: matches[0]! } };
-          }
-          return { stop_reason: 'end_turn', parsed_output: { cardId: matches[0]!, clue: `Clue ${parseCount}` } };
-        },
-      },
-    };
-
-    const tempSrv = createServer({ config: { port: 0, botAiEnabled: false } });
-    const catalog = buildDescriptions(tempSrv.cards.map((c) => c.id));
-    await tempSrv.stop();
+    const clock = new ManualClock();
+    const { provider, calls } = createMockBotProvider({ cluePrefix: 'Story' });
 
     const server = trackServer(
       createServer({
+        clock,
         config: {
           port: 0,
           cardRevealDelayMs: 20,
-          botAiEnabled: true,
-          botAiMaxCallsPerRoom: 10,
-          anthropicApiKey: undefined,
-          geminiApiKey: undefined,
+          bots: {
+            delays: { min: 10, max: 20 },
+            ai: {
+              enabled: true,
+              maxCallsPerRoom: 20,
+              anthropicApiKey: undefined,
+              geminiApiKey: undefined,
+            },
+          },
         },
-        botDelayMs: { min: 10, max: 20 },
         cardDescriptions: catalog,
-        anthropicClient: mockClient,
+        botProvider: provider,
       }),
     );
     const { url } = await server.start(0);
@@ -721,7 +615,7 @@ describe('Server Audit Regression Suite', () => {
     const created = await emitWithAck<SessionJoinResult>((ack) =>
       host.emit(
         'room:create',
-        { playerName: 'Alice', avatar: 'fox', settings: { maxPlayers: 3, maxRounds: 1 } },
+        { playerName: 'Alice', avatar: 'fox', settings: { maxPlayers: 3, maxRounds: 2 } },
         ack,
       ),
     );
@@ -735,45 +629,90 @@ describe('Server Audit Regression Suite', () => {
     const pClue = waitForState(host, (st) => st.phase === 'CLUE_SUBMISSION');
     await emitWithAck<void>((ack) => host.emit('room:start_game', ack));
     const clueSt = await pClue;
+    expect('chatHistory' in clueSt).toBe(false);
 
-    const pRes = waitForState(host, (st) => st.phase === 'ROUND_RESULTS');
+    // Round 1 (human storyteller): submit a distinctive clue so Round 2's bot storyteller sees it as used.
+    const pRes1 = waitForState(host, (st) => st.phase === 'ROUND_RESULTS');
     await emitWithAck<void>((ack) =>
-      host.emit('game:submit_clue', { cardId: clueSt.myHand[0]!, clue: 'Round one clue' }, ack),
+      host.emit('game:submit_clue', { cardId: clueSt.myHand[0]!, clue: 'AmberClockworkSignal' }, ack),
     );
-    await pRes;
+    await clock.advance(30); // decoys -> CARD_REVEAL
+    await clock.advance(30); // reveal -> VOTING
+    await clock.advance(30); // votes -> ROUND_RESULTS
+    await pRes1;
+
+    // Round 2 (bot storyteller): bot clue prompt MUST include Round 1's clue as already used.
+    const pCardSub2 = waitForState(host, (st) => st.roundNumber === 2 && st.phase === 'CARD_SUBMISSION');
+    await emitWithAck<void>((ack) => host.emit('game:next_round', ack));
+    await clock.advance(30);
+    const sub2 = await pCardSub2;
+
+    const r2ClueCall = calls.find((c) => c.prompt.includes('AmberClockworkSignal'));
+    expect(r2ClueCall).toBeDefined();
+
+    // Finish Round 2 and enter GAME_RESULTS.
+    const pVote2 = waitForState(host, (st) => st.roundNumber === 2 && st.phase === 'VOTING');
+    await emitWithAck<void>((ack) =>
+      host.emit('game:submit_cards', { cardIds: sub2.myHand.slice(0, 2) }, ack),
+    );
+    await clock.advance(30);
+    await clock.advance(30);
+    const vote2 = await pVote2;
+    const eligible = vote2.revealedSubmissions.find(
+      (s) => !vote2.mySubmittedCardIds.includes(s.cardId),
+    )!;
+    const pRes2 = waitForState(host, (st) => st.roundNumber === 2 && st.phase === 'ROUND_RESULTS');
+    await emitWithAck<void>((ack) =>
+      host.emit('game:cast_vote', { submissionId: eligible.submissionId }, ack),
+    );
+    await clock.advance(30);
+    await pRes2;
 
     const pEnd = waitForState(host, (st) => st.phase === 'GAME_RESULTS');
     await emitWithAck<void>((ack) => host.emit('game:next_round', ack));
     await pEnd;
-
     expect(server.botBrain.getRoomAiCallCount(roomId)).toBeGreaterThan(0);
 
-    const roomsMap = (
-      server.roomManager as unknown as {
-        roomsById: Map<string, { usedClues: Set<string>; chatHistory?: unknown }>;
-      }
-    ).roomsById;
-    const managedRoom = roomsMap.get(roomId)!;
-    expect(managedRoom.usedClues.size).toBeGreaterThan(0);
-    expect('chatHistory' in managedRoom).toBe(false);
-
+    // playAgain resets room AI call count AND clears roundHistory (so prior match clues are forgotten).
     const pLobby = waitForState(host, (st) => st.phase === 'LOBBY');
     await emitWithAck<void>((ack) => host.emit('game:play_again', ack));
-    await pLobby;
-
-    expect(managedRoom.usedClues.size).toBe(0);
+    const lobby = await pLobby;
+    expect(lobby.roundHistory).toHaveLength(0);
     expect(server.botBrain.getRoomAiCallCount(roomId)).toBe(0);
+
+    // Start a fresh match and verify Round 2's bot storyteller prompt no longer carries Match 1's clue.
+    const callsBeforeRematch = calls.length;
+    const pRematchClue = waitForState(host, (st) => st.phase === 'CLUE_SUBMISSION');
+    await emitWithAck<void>((ack) => host.emit('room:start_game', ack));
+    const rematchClue = await pRematchClue;
+
+    const pRematchRes1 = waitForState(host, (st) => st.phase === 'ROUND_RESULTS');
+    await emitWithAck<void>((ack) =>
+      host.emit('game:submit_clue', { cardId: rematchClue.myHand[0]!, clue: 'FreshMatchClue' }, ack),
+    );
+    await clock.advance(30);
+    await clock.advance(30);
+    await clock.advance(30);
+    await pRematchRes1;
+
+    const pRematchSub2 = waitForState(host, (st) => st.roundNumber === 2 && st.phase === 'CARD_SUBMISSION');
+    await emitWithAck<void>((ack) => host.emit('game:next_round', ack));
+    await clock.advance(30);
+    await pRematchSub2;
+
+    const rematchCalls = calls.slice(callsBeforeRematch);
+    expect(rematchCalls.some((c) => c.prompt.includes('FreshMatchClue'))).toBe(true);
+    expect(rematchCalls.some((c) => c.prompt.includes('AmberClockworkSignal'))).toBe(false);
   });
 
   it('S1/S10/S13: /ops/stats returns 404 when unset, omits CORS, redacts private codes; CORS * has no credentials; malformed JSON returns clean JSON', async () => {
-    // 1. Server with OPS_ADMIN_TOKEN unset and CORS '*'
     const srvUnset = trackServer(
       createServer({
         config: {
           port: 0,
           opsAdminToken: undefined,
           corsOrigins: ['*'],
-          botAiEnabled: false,
+          bots: { ai: { enabled: false } },
         },
       }),
     );
@@ -785,14 +724,12 @@ describe('Server Audit Regression Suite', () => {
     expect(ops404.status).toBe(404);
     expect(ops404.headers.get('access-control-allow-origin')).toBeNull();
 
-    // S10: '*' CORS without credentials
     const corsRes = await fetch(`${url1}/api/rooms/public`, {
       headers: { Origin: 'https://evil.example.com' },
     });
     expect(corsRes.headers.get('access-control-allow-origin')).toBe('*');
     expect(corsRes.headers.get('access-control-allow-credentials')).toBeNull();
 
-    // S13: Malformed JSON returns { error, code } with no stack
     const badJson = await fetch(`${url1}/api/rooms/public`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -804,14 +741,13 @@ describe('Server Audit Regression Suite', () => {
     expect(badJsonBody.error).toBeTruthy();
     expect(JSON.stringify(badJsonBody)).not.toContain('SyntaxError');
 
-    // 2. Server with OPS_ADMIN_TOKEN set
     const srvProtected = trackServer(
       createServer({
         config: {
           port: 0,
           opsAdminToken: 'secret-ops-token',
           corsOrigins: ['*'],
-          botAiEnabled: false,
+          bots: { ai: { enabled: false } },
         },
       }),
     );
@@ -858,7 +794,6 @@ describe('Server Audit Regression Suite', () => {
   });
 
   it('S2/S3: keys in-room limits by playerId across reconnect, throttles list_public/leave, avoids non-host profile broadcast, uses proxy IP for HTTP, and bounds buckets', async () => {
-    // Bounded SlidingWindowRateLimiter unit check
     const bounded = new SlidingWindowRateLimiter(3);
     bounded.consume('k1', 5, 10_000, 1000);
     bounded.consume('k2', 5, 10_000, 1001);
@@ -866,7 +801,9 @@ describe('Server Audit Regression Suite', () => {
     bounded.consume('k4', 5, 10_000, 1003);
     expect(bounded.getBucketCount()).toBe(3);
 
-    const server = trackServer(createServer({ config: { port: 0, botAiEnabled: false } }));
+    const server = trackServer(
+      createServer({ config: { port: 0, bots: { ai: { enabled: false } } } }),
+    );
     const { url } = await server.start(0);
 
     const host = await open(url);
@@ -891,7 +828,6 @@ describe('Server Audit Regression Suite', () => {
     expect(joined.ok).toBe(true);
     if (!joined.ok) return;
 
-    // Exhaust chat limit (12 / 10s)
     let ok1 = 0;
     for (let i = 0; i < 14; i += 1) {
       const r = await emitWithAck<void>((ack) => guest.emit('chat:send', { text: `m${i}` }, ack));
@@ -899,7 +835,6 @@ describe('Server Audit Regression Suite', () => {
     }
     expect(ok1).toBe(12);
 
-    // Reconnect with reconnectToken -> new socket.id, SAME playerId -> STILL rate-limited!
     const guest2 = await open(url);
     const rejoined = await emitWithAck<SessionJoinResult>((ack) =>
       guest2.emit(
@@ -922,12 +857,16 @@ describe('Server Audit Regression Suite', () => {
       expect(afterReconnectChat.code).toBe('RATE_LIMITED');
     }
 
-    // Non-host profile updates must NOT trigger room:public_list broadcast; host no-op must not either
+    // Non-host profile updates and host no-op must NOT broadcast room:public_list; host rename DOES.
     const bystander = await open(url);
-    let publicBroadcasts = 0;
-    bystander.on('room:public_list', () => {
-      publicBroadcasts += 1;
+    const seenPublicLists: PublicRoomSummary[][] = [];
+    const firstPublicBroadcastP = new Promise<PublicRoomSummary[]>((resolve) => {
+      bystander.on('room:public_list', (list) => {
+        seenPublicLists.push(list);
+        resolve(list);
+      });
     });
+
     for (let i = 0; i < 5; i += 1) {
       await emitWithAck<void>((ack) =>
         guest2.emit('player:update_profile', { playerName: `Guest${i}` }, ack),
@@ -936,17 +875,13 @@ describe('Server Audit Regression Suite', () => {
     await emitWithAck<void>((ack) =>
       host.emit('player:update_profile', { playerName: 'Host' }, ack),
     );
-    await sleep(60);
-    expect(publicBroadcasts).toBe(0);
-
-    // Host changing name DOES broadcast public rooms
     await emitWithAck<void>((ack) =>
       host.emit('player:update_profile', { playerName: 'NewHost' }, ack),
     );
-    await sleep(60);
-    expect(publicBroadcasts).toBe(1);
+    const firstList = await firstPublicBroadcastP;
+    expect(firstList[0]?.hostName).toBe('NewHost');
+    expect(seenPublicLists).toHaveLength(1);
 
-    // room:list_public is per-IP rate limited (30 / 10s)
     let listAllowed = 0;
     for (let i = 0; i < 35; i += 1) {
       const r = await emitWithAck<PublicRoomSummary[]>((ack) =>
@@ -956,7 +891,6 @@ describe('Server Audit Regression Suite', () => {
     }
     expect(listAllowed).toBe(30);
 
-    // room:leave is per-IP rate limited (20 / 10s)
     let leaveAllowed = 0;
     for (let i = 0; i < 25; i += 1) {
       const r = await emitWithAck<void>((ack) => bystander.emit('room:leave', ack));
@@ -964,7 +898,6 @@ describe('Server Audit Regression Suite', () => {
     }
     expect(leaveAllowed).toBe(20);
 
-    // S3/L4: HTTP limiter uses cf-connecting-ip so exhausting IP1 does not affect IP2
     for (let i = 0; i < 120; i += 1) {
       const res = await fetch(`${url}/api/rooms/public`, {
         headers: { 'cf-connecting-ip': '198.51.100.1' },
@@ -983,21 +916,28 @@ describe('Server Audit Regression Suite', () => {
   });
 
   it('S6/D10: rejects non-JWT tokens pre-verify, times out hanging verifier, caps concurrent sockets and active rooms', async () => {
+    const clock = new ManualClock();
     let verifyCalls = 0;
+    let notifyVerifyStarted: (() => void) | null = null;
+    const verifyStartedP = new Promise<void>((resolve) => {
+      notifyVerifyStarted = resolve;
+    });
+
     const server = trackServer(
       createServer({
+        clock,
         config: {
           port: 0,
-          botAiEnabled: false,
           maxConcurrentSocketsPerIp: 3,
           maxActiveRoomsPerIp: 2,
           maxActiveRooms: 3,
+          bots: { ai: { enabled: false } },
         },
-        verifyAccessTokenTimeoutMs: 80,
+        verifyAccessTokenTimeoutMs: 5_000,
         verifyAccessToken: async (token) => {
           verifyCalls += 1;
           if (token === JWT_A) {
-            // Simulate hanging Supabase call
+            notifyVerifyStarted?.();
             return new Promise<string | undefined>(() => {});
           }
           return undefined;
@@ -1006,7 +946,6 @@ describe('Server Audit Regression Suite', () => {
     );
     const { url } = await server.start(0);
 
-    // Non-JWT tokens (short & 50KB) must NOT invoke verifyAccessToken
     const sBad1 = await open(url, {
       auth: { accessToken: 'not-a-jwt' },
       extraHeaders: { 'cf-connecting-ip': '198.51.100.10' },
@@ -1016,21 +955,19 @@ describe('Server Audit Regression Suite', () => {
       extraHeaders: { 'cf-connecting-ip': '198.51.100.10' },
     });
     expect(verifyCalls).toBe(0);
-    sBad1.disconnect();
-    sBad2.disconnect();
-    await sleep(30);
+    await disconnectAndWait(sBad1, server.io);
+    await disconnectAndWait(sBad2, server.io);
 
-    // Hanging JWT verifier times out cleanly (~80ms) and connects as guest
-    const started = Date.now();
-    const sHanging = await open(url, {
+    // Hanging JWT verifier times out cleanly when the clock reaches verifyAccessTokenTimeoutMs.
+    const hangingConnectP = open(url, {
       auth: { accessToken: JWT_A },
       extraHeaders: { 'cf-connecting-ip': '198.51.100.11' },
     });
-    const elapsed = Date.now() - started;
+    await verifyStartedP;
+    await clock.advance(5_000);
+    const sHanging = await hangingConnectP;
     expect(verifyCalls).toBe(1);
-    expect(elapsed).toBeLessThan(1000);
-    sHanging.disconnect();
-    await sleep(30);
+    await disconnectAndWait(sHanging, server.io);
 
     // Concurrent socket cap per IP (3)
     const ip = '198.51.100.20';
@@ -1041,8 +978,7 @@ describe('Server Audit Regression Suite', () => {
       connectClient(url, { extraHeaders: { 'cf-connecting-ip': ip } }),
     ).rejects.toThrow(/TOO_MANY_CONNECTIONS/);
 
-    c3.disconnect();
-    await sleep(40);
+    await disconnectAndWait(c3, server.io);
     const c4 = await open(url, { extraHeaders: { 'cf-connecting-ip': ip } });
     expect(c4.connected).toBe(true);
 
@@ -1061,7 +997,6 @@ describe('Server Audit Regression Suite', () => {
     expect(r3.ok).toBe(false);
     if (!r3.ok) expect(r3.code).toBe('TOO_MANY_ROOMS');
 
-    // Different IP can create the 3rd global room, 4th hits global SERVER_ROOM_LIMIT
     const other1 = await open(url, { extraHeaders: { 'cf-connecting-ip': '198.51.100.21' } });
     const other2 = await open(url, { extraHeaders: { 'cf-connecting-ip': '198.51.100.22' } });
     const rGlobal3 = await emitWithAck<SessionJoinResult>((ack) =>
@@ -1074,11 +1009,10 @@ describe('Server Audit Regression Suite', () => {
     expect(rGlobal4.ok).toBe(false);
     if (!rGlobal4.ok) expect(rGlobal4.code).toBe('SERVER_ROOM_LIMIT');
 
-    // Per-IP socket connection rate limit (60 / 60s)
     const floodIp = '198.51.100.99';
     for (let i = 0; i < 60; i += 1) {
       const s = await connectClient(url, { extraHeaders: { 'cf-connecting-ip': floodIp } });
-      s.disconnect();
+      await disconnectAndWait(s, server.io);
     }
     await expect(
       connectClient(url, { extraHeaders: { 'cf-connecting-ip': floodIp } }),
@@ -1086,16 +1020,15 @@ describe('Server Audit Regression Suite', () => {
   });
 
   it('S7/S12: strips invisible & bidi chars, rejects raw oversized strings in Zod, and enforces 16KB socket buffer', async () => {
-    // S12 unit checks
     expect(sanitizeText('\u200B\u200C\u200D\u200E\u200F\uFEFF\u034F')).toBe('');
     expect(sanitizeText('\u202Espoofed\u202C')).toBe('spoofed');
     expect(sanitizeText('\u2060hello\u2066world\u2069')).toBe('helloworld');
     expect(playerNameSchema.safeParse('\u200B').success).toBe(false);
-
-    // S7 raw .max() before sanitize transform
     expect(chatMessageSchema.safeParse({ text: ' '.repeat(2_000) + 'hi' }).success).toBe(false);
 
-    const server = trackServer(createServer({ config: { port: 0, botAiEnabled: false } }));
+    const server = trackServer(
+      createServer({ config: { port: 0, bots: { ai: { enabled: false } } } }),
+    );
     const { url } = await server.start(0);
 
     const s1 = await open(url);
@@ -1115,7 +1048,6 @@ describe('Server Audit Regression Suite', () => {
     expect(oversizedChat.ok).toBe(false);
     if (!oversizedChat.ok) expect(oversizedChat.code).toBe('VALIDATION_ERROR');
 
-    // > 16KB socket frame triggers Engine.IO disconnect (maxHttpBufferSize)
     const disconnectedP = new Promise<void>((resolve) => s1.once('disconnect', () => resolve()));
     s1.emit('chat:send', { text: 'a'.repeat(20_000) });
     await disconnectedP;
@@ -1127,15 +1059,14 @@ describe('Server Audit Regression Suite', () => {
       createServer({
         config: {
           port: 0,
-          botAiEnabled: false,
           viewKey: 'owner-secret-key',
           maxConcurrentSocketsPerIp: 30,
+          bots: { ai: { enabled: false } },
         },
       }),
     );
     const { url } = await server.start(0);
 
-    // Passing via query string MUST NOT work
     const querySock = await open(url, {
       query: { k: 'owner-secret-key' },
       extraHeaders: { 'cf-connecting-ip': '198.51.100.30' },
@@ -1186,16 +1117,14 @@ describe('Server Audit Regression Suite', () => {
     expect(queryState!.storytellerCardId).toBeNull();
     expect(plainState!.storytellerCardId).toBeNull();
 
-    // Brute-force IP makes 10 failed auth.k attempts -> 11th attempt with CORRECT key is denied!
     const bruteIp = '198.51.100.40';
     for (let i = 0; i < 10; i += 1) {
       const s = await open(url, {
         auth: { k: `wrong-${i}` },
         extraHeaders: { 'cf-connecting-ip': bruteIp },
       });
-      s.disconnect();
+      await disconnectAndWait(s, server.io);
     }
-    await sleep(30);
     const bruteRight = await open(url, {
       auth: { k: 'owner-secret-key' },
       extraHeaders: { 'cf-connecting-ip': bruteIp },
@@ -1207,7 +1136,6 @@ describe('Server Audit Regression Suite', () => {
         ack,
       ),
     );
-    // Room doesn't allow late join, so inspect socket grant by creating a fresh room with bots
     expect(joinedAfterBrute.ok).toBe(false);
     const bruteCreate = await emitWithAck<SessionJoinResult>((ack) =>
       bruteRight.emit('room:create', { playerName: 'BruteHost', avatar: 'fox' }, ack),
@@ -1231,11 +1159,19 @@ describe('Server Audit Regression Suite', () => {
   });
 
   it('S11/D3/D4: rotates reconnectToken, clears userId on signed-out reattach, and reattaches duplicate verified userId', async () => {
+    const clock = new ManualClock();
     const persisted: PersistCompletedGameInput[] = [];
     const server = trackServer(
       createServer({
-        config: { port: 0, botAiEnabled: false, cardRevealDelayMs: 20 },
-        botDelayMs: { min: 10, max: 20 },
+        clock,
+        config: {
+          port: 0,
+          cardRevealDelayMs: 20,
+          bots: {
+            delays: { min: 10, max: 20 },
+            ai: { enabled: false, anthropicApiKey: undefined, geminiApiKey: undefined },
+          },
+        },
         verifyAccessToken: async (tok) => (tok === JWT_A ? UUID_A : undefined),
         persistence: {
           isEnabled: () => true,
@@ -1247,7 +1183,6 @@ describe('Server Audit Regression Suite', () => {
     );
     const { url } = await server.start(0);
 
-    // D4: Signed-in user joins on tab 1, then joins same room on tab 2 WITHOUT reconnectToken -> reattaches!
     const tab1 = await open(url, { auth: { accessToken: JWT_A } });
     const created = await emitWithAck<SessionJoinResult>((ack) =>
       tab1.emit(
@@ -1282,7 +1217,6 @@ describe('Server Audit Regression Suite', () => {
     expect((await tab2SessionEvent).reconnectToken).toBe(tab2Join.data.reconnectToken);
     expect((await tab1Superseded).code).toBe('SESSION_SUPERSEDED');
 
-    // Old token tok1 must NO LONGER work to reattach after rotation
     const staleTab = await open(url);
     const staleJoin = await emitWithAck<SessionJoinResult>((ack) =>
       staleTab.emit(
@@ -1298,16 +1232,14 @@ describe('Server Audit Regression Suite', () => {
     );
     expect(staleJoin.ok).toBe(true);
     if (staleJoin.ok) {
-      // Joined as a brand new lobby seat, NOT the original playerId!
       expect(staleJoin.data.playerId).not.toBe(created.data.playerId);
       await emitWithAck<void>((ack) => staleTab.emit('room:leave', ack));
     }
 
-    // S11/D3: Reattach WITHOUT accessToken (signed out) clears session.userId before persistence!
     await emitWithAck<void>((ack) => tab2.emit('host:add_bot', ack));
     await emitWithAck<void>((ack) => tab2.emit('host:add_bot', ack));
 
-    const guestTab = await open(url); // no accessToken!
+    const guestTab = await open(url);
     const guestReattach = await emitWithAck<SessionJoinResult>((ack) =>
       guestTab.emit(
         'room:join',
@@ -1331,6 +1263,9 @@ describe('Server Audit Regression Suite', () => {
     await emitWithAck<void>((ack) =>
       guestTab.emit('game:submit_clue', { cardId: clueSt.myHand[0]!, clue: 'Sign out check' }, ack),
     );
+    await clock.advance(30);
+    await clock.advance(30);
+    await clock.advance(30);
     await pRes;
     const pEnd = waitForState(guestTab, (st) => st.phase === 'GAME_RESULTS');
     await emitWithAck<void>((ack) => guestTab.emit('game:next_round', ack));
@@ -1341,42 +1276,24 @@ describe('Server Audit Regression Suite', () => {
   });
 
   it('B6: skips AI when remaining time before bot deadline <= 100ms, and passes bounded timeoutMs otherwise', async () => {
-    let parseCalls = 0;
-    const mockClient: BotAnthropicClient = {
-      messages: {
-        parse: async (params) => {
-          parseCalls += 1;
-          const content = String(params.messages[0]?.content ?? '');
-          const matches = [...content.matchAll(/- (\d+):/g)].map((m) => m[1]!);
-          if (content.includes('CHOOSE DECOY')) {
-            return { stop_reason: 'end_turn', parsed_output: { cardIds: matches.slice(0, 2) } };
-          }
-          if (content.includes('VOTE FOR')) {
-            return { stop_reason: 'end_turn', parsed_output: { cardId: matches[0]! } };
-          }
-          return { stop_reason: 'end_turn', parsed_output: { cardId: matches[0]!, clue: 'B6 clue' } };
-        },
-      },
-    };
+    const clock1 = new ManualClock();
+    const tightMock = createMockBotProvider();
 
-    const tempSrv = createServer({ config: { port: 0, botAiEnabled: false } });
-    const catalog = buildDescriptions(tempSrv.cards.map((c) => c.id));
-    await tempSrv.stop();
-
-    // Case 1: remaining <= 100ms (turnTimeoutSeconds=15, botDeadlineBufferMs=14_950 -> cutoff=50ms)
+    // Case 1: remaining <= 100ms (turnTimeoutSeconds=15, deadlineBufferMs=14_950 -> remaining=50ms)
     const tightSrv = trackServer(
       createServer({
+        clock: clock1,
         config: {
           port: 0,
           cardRevealDelayMs: 500,
-          botDeadlineBufferMs: 14_950,
-          botAiEnabled: true,
-          anthropicApiKey: undefined,
-          geminiApiKey: undefined,
+          bots: {
+            delays: { min: 10, max: 20 },
+            deadlineBufferMs: 14_950,
+            ai: { enabled: true, anthropicApiKey: undefined, geminiApiKey: undefined },
+          },
         },
-        botDelayMs: { min: 10, max: 20 },
         cardDescriptions: catalog,
-        anthropicClient: mockClient,
+        botProvider: tightMock.provider,
       }),
     );
     const { url: tightUrl } = await tightSrv.start(0);
@@ -1398,27 +1315,34 @@ describe('Server Audit Regression Suite', () => {
     await emitWithAck<void>((ack) =>
       h1.emit('game:submit_clue', { cardId: c1.myHand[0]!, clue: 'No time for AI' }, ack),
     );
+    await clock1.advance(50);
     await pReveal1;
-    expect(parseCalls).toBe(0);
+    expect(tightMock.calls).toHaveLength(0);
 
-    // Case 2: remaining > 100ms -> passes timeoutMs = min(botAiTimeoutMs, remaining)
+    // Case 2: remaining > 100ms -> passes bounded timeoutMs = min(botAiTimeoutMs, remaining) to provider.
+    const clock2 = new ManualClock();
+    const boundedMock = createMockBotProvider();
     const boundedSrv = trackServer(
       createServer({
+        clock: clock2,
         config: {
           port: 0,
           cardRevealDelayMs: 500,
-          botAiTimeoutMs: 25_000,
-          botDeadlineBufferMs: 10_000, // 15_000 - 10_000 = ~5_000ms (< 25_000ms)
-          botAiEnabled: true,
-          anthropicApiKey: undefined,
-          geminiApiKey: undefined,
+          bots: {
+            delays: { min: 10, max: 20 },
+            deadlineBufferMs: 10_000, // 15_000 - 10_000 = 5_000ms (< 25_000ms)
+            ai: {
+              enabled: true,
+              timeoutMs: 25_000,
+              anthropicApiKey: undefined,
+              geminiApiKey: undefined,
+            },
+          },
         },
-        botDelayMs: { min: 10, max: 20 },
         cardDescriptions: catalog,
-        anthropicClient: mockClient,
+        botProvider: boundedMock.provider,
       }),
     );
-    const chooseDecoysSpy = vi.spyOn(boundedSrv.botBrain, 'chooseDecoys');
     const { url: boundedUrl } = await boundedSrv.start(0);
     const h2 = await open(boundedUrl);
     await emitWithAck<SessionJoinResult>((ack) =>
@@ -1438,26 +1362,40 @@ describe('Server Audit Regression Suite', () => {
     await emitWithAck<void>((ack) =>
       h2.emit('game:submit_clue', { cardId: c2.myHand[0]!, clue: 'Bounded timeout' }, ack),
     );
+    await clock2.advance(50);
     await pReveal2;
 
-    expect(chooseDecoysSpy).toHaveBeenCalledTimes(2);
-    for (const [arg] of chooseDecoysSpy.mock.calls) {
-      expect(arg.timeoutMs).toBeGreaterThan(100);
-      expect(arg.timeoutMs).toBeLessThanOrEqual(5_050);
+    expect(boundedMock.calls).toHaveLength(2);
+    for (const call of boundedMock.calls) {
+      expect(call.timeoutMs).toBeGreaterThan(100);
+      expect(call.timeoutMs).toBeLessThanOrEqual(5_000);
     }
   });
 
   it('L2/L3/D11: reports unexpected errors via captureServerException, persists NOT_ENOUGH_PLAYERS only when >= 1 round completed, and emits SERVER_RESTARTING + drains persistence on stop', async () => {
+    const clock = new ManualClock();
     const persisted: PersistCompletedGameInput[] = [];
     let releasePersist: (() => void) | null = null;
     let persistResolved = false;
+    let failNextPersist = true;
 
     const server = createServer({
-      config: { port: 0, botAiEnabled: false, cardRevealDelayMs: 20 },
-      botDelayMs: { min: 10, max: 20 },
+      clock,
+      config: {
+        port: 0,
+        cardRevealDelayMs: 20,
+        bots: {
+          delays: { min: 10, max: 20 },
+          ai: { enabled: false, anthropicApiKey: undefined, geminiApiKey: undefined },
+        },
+      },
       persistence: {
         isEnabled: () => true,
         persistCompletedGame: async (input) => {
+          if (failNextPersist) {
+            failNextPersist = false;
+            throw new Error('synthetic persistence boom');
+          }
           persisted.push(input);
           if (releasePersist === null && input.state.roundHistory.length >= 1) {
             await new Promise<void>((resolve) => {
@@ -1472,11 +1410,10 @@ describe('Server Audit Regression Suite', () => {
     });
     const { url } = await server.start(0);
 
-    // L2: Unexpected error inside botBrain invokes captureServerException
     const captureSpy = vi.spyOn(sentryModule, 'captureServerException');
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    // D11 part 1: Leave in Round 1 (0 completed rounds) -> NOT_ENOUGH_PLAYERS, MUST NOT persist
+    // D11 part 1: Leave in Round 1 (0 completed rounds) -> NOT_ENOUGH_PLAYERS, MUST NOT persist.
     const [a1, b1, c1] = await Promise.all([open(url), open(url), open(url)]);
     const r1 = await emitWithAck<SessionJoinResult>((ack) =>
       a1.emit('room:create', { playerName: 'A1', avatar: 'fox' }, ack),
@@ -1495,14 +1432,12 @@ describe('Server Audit Regression Suite', () => {
     const end0 = await pEnd0;
     expect(end0.gameEndReason).toBe('NOT_ENOUGH_PLAYERS');
     expect(persisted).toHaveLength(0);
+    expect(captureSpy).not.toHaveBeenCalled();
 
-    // Trigger an L2 unexpected error via chooseDecoys throwing synchronously in a bot room
-    const chooseDecoysRejectSpy = vi
-      .spyOn(server.botBrain, 'chooseDecoys')
-      .mockRejectedValueOnce(new Error('synthetic boom'));
+    // L2: Unexpected persistence rejection invokes captureServerException without crashing the room.
     const sErr = await open(url);
     await emitWithAck<SessionJoinResult>((ack) =>
-      sErr.emit('room:create', { playerName: 'ErrHost', avatar: 'fox', settings: { maxPlayers: 3 } }, ack),
+      sErr.emit('room:create', { playerName: 'ErrHost', avatar: 'fox', settings: { maxPlayers: 3, maxRounds: 1 } }, ack),
     );
     await emitWithAck<void>((ack) => sErr.emit('host:add_bot', ack));
     await emitWithAck<void>((ack) => sErr.emit('host:add_bot', ack));
@@ -1513,14 +1448,18 @@ describe('Server Audit Regression Suite', () => {
     await emitWithAck<void>((ack) =>
       sErr.emit('game:submit_clue', { cardId: errClue.myHand[0]!, clue: 'Trigger catch' }, ack),
     );
+    await clock.advance(30);
+    await clock.advance(30);
+    await clock.advance(30);
     await pErrRes;
+    const pErrEnd = waitForState(sErr, (st) => st.phase === 'GAME_RESULTS');
+    await emitWithAck<void>((ack) => sErr.emit('game:next_round', ack));
+    await pErrEnd;
+    await clock.flushMicrotasks();
     expect(captureSpy).toHaveBeenCalled();
-    chooseDecoysRejectSpy.mockRestore();
     errorSpy.mockRestore();
 
-    // D11 part 2 + L3: Complete 1 round in a 3-human room, advance to Round 2, then player 3 leaves ->
-    // NOT_ENOUGH_PLAYERS with roundHistory.length === 1 -> DOES persist, and server.stop() emits
-    // SERVER_RESTARTING + awaits the in-flight persistence promise!
+    // D11 part 2 + L3: Complete 1 round, advance to Round 2, player leaves -> persists & drains on stop.
     const [a2, b2, c2] = await Promise.all([open(url), open(url), open(url)]);
     const r2 = await emitWithAck<SessionJoinResult>((ack) =>
       a2.emit('room:create', { playerName: 'A2', avatar: 'fox', settings: { maxRounds: 5 } }, ack),
@@ -1553,6 +1492,7 @@ describe('Server Audit Regression Suite', () => {
     );
     const subStates = await Promise.all(subPs);
 
+    const revealP = waitForState(a2, (st) => st.phase === 'CARD_REVEAL');
     const votePs = nonT.map((i) => waitForState(socks2[i]!, (st) => st.phase === 'VOTING'));
     for (let k = 0; k < nonT.length; k += 1) {
       await emitWithAck<void>((ack) =>
@@ -1563,6 +1503,8 @@ describe('Server Audit Regression Suite', () => {
         ),
       );
     }
+    await revealP;
+    await clock.advance(30);
     const voteStates = await Promise.all(votePs);
 
     const resP = waitForState(a2, (st) => st.phase === 'ROUND_RESULTS');
@@ -1580,7 +1522,6 @@ describe('Server Audit Regression Suite', () => {
     await emitWithAck<void>((ack) => a2.emit('game:next_round', ack));
     await r2ClueP;
 
-    // Now c2 leaves mid-Round 2 -> NOT_ENOUGH_PLAYERS with 1 completed round -> starts in-flight persistence!
     const pEnd1 = waitForState(a2, (st) => st.phase === 'GAME_RESULTS');
     await emitWithAck<void>((ack) => c2.emit('room:leave', ack));
     const end1 = await pEnd1;
@@ -1588,7 +1529,6 @@ describe('Server Audit Regression Suite', () => {
     expect(persisted).toHaveLength(1);
     expect(persistResolved).toBe(false);
 
-    // L3: Graceful shutdown emits SERVER_RESTARTING and waits for in-flight persistence to settle!
     const restartingP = new Promise<{ code?: string }>((resolve) =>
       a2.once('room:error', resolve),
     );
@@ -1600,8 +1540,9 @@ describe('Server Audit Regression Suite', () => {
     const restartErr = await restartingP;
     expect(restartErr.code).toBe('SERVER_RESTARTING');
 
-    await sleep(60);
-    expect(stopFinished).toBe(false); // still awaiting in-flight persistence!
+    // Give stop()'s 25ms frame-flush timer a chance to proceed to drainPersistence, then verify it blocks.
+    await new Promise<void>((resolve) => setTimeout(resolve, 40));
+    expect(stopFinished).toBe(false);
 
     releasePersist!();
     await stopPromise;

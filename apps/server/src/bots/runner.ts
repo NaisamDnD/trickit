@@ -10,6 +10,7 @@ import {
   type RngFn,
 } from '@trickit/game-engine';
 import { computeStaggeredBotDelaysMs } from '../bots.js';
+import { systemClock, type ServerClock, type TimerHandle } from '../clock.js';
 import type { BotBrain } from './brain.js';
 import type { BotConfig, BotDecisionType } from './defaults.js';
 import type { BotClueChoice } from './heuristics/index.js';
@@ -28,7 +29,7 @@ function isBotActionPhase(phase: GamePhase): phase is BotActionPhase {
 
 interface PendingBotTask {
   abortController: AbortController;
-  delayTimer?: ReturnType<typeof setTimeout>;
+  delayTimer?: TimerHandle;
   state: 'pending' | 'settled' | 'cancelled';
 }
 
@@ -52,12 +53,12 @@ export interface BotRunnerOptions {
   brain: BotBrain;
   config: Pick<BotConfig, 'delays' | 'deadlineBufferMs'>;
   rooms: BotRunnerRoomAdapter;
+  clock?: ServerClock;
   rng?: RngFn;
   onError?: (err: unknown, message: string) => void;
 }
 
-/** Derives all clues used in the current match from completed round history plus any active clue. */
-export function collectUsedCluesSet(state: GameState): Set<string> {
+export function collectUsedClues(state: GameState): string[] {
   const used = new Set<string>();
   for (const round of state.roundHistory) {
     if (round.clue) {
@@ -67,11 +68,7 @@ export function collectUsedCluesSet(state: GameState): Set<string> {
   if (state.clue) {
     used.add(state.clue);
   }
-  return used;
-}
-
-export function collectUsedClues(state: GameState): string[] {
-  return [...collectUsedCluesSet(state)];
+  return [...used];
 }
 
 function getPendingBotIds(state: GameState, phase: BotActionPhase): string[] {
@@ -94,6 +91,7 @@ export class BotRunner {
   private readonly brain: BotBrain;
   private readonly config: Pick<BotConfig, 'delays' | 'deadlineBufferMs'>;
   private readonly rooms: BotRunnerRoomAdapter;
+  private readonly clock: ServerClock;
   private readonly rng: RngFn;
   private readonly onError: (err: unknown, message: string) => void;
   private readonly schedulesByRoom = new Map<string, RoomBotSchedule>();
@@ -102,6 +100,7 @@ export class BotRunner {
     this.brain = options.brain;
     this.config = options.config;
     this.rooms = options.rooms;
+    this.clock = options.clock ?? systemClock;
     this.rng = options.rng ?? defaultRng;
     this.onError =
       options.onError ??
@@ -143,7 +142,7 @@ export class BotRunner {
       return;
     }
 
-    const now = Date.now();
+    const now = this.clock.now();
     const deadlineAt =
       state.phaseDeadlineAt !== null
         ? Math.max(now, state.phaseDeadlineAt - this.config.deadlineBufferMs)
@@ -197,7 +196,7 @@ export class BotRunner {
   private cancelTask(task: PendingBotTask): void {
     task.state = 'cancelled';
     if (task.delayTimer) {
-      clearTimeout(task.delayTimer);
+      this.clock.clearTimeout(task.delayTimer);
       task.delayTimer = undefined;
     }
     if (!task.abortController.signal.aborted) {
@@ -258,13 +257,13 @@ export class BotRunner {
       }
       task.state = 'settled';
       if (task.delayTimer) {
-        clearTimeout(task.delayTimer);
+        this.clock.clearTimeout(task.delayTimer);
         task.delayTimer = undefined;
       }
       this.applyDecision(roomId, botId, expectedRound, expectedPhase, decision);
     };
 
-    task.delayTimer = setTimeout(() => {
+    task.delayTimer = this.clock.setTimeout(() => {
       task.delayTimer = undefined;
       if (task.state !== 'pending') {
         return;
@@ -304,61 +303,15 @@ export class BotRunner {
       return { phase: 'VOTING', cardId };
     };
 
-    const computeFallbackPayload = (): BotDecisionPayload => {
-      if (expectedPhase === 'CLUE_SUBMISSION') {
-        return {
-          phase: 'CLUE_SUBMISSION',
-          choice: this.brain.fallback('clue', {
-            hand: handSnapshot,
-            usedClues: usedCluesSnapshot,
-            difficulty,
-          }),
-        };
+    void runDecision().then((decision) => {
+      if (task.state !== 'pending') {
+        return;
       }
-      if (expectedPhase === 'CARD_SUBMISSION') {
-        return {
-          phase: 'CARD_SUBMISSION',
-          cardIds: this.brain.fallback('decoy', {
-            hand: handSnapshot,
-            clue: clueSnapshot,
-            count: requiredCount,
-            difficulty,
-          }),
-        };
+      pendingDecision = decision;
+      if (delayElapsed || (deadlineAt !== null && this.clock.now() >= deadlineAt)) {
+        commit(decision);
       }
-      return {
-        phase: 'VOTING',
-        cardId: this.brain.fallback('vote', {
-          candidates: eligibleCardIds,
-          clue: clueSnapshot,
-          difficulty,
-        }),
-      };
-    };
-
-    void runDecision()
-      .then((decision) => {
-        if (task.state !== 'pending') {
-          return;
-        }
-        pendingDecision = decision;
-        if (delayElapsed || (deadlineAt !== null && Date.now() >= deadlineAt)) {
-          commit(decision);
-        }
-      })
-      .catch((err) => {
-        if (task.state !== 'pending') {
-          return;
-        }
-        this.onError(
-          err,
-          `[room-manager] Bot brain error (room=${roomId}, bot=${botId}, phase=${expectedPhase}, round=${expectedRound}):`,
-        );
-        pendingDecision = computeFallbackPayload();
-        if (delayElapsed || (deadlineAt !== null && Date.now() >= deadlineAt)) {
-          commit(pendingDecision);
-        }
-      });
+    });
   }
 
   private applyDecision(
@@ -386,12 +339,13 @@ export class BotRunner {
     }
 
     try {
+      const now = this.clock.now();
       let nextState: GameState;
       if (decision.phase === 'CLUE_SUBMISSION') {
         if (state.storytellerId !== botId || state.clue !== null || bot.hand.length === 0) {
           return;
         }
-        nextState = submitClue(state, botId, decision.choice.cardId, decision.choice.clue);
+        nextState = submitClue(state, botId, decision.choice.cardId, decision.choice.clue, { now });
       } else if (decision.phase === 'CARD_SUBMISSION') {
         if (state.storytellerId === botId || Boolean(state.submissions[botId])) {
           return;
@@ -400,7 +354,7 @@ export class BotRunner {
         if (bot.hand.length < required) {
           return;
         }
-        nextState = submitCards(state, botId, decision.cardIds, { autoAdvanceReveal: false });
+        nextState = submitCards(state, botId, decision.cardIds, { autoAdvanceReveal: false, now });
       } else {
         if (state.storytellerId === botId || Boolean(state.votes[botId])) {
           return;
@@ -418,7 +372,7 @@ export class BotRunner {
     } catch (err) {
       this.onError(
         err,
-        `[room-manager] Bot action failed (room=${roomId}, bot=${botId}, phase=${expectedPhase}, round=${expectedRound}):`,
+        `[bot-runner] Bot action failed (room=${roomId}, bot=${botId}, phase=${expectedPhase}, round=${expectedRound}):`,
       );
     }
   }
