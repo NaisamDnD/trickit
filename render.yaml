@@ -12,6 +12,20 @@ services:
     region: oregon
     branch: main
     autoDeploy: true
+    # Rooms live in memory, so every deploy ends running games: only redeploy when the server's inputs change.
+    buildFilter:
+      paths:
+        - apps/server/**
+        - packages/**
+        - assets/cards/**
+        - package.json
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
+        - tsconfig.base.json
+        - render.yaml
+      ignoredPaths:
+        - "**/*.test.ts"
+        - apps/server/src/test-helpers.ts
     buildCommand: >-
       npm install -g pnpm@12.25.1 &&
       pnpm install --prod=false --frozen-lockfile &&
