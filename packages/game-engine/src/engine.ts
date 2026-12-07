@@ -154,6 +154,11 @@ export function shuffleArray<T>(items: readonly T[], rng: RngFn = defaultRng): T
   return copy;
 }
 
+export function pickRandom<T>(items: readonly T[], rng: RngFn = defaultRng): T {
+  const index = Math.min(items.length - 1, Math.floor(rng() * items.length));
+  return items[index]!;
+}
+
 export function getHandSize(playerCount: number): number {
   if (playerCount < MIN_PLAYERS || playerCount > MAX_PLAYERS) {
     throw new GameError(

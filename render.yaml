@@ -65,10 +65,11 @@ services:
         sync: false
       - key: BML_MODE
         value: sandbox
-      - key: ANTHROPIC_API_KEY
-        sync: false
-      # Free alternative: a Google AI Studio key (used when ANTHROPIC_API_KEY is unset)
+      # Preferred when set (free Google AI Studio key); takes precedence over ANTHROPIC_API_KEY
       - key: GEMINI_API_KEY
+        sync: false
+      # Used when GEMINI_API_KEY is unset
+      - key: ANTHROPIC_API_KEY
         sync: false
       - key: GEMINI_MODEL
         value: gemini-3.8-flash
@@ -80,6 +81,10 @@ services:
         value: "25000"
       - key: BOT_AI_MAX_CALLS_PER_ROOM
         value: "300"
+      - key: BOT_AI_MAX_CALLS_PER_HOUR
+        value: "600"
+      - key: BOT_AI_MAX_CONCURRENT
+        value: "3"
       - key: BOT_DEADLINE_BUFFER_MS
         value: "5000"
       # Optional global bot delay overrides (omit to preserve per-phase defaults):

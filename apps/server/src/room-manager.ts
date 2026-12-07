@@ -33,10 +33,8 @@ import {
   beginVoting,
   castVote,
   createGameState,
-  getActivePlayers,
   getPlayerView,
   getPublicRoomSummary,
-  getRequiredSubmissions,
   handleTimeoutAction,
   kickPlayer,
   nextRound,
@@ -52,13 +50,9 @@ import {
   updateRoomSettings,
   type GameState,
 } from '@trickit/game-engine';
-import type { BotBrain, BotDecisionType } from './bot-brain.js';
-import {
-  computeStaggeredBotDelaysMs,
-  pickBotName,
-  pickPreferredBotAvatar,
-  pickRandomItem,
-} from './bots.js';
+import type { BotBrain } from './bot-brain.js';
+import { pickBotName, pickPreferredBotAvatar } from './bots.js';
+import { BotRunner, collectUsedCluesSet } from './bots/runner.js';
 import type { ServerConfig } from './config.js';
 import {
   RATE_LIMIT_RULES,
@@ -72,7 +66,6 @@ import { isValidUuid, type GamePersistence } from './supabase.js';
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROOM_CODE_LENGTH = 6;
-const MIN_BOT_AI_REMAINING_MS = 100;
 const REDACTED_ROOM_CODE = '[REDACTED]';
 
 export type TypedIO = Server<ClientToServerEvents, ServerToClientEvents, never, SocketData>;
@@ -94,19 +87,6 @@ interface ManagedPlayerSession {
   graceExpired: boolean;
 }
 
-interface PendingBotTask {
-  abortController: AbortController;
-  delayTimer?: ReturnType<typeof setTimeout>;
-  deadlineTimer?: ReturnType<typeof setTimeout>;
-  cancelled: boolean;
-  settled: boolean;
-}
-
-type BotDecisionPayload =
-  | { phase: 'CLUE_SUBMISSION'; cardId: string; clue: string }
-  | { phase: 'CARD_SUBMISSION'; cardIds: string[] }
-  | { phase: 'VOTING'; cardId: string };
-
 interface ManagedRoom {
   state: GameState;
   creatorIp: string;
@@ -118,9 +98,7 @@ interface ManagedRoom {
   revealTimer?: ReturnType<typeof setTimeout>;
   turnTimer?: ReturnType<typeof setTimeout>;
   turnTimerKey: string | null;
-  botTasks: Map<string, PendingBotTask>;
-  botTimerPhaseKey: string | null;
-  usedClues: Set<string>;
+  readonly usedClues: Set<string>;
   gamePersisted: boolean;
 }
 
@@ -231,6 +209,7 @@ export class RoomManager {
   private readonly persistence: GamePersistence;
   private readonly rateLimiter: SlidingWindowRateLimiter;
   private readonly botBrain: BotBrain;
+  private readonly botRunner: BotRunner;
 
   private readonly roomsById = new Map<string, ManagedRoom>();
   private readonly roomIdByCode = new Map<string, string>();
@@ -248,6 +227,35 @@ export class RoomManager {
     this.persistence = options.persistence;
     this.rateLimiter = options.rateLimiter ?? new SlidingWindowRateLimiter();
     this.botBrain = options.botBrain;
+    this.botRunner = new BotRunner({
+      brain: this.botBrain,
+      config: this.config.bots,
+      rooms: {
+        getState: (roomId) => this.roomsById.get(roomId)?.state,
+        hasConnectedHuman: (roomId) => {
+          const room = this.roomsById.get(roomId);
+          return room ? this.hasConnectedHumanPlayers(room) : false;
+        },
+        applyState: (roomId, nextState, expectedPhase) => {
+          const liveRoom = this.roomsById.get(roomId);
+          if (!liveRoom) {
+            return;
+          }
+          liveRoom.state = nextState;
+          if (this.hasConnectedHumanPlayers(liveRoom)) {
+            this.touchRoom(liveRoom);
+          }
+          if (liveRoom.state.phase !== expectedPhase) {
+            this.schedulePhaseTimers(liveRoom);
+          }
+          this.broadcastRoomState(liveRoom);
+        },
+      },
+      onError: (err, message) => {
+        captureServerException(err);
+        console.error(message, err);
+      },
+    });
 
     this.cleanupTimer = setInterval(() => {
       try {
@@ -474,9 +482,6 @@ export class RoomManager {
         const parsed = parsePayload(submitClueSchema, payload);
         return (room, playerId) => {
           room.state = submitClue(room.state, playerId, parsed.cardId, parsed.clue);
-          if (room.state.clue) {
-            room.usedClues.add(room.state.clue);
-          }
           this.touchRoom(room);
           this.schedulePhaseTimers(room);
           this.broadcastRoomState(room);
@@ -542,7 +547,6 @@ export class RoomManager {
           this.pruneExpiredGhosts(room);
           room.state = playAgain(room.state, playerId, this.deckCardIds);
           room.gamePersisted = false;
-          room.usedClues.clear();
           this.botBrain.clearRoom(room.state.roomId);
           this.clearRoomPhaseTimers(room);
           this.ensureConnectedHost(room);
@@ -638,9 +642,9 @@ export class RoomManager {
         playersById: new Map([[playerId, session]]),
         tokenToPlayerId: new Map([[reconnectToken, playerId]]),
         turnTimerKey: null,
-        botTasks: new Map(),
-        botTimerPhaseKey: null,
-        usedClues: new Set(),
+        get usedClues(): Set<string> {
+          return collectUsedCluesSet(this.state);
+        },
         gamePersisted: false,
       };
 
@@ -1549,9 +1553,6 @@ export class RoomManager {
             liveRoom.state = handleTimeoutAction(liveRoom.state, {
               autoAdvanceReveal: false,
             });
-            if (liveRoom.state.clue) {
-              liveRoom.usedClues.add(liveRoom.state.clue);
-            }
             if (liveRoom.state.phase !== prevPhase) {
               if (this.hasConnectedHumanPlayers(liveRoom)) {
                 this.touchRoom(liveRoom);
@@ -1573,461 +1574,8 @@ export class RoomManager {
     this.syncBotTimers(room);
   }
 
-  private collectUsedClues(room: ManagedRoom): string[] {
-    const merged = new Set<string>(room.usedClues);
-    for (const round of room.state.roundHistory) {
-      if (round.clue) {
-        merged.add(round.clue);
-      }
-    }
-    return [...merged];
-  }
-
-  private getBotDelayRange(phase: GamePhase): { min: number; max: number } {
-    if (phase === 'CLUE_SUBMISSION') {
-      return {
-        min: this.config.botClueDelayMinMs,
-        max: this.config.botClueDelayMaxMs,
-      };
-    }
-    if (phase === 'CARD_SUBMISSION') {
-      return {
-        min: this.config.botDecoyDelayMinMs,
-        max: this.config.botDecoyDelayMaxMs,
-      };
-    }
-    return {
-      min: this.config.botVoteDelayMinMs,
-      max: this.config.botVoteDelayMaxMs,
-    };
-  }
-
   private syncBotTimers(room: ManagedRoom): void {
-    const { phase, roundNumber } = room.state;
-    const isBotActionPhase =
-      phase === 'CLUE_SUBMISSION' ||
-      phase === 'CARD_SUBMISSION' ||
-      phase === 'VOTING';
-
-    if (!isBotActionPhase || !this.hasConnectedHumanPlayers(room)) {
-      this.clearBotTimers(room);
-      return;
-    }
-
-    const phaseKey = `${roundNumber}:${phase}`;
-    if (room.botTimerPhaseKey !== phaseKey) {
-      this.clearBotTimers(room);
-      room.botTimerPhaseKey = phaseKey;
-    }
-
-    const activePlayers = getActivePlayers(room.state);
-    const pendingBotIds: string[] = [];
-
-    if (phase === 'CLUE_SUBMISSION') {
-      const storyteller = activePlayers.find(
-        (p) => p.id === room.state.storytellerId && p.isBot,
-      );
-      if (storyteller && storyteller.hand.length > 0 && room.state.clue === null) {
-        pendingBotIds.push(storyteller.id);
-      }
-    } else if (phase === 'CARD_SUBMISSION') {
-      for (const player of activePlayers) {
-        if (
-          player.isBot &&
-          player.id !== room.state.storytellerId &&
-          !room.state.submissions[player.id]
-        ) {
-          pendingBotIds.push(player.id);
-        }
-      }
-    } else if (phase === 'VOTING') {
-      for (const player of activePlayers) {
-        if (
-          player.isBot &&
-          player.id !== room.state.storytellerId &&
-          !room.state.votes[player.id]
-        ) {
-          pendingBotIds.push(player.id);
-        }
-      }
-    }
-
-    const pendingSet = new Set(pendingBotIds);
-    for (const scheduledBotId of [...room.botTasks.keys()]) {
-      if (!pendingSet.has(scheduledBotId)) {
-        this.clearSingleBotTimer(room, scheduledBotId);
-      }
-    }
-
-    const unscheduledBotIds = pendingBotIds.filter((botId) => !room.botTasks.has(botId));
-    if (unscheduledBotIds.length === 0) {
-      return;
-    }
-
-    const now = Date.now();
-    let deadlineCutoffMs: number | null = null;
-    if (room.state.phaseDeadlineAt !== null) {
-      deadlineCutoffMs = Math.max(
-        0,
-        room.state.phaseDeadlineAt - now - this.config.botDeadlineBufferMs,
-      );
-    }
-
-    const delayRange = this.getBotDelayRange(phase);
-    const delays = computeStaggeredBotDelaysMs(
-      unscheduledBotIds.length,
-      delayRange.min,
-      delayRange.max,
-      deadlineCutoffMs,
-    );
-
-    for (let i = 0; i < unscheduledBotIds.length; i += 1) {
-      const botId = unscheduledBotIds[i]!;
-      const chosenDelayMs = delays[i]!;
-      this.startBotTask(room, botId, roundNumber, phase, chosenDelayMs, deadlineCutoffMs);
-    }
-  }
-
-  private startBotTask(
-    room: ManagedRoom,
-    botId: string,
-    expectedRound: number,
-    expectedPhase: 'CLUE_SUBMISSION' | 'CARD_SUBMISSION' | 'VOTING',
-    chosenDelayMs: number,
-    deadlineCutoffMs: number | null,
-  ): void {
-    const activePlayers = getActivePlayers(room.state);
-    const bot = activePlayers.find((p) => p.id === botId && p.isBot);
-    if (!bot) {
-      return;
-    }
-
-    const roomId = room.state.roomId;
-    const difficulty = room.state.settings.botDifficulty;
-    const usedCluesSnapshot = this.collectUsedClues(room);
-    const handSnapshot = [...bot.hand];
-    const clueSnapshot = room.state.clue ?? '';
-    const requiredCount =
-      expectedPhase === 'CARD_SUBMISSION'
-        ? getRequiredSubmissions(activePlayers.length, false)
-        : 0;
-    const eligibleCardIds =
-      expectedPhase === 'VOTING'
-        ? room.state.revealedSubmissions
-            .filter((sub) => sub.ownerId !== botId)
-            .map((sub) => sub.cardId)
-        : [];
-
-    if (expectedPhase === 'CLUE_SUBMISSION' && handSnapshot.length === 0) {
-      return;
-    }
-    if (expectedPhase === 'CARD_SUBMISSION' && handSnapshot.length < requiredCount) {
-      return;
-    }
-    if (expectedPhase === 'VOTING' && eligibleCardIds.length === 0) {
-      return;
-    }
-
-    const decisionType: BotDecisionType =
-      expectedPhase === 'CLUE_SUBMISSION'
-        ? 'clue'
-        : expectedPhase === 'CARD_SUBMISSION'
-          ? 'decoy'
-          : 'vote';
-
-    const task: PendingBotTask = {
-      abortController: new AbortController(),
-      cancelled: false,
-      settled: false,
-    };
-    room.botTasks.set(botId, task);
-
-    let delayElapsed = false;
-    let pendingDecision: BotDecisionPayload | null = null;
-    const startedAt = Date.now();
-
-    const clearTaskTimers = () => {
-      if (task.delayTimer) {
-        clearTimeout(task.delayTimer);
-        task.delayTimer = undefined;
-      }
-      if (task.deadlineTimer) {
-        clearTimeout(task.deadlineTimer);
-        task.deadlineTimer = undefined;
-      }
-    };
-
-    const computeSyncFallback = (): BotDecisionPayload => {
-      if (expectedPhase === 'CLUE_SUBMISSION') {
-        const choice = this.botBrain.chooseClueFallback(handSnapshot, usedCluesSnapshot, difficulty);
-        return { phase: 'CLUE_SUBMISSION', cardId: choice.cardId, clue: choice.clue };
-      }
-      if (expectedPhase === 'CARD_SUBMISSION') {
-        const cardIds = this.botBrain.chooseDecoysFallback(
-          handSnapshot,
-          clueSnapshot,
-          requiredCount,
-          difficulty,
-        );
-        return { phase: 'CARD_SUBMISSION', cardIds };
-      }
-      const cardId = this.botBrain.chooseVoteFallback(eligibleCardIds, clueSnapshot, difficulty);
-      return { phase: 'VOTING', cardId };
-    };
-
-    const commit = (decision: BotDecisionPayload) => {
-      if (task.cancelled || task.settled) {
-        return;
-      }
-      task.settled = true;
-      clearTaskTimers();
-      this.applyBotDecision(roomId, botId, expectedRound, expectedPhase, decision);
-    };
-
-    // If too little time remains before the bot deadline, skip AI and commit the sync fallback.
-    if (deadlineCutoffMs !== null && deadlineCutoffMs <= MIN_BOT_AI_REMAINING_MS) {
-      if (this.botBrain.isAiEnabled() && this.botBrain.hasDescriptions()) {
-        this.botBrain.logDecision(bot.name, decisionType, 0, 'fallback:deadline');
-      }
-      const fallbackDelayMs = Math.max(0, Math.min(chosenDelayMs, deadlineCutoffMs));
-      task.delayTimer = setTimeout(() => {
-        task.delayTimer = undefined;
-        commit(computeSyncFallback());
-      }, fallbackDelayMs);
-      task.delayTimer.unref();
-      return;
-    }
-
-    task.delayTimer = setTimeout(() => {
-      task.delayTimer = undefined;
-      if (task.cancelled || task.settled) {
-        return;
-      }
-      delayElapsed = true;
-      if (pendingDecision) {
-        commit(pendingDecision);
-      }
-    }, chosenDelayMs);
-    task.delayTimer.unref();
-
-    if (deadlineCutoffMs !== null) {
-      task.deadlineTimer = setTimeout(() => {
-        task.deadlineTimer = undefined;
-        if (task.cancelled || task.settled) {
-          return;
-        }
-        if (pendingDecision) {
-          commit(pendingDecision);
-          return;
-        }
-        // AI is still running near the phase deadline — abort AI and act immediately with heuristic
-        task.abortController.abort();
-        if (this.botBrain.isAiEnabled() && this.botBrain.hasDescriptions()) {
-          this.botBrain.logDecision(
-            bot.name,
-            decisionType,
-            Date.now() - startedAt,
-            'fallback:deadline',
-          );
-        }
-        commit(computeSyncFallback());
-      }, deadlineCutoffMs);
-      task.deadlineTimer.unref();
-    }
-
-    const aiTimeoutMs =
-      deadlineCutoffMs !== null
-        ? Math.min(this.config.botAiTimeoutMs, deadlineCutoffMs)
-        : this.config.botAiTimeoutMs;
-
-    const decisionPromise: Promise<BotDecisionPayload> = (async () => {
-      if (expectedPhase === 'CLUE_SUBMISSION') {
-        const choice = await this.botBrain.chooseClue({
-          hand: handSnapshot,
-          usedClues: usedCluesSnapshot,
-          difficulty,
-          botName: bot.name,
-          roomId,
-          signal: task.abortController.signal,
-          timeoutMs: aiTimeoutMs,
-        });
-        return { phase: 'CLUE_SUBMISSION', cardId: choice.cardId, clue: choice.clue };
-      }
-      if (expectedPhase === 'CARD_SUBMISSION') {
-        const cardIds = await this.botBrain.chooseDecoys({
-          hand: handSnapshot,
-          clue: clueSnapshot,
-          count: requiredCount,
-          usedClues: usedCluesSnapshot,
-          difficulty,
-          botName: bot.name,
-          roomId,
-          signal: task.abortController.signal,
-          timeoutMs: aiTimeoutMs,
-        });
-        return { phase: 'CARD_SUBMISSION', cardIds };
-      }
-      const cardId = await this.botBrain.chooseVote({
-        candidates: eligibleCardIds,
-        clue: clueSnapshot,
-        usedClues: usedCluesSnapshot,
-        difficulty,
-        botName: bot.name,
-        roomId,
-        signal: task.abortController.signal,
-        timeoutMs: aiTimeoutMs,
-      });
-      return { phase: 'VOTING', cardId };
-    })();
-
-    void decisionPromise
-      .then((decision) => {
-        if (task.cancelled || task.settled) {
-          return;
-        }
-        pendingDecision = decision;
-        if (delayElapsed) {
-          commit(decision);
-        }
-      })
-      .catch((err) => {
-        if (task.cancelled || task.settled) {
-          return;
-        }
-        captureServerException(err);
-        console.error(
-          `[room-manager] Bot brain error (room=${roomId}, bot=${botId}, phase=${expectedPhase}, round=${expectedRound}):`,
-          err,
-        );
-        pendingDecision = computeSyncFallback();
-        if (delayElapsed) {
-          commit(pendingDecision);
-        }
-      });
-  }
-
-  private applyBotDecision(
-    roomId: string,
-    botId: string,
-    expectedRound: number,
-    expectedPhase: GamePhase,
-    decision: BotDecisionPayload,
-  ): void {
-    const liveRoom = this.roomsById.get(roomId);
-    if (!liveRoom) {
-      return;
-    }
-
-    liveRoom.botTasks.delete(botId);
-
-    // Do not advance gameplay with bots while no human is connected.
-    if (!this.hasConnectedHumanPlayers(liveRoom)) {
-      return;
-    }
-
-    // Guard against stale timers after phase or round changes
-    if (
-      liveRoom.state.roundNumber !== expectedRound ||
-      liveRoom.state.phase !== expectedPhase
-    ) {
-      return;
-    }
-
-    const activePlayers = getActivePlayers(liveRoom.state);
-    const bot = activePlayers.find((p) => p.id === botId && p.isBot);
-    if (!bot) {
-      return;
-    }
-
-    try {
-      let acted = false;
-
-      if (expectedPhase === 'CLUE_SUBMISSION' && decision.phase === 'CLUE_SUBMISSION') {
-        if (
-          liveRoom.state.storytellerId !== botId ||
-          liveRoom.state.clue !== null ||
-          bot.hand.length === 0
-        ) {
-          return;
-        }
-        const safeChoice = bot.hand.includes(decision.cardId)
-          ? { cardId: decision.cardId, clue: decision.clue }
-          : this.botBrain.chooseClueFallback(
-              bot.hand,
-              this.collectUsedClues(liveRoom),
-              liveRoom.state.settings.botDifficulty,
-            );
-        liveRoom.state = submitClue(liveRoom.state, botId, safeChoice.cardId, safeChoice.clue);
-        if (liveRoom.state.clue) {
-          liveRoom.usedClues.add(liveRoom.state.clue);
-        }
-        acted = true;
-      } else if (expectedPhase === 'CARD_SUBMISSION' && decision.phase === 'CARD_SUBMISSION') {
-        if (
-          liveRoom.state.storytellerId === botId ||
-          Boolean(liveRoom.state.submissions[botId])
-        ) {
-          return;
-        }
-        const required = getRequiredSubmissions(activePlayers.length, false);
-        if (bot.hand.length < required) {
-          return;
-        }
-        const handSet = new Set(bot.hand);
-        const validCards =
-          decision.cardIds.length === required &&
-          new Set(decision.cardIds).size === required &&
-          decision.cardIds.every((id) => handSet.has(id));
-        const chosenCards = validCards
-          ? decision.cardIds
-          : this.botBrain.chooseDecoysFallback(
-              bot.hand,
-              liveRoom.state.clue ?? '',
-              required,
-              liveRoom.state.settings.botDifficulty,
-            );
-        liveRoom.state = submitCards(liveRoom.state, botId, chosenCards, {
-          autoAdvanceReveal: false,
-        });
-        acted = true;
-      } else if (expectedPhase === 'VOTING' && decision.phase === 'VOTING') {
-        if (
-          liveRoom.state.storytellerId === botId ||
-          Boolean(liveRoom.state.votes[botId])
-        ) {
-          return;
-        }
-        const eligibleSubmissions = liveRoom.state.revealedSubmissions.filter(
-          (sub) => sub.ownerId !== botId,
-        );
-        if (eligibleSubmissions.length === 0) {
-          return;
-        }
-        const chosenSubmission =
-          eligibleSubmissions.find((sub) => sub.cardId === decision.cardId) ??
-          pickRandomItem(eligibleSubmissions);
-        liveRoom.state = castVote(liveRoom.state, botId, chosenSubmission.submissionId);
-        acted = true;
-      }
-
-      if (!acted) {
-        return;
-      }
-
-      if (this.hasConnectedHumanPlayers(liveRoom)) {
-        this.touchRoom(liveRoom);
-      }
-      if (liveRoom.state.phase !== expectedPhase) {
-        this.schedulePhaseTimers(liveRoom);
-      }
-      this.broadcastRoomState(liveRoom);
-    } catch (err) {
-      captureServerException(err);
-      console.error(
-        `[room-manager] Bot action failed (room=${roomId}, bot=${botId}, phase=${expectedPhase}, round=${expectedRound}):`,
-        err,
-      );
-    }
+    this.botRunner.syncRoom(room.state.roomId);
   }
 
   private clearRevealTimer(room: ManagedRoom): void {
@@ -2050,35 +1598,12 @@ export class RoomManager {
     this.clearTurnTimer(room);
   }
 
-  private cancelBotTask(task: PendingBotTask): void {
-    task.cancelled = true;
-    if (task.delayTimer) {
-      clearTimeout(task.delayTimer);
-      task.delayTimer = undefined;
-    }
-    if (task.deadlineTimer) {
-      clearTimeout(task.deadlineTimer);
-      task.deadlineTimer = undefined;
-    }
-    if (!task.abortController.signal.aborted) {
-      task.abortController.abort();
-    }
-  }
-
   private clearSingleBotTimer(room: ManagedRoom, botId: string): void {
-    const task = room.botTasks.get(botId);
-    if (task) {
-      this.cancelBotTask(task);
-      room.botTasks.delete(botId);
-    }
+    this.botRunner.clearBot(room.state.roomId, botId);
   }
 
   private clearBotTimers(room: ManagedRoom): void {
-    for (const task of room.botTasks.values()) {
-      this.cancelBotTask(task);
-    }
-    room.botTasks.clear();
-    room.botTimerPhaseKey = null;
+    this.botRunner.clearRoom(room.state.roomId);
   }
 
   private clearRoomPhaseTimers(room: ManagedRoom): void {

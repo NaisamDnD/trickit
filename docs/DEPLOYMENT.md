@@ -116,13 +116,15 @@ Every variable below matches `.env.example`, `render.yaml`, and the actual `proc
 | `MAX_ACTIVE_ROOMS` | No | `200` | Maximum concurrent active rooms per server instance. |
 | `MAX_ACTIVE_ROOMS_PER_IP` | No | `5` | Maximum concurrent active rooms created per client IP. |
 | `MAX_CONCURRENT_SOCKETS_PER_IP` | No | `30` | Maximum concurrent Socket.IO connections per client IP. |
-| `ANTHROPIC_API_KEY` | Optional | — | Claude API key for AI bot brains. Takes precedence over `GEMINI_API_KEY` when set. |
-| `GEMINI_API_KEY` | Optional | — | Free Google AI Studio API key used for AI bots when `ANTHROPIC_API_KEY` is unset. |
+| `GEMINI_API_KEY` | Optional | — | Google AI Studio API key for AI bot brains. Preferred over `ANTHROPIC_API_KEY` when both are set. |
+| `ANTHROPIC_API_KEY` | Optional | — | Claude API key for AI bot brains (used when `GEMINI_API_KEY` is unset). |
 | `GEMINI_MODEL` | No | `gemini-3.8-flash` | Gemini model ID used when `GEMINI_API_KEY` is active. |
 | `BOT_AI_MODEL` | No | `claude-haiku-5-5` | Anthropic Claude model ID used when `ANTHROPIC_API_KEY` is active. |
 | `BOT_AI_ENABLED` | No | `true` | Set to `false` to disable LLM calls and run purely heuristic bots. |
 | `BOT_AI_TIMEOUT_MS` | No | `25000` | Per-call timeout (ms) for LLM bot decisions before falling back to heuristics. |
 | `BOT_AI_MAX_CALLS_PER_ROOM` | No | `300` | Per-room LLM call cap to bound API spend. |
+| `BOT_AI_MAX_CALLS_PER_HOUR` | No | `600` | Process-wide rolling hourly LLM call cap across all rooms. |
+| `BOT_AI_MAX_CONCURRENT` | No | `3` | Maximum concurrent in-flight LLM calls across all rooms. |
 | `BOT_DEADLINE_BUFFER_MS` | No | `5000` | Safety margin (ms) before turn deadline by which bots finish acting. |
 | `BOT_DELAY_MIN_MS` / `BOT_DELAY_MAX_MS` | Optional | *(per-phase defaults)* | Optional global bot thinking-delay overrides (ms). Leave unset in production to preserve tuned per-phase delays (clue 10–25s, decoy 6–15s, vote 5–12s). |
 | `SUPABASE_URL` | Optional | — | Supabase project URL (`https://<ref>.supabase.co`). |

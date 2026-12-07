@@ -1,7 +1,10 @@
-import { randomInt } from 'node:crypto';
-import { AVATAR_PRESETS, sanitizeText, type RoundSummary } from '@trickit/shared';
+import { AVATAR_PRESETS } from '@trickit/shared';
+import { defaultRng, pickRandom, shuffleArray, type RngFn } from '@trickit/game-engine';
+import { normalizeClueForDedup } from './bots/heuristics/text.js';
 
-export const BOT_NAMES = [
+export { normalizeClueForDedup };
+
+const BOT_NAMES = [
   'Bramble',
   'Wisp',
   'Thimble',
@@ -20,38 +23,7 @@ export const BOT_NAMES = [
   'Vespera',
 ] as const;
 
-export const BOT_CLUES = [
-  'A memory you almost forgot',
-  'Quiet before the storm',
-  'Follow the golden thread',
-  'Between two worlds',
-  'A secret hiding in plain sight',
-  'Midnight daydream',
-  'Where the road disappears',
-  'Too fragile to hold',
-  'An unexpected visitor',
-  'Echoes of childhood',
-  'The door left ajar',
-  'Floating above the noise',
-  'Lost in translation',
-  'A small spark in the dark',
-  'Waiting for the tide',
-  'Out of place, yet right at home',
-  'Wish upon a falling lantern',
-  'The calm after midnight',
-  'A map to nowhere',
-  'Borrowed wings',
-  'The clock that forgot to strike',
-  'Footprints in stardust',
-  'Letters never sent',
-  'A bridge made of whispers',
-] as const;
-
-export function pickRandomItem<T>(items: readonly T[]): T {
-  return items[randomInt(0, items.length)]!;
-}
-
-export function pickBotName(existingNames: Iterable<string>): string {
+export function pickBotName(existingNames: Iterable<string>, rng: RngFn = defaultRng): string {
   const taken = new Set<string>();
   for (const name of existingNames) {
     taken.add(name.trim().toLowerCase());
@@ -59,7 +31,7 @@ export function pickBotName(existingNames: Iterable<string>): string {
 
   const available = BOT_NAMES.filter((candidate) => !taken.has(candidate.toLowerCase()));
   if (available.length > 0) {
-    return pickRandomItem(available);
+    return pickRandom(available, rng);
   }
 
   for (let suffix = 1; suffix <= 99; suffix += 1) {
@@ -71,43 +43,25 @@ export function pickBotName(existingNames: Iterable<string>): string {
   return `Bot ${Date.now() % 1000}`;
 }
 
-export function pickPreferredBotAvatar(players: readonly { avatar: string }[]): string {
+export function pickPreferredBotAvatar(
+  players: readonly { avatar: string }[],
+  rng: RngFn = defaultRng,
+): string {
   const taken = new Set(players.map((p) => p.avatar));
   const unused = AVATAR_PRESETS.filter((preset) => !taken.has(preset.id));
   if (unused.length > 0) {
-    return pickRandomItem(unused).id;
+    return pickRandom(unused, rng).id;
   }
-  return pickRandomItem(AVATAR_PRESETS).id;
+  return pickRandom(AVATAR_PRESETS, rng).id;
 }
 
-export function normalizeClueForDedup(clue: string): string {
-  const base = sanitizeText(clue).toLowerCase();
-  if (!base) {
-    return '';
-  }
-  const stripped = base
-    .replace(/^[\p{P}\p{S}\s]+|[\p{P}\p{S}\s]+$/gu, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return stripped || base;
-}
-
-export function pickBotClue(roundHistory: readonly RoundSummary[]): string {
-  const used = new Set(roundHistory.map((round) => normalizeClueForDedup(round.clue)));
-  const fresh = BOT_CLUES.filter((clue) => !used.has(normalizeClueForDedup(clue)));
-  if (fresh.length > 0) {
-    return pickRandomItem(fresh);
-  }
-  return pickRandomItem(BOT_CLUES);
-}
-
-export function computeBotDelayMs(minMs: number, maxMs: number): number {
+function computeBotDelayMs(minMs: number, maxMs: number, rng: RngFn): number {
   const low = Math.max(0, Math.floor(minMs));
   const high = Math.max(low, Math.floor(maxMs));
   if (low === high) {
     return low;
   }
-  return randomInt(low, high + 1);
+  return Math.min(high, low + Math.floor(rng() * (high - low + 1)));
 }
 
 export function computeStaggeredBotDelaysMs(
@@ -115,6 +69,7 @@ export function computeStaggeredBotDelaysMs(
   minMs: number,
   maxMs: number,
   maxAllowedMs?: number | null,
+  rng: RngFn = defaultRng,
 ): number[] {
   if (count <= 0) {
     return [];
@@ -133,7 +88,7 @@ export function computeStaggeredBotDelaysMs(
   }
 
   if (count === 1) {
-    return [computeBotDelayMs(low, high)];
+    return [computeBotDelayMs(low, high, rng)];
   }
 
   const span = high - low;
@@ -141,16 +96,9 @@ export function computeStaggeredBotDelaysMs(
   for (let i = 0; i < count; i += 1) {
     const bandStart = low + Math.floor((span * i) / count);
     const bandEnd = i === count - 1 ? high : low + Math.floor((span * (i + 1)) / count);
-    delays.push(computeBotDelayMs(bandStart, bandEnd));
+    delays.push(computeBotDelayMs(bandStart, bandEnd, rng));
   }
 
   // Shuffle so bot seat order does not determine who acts first
-  for (let i = delays.length - 1; i > 0; i -= 1) {
-    const j = randomInt(0, i + 1);
-    const tmp = delays[i]!;
-    delays[i] = delays[j]!;
-    delays[j] = tmp;
-  }
-
-  return delays;
+  return shuffleArray(delays, rng);
 }

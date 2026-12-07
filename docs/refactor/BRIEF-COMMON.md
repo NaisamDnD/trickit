@@ -1,6 +1,6 @@
 # Common rules for refactor agents
 
-Repo C:\Users\naisa\.t3\projects\dixit-website ("Trick It", Dixit-style multiplayer game). Read
+Repo D:\Claude Projects\Dixit ("Trick It", Dixit-style multiplayer game). Read
 docs/refactor/DECISION-LOG.md (the redesign) and the problem list(s) your batch removes
 (docs/refactor/problems-*.md). Line numbers in those lists are from before the shared-contract, web-plumbing and
 comment-cleanup commits, so locate items by name/content, not line. Problems are one line each; tick off the ones you remove.

@@ -32,7 +32,7 @@ name/content.
 | R1 | Fix 1 — one game contract in `@trickit/shared` (limits, settings ranges, phases, error codes, handshake types, zod 4) | **Done** (`ac02652`) |
 | W1 | Fix 4 — web preferences, env module, slim `game-store`, pure libs, one framer-motion mode | **Done** (`15ba70a`, docs `473be92`) |
 | C | Comments half of Fix 6 — remove comments that restate code | **Done** (`581553c`) |
-| R2 | Fix 2 — split bots into `apps/server/src/bots/` + deadline-bounded `decide()` + runner | **Not done.** A first attempt was abandoned and fully reverted; start fresh. |
+| R2 | Fix 2 — split bots into `apps/server/src/bots/` + deadline-bounded `decide()` + runner | **Done** (commit "Refactor: split bots into apps/server/src/bots") |
 | W2 | Fix 5 — web UI kit + split the room page by phase | Not started |
 | R3 | Fix 3 — split `RoomManager` behind one commit pipeline + injectable clock; one Supabase client; config owns defaults | Not started |
 | T | Tests half of Fix 6 — remove/rewrite tests that restate the implementation, can't fail, or sleep | Not started |
@@ -57,7 +57,7 @@ push after each, and confirm CI is green before the next.
 
 ## How to run a step (agent prompt template)
 
-> Repo `C:\Users\naisa\.t3\projects\dixit-website`. Read `docs/refactor/BRIEF-COMMON.md` and follow it. Your batch is
+> Repo `D:\Claude Projects\Dixit`. Read `docs/refactor/BRIEF-COMMON.md` and follow it. Your batch is
 > **<R2 | W2 | R3 | T>** = "<Fix N — title>" in `docs/refactor/DECISION-LOG.md`, removing the items in
 > `docs/refactor/<problems-*.md>` (see its "Suspected one-fix-behind-many" section). YOU OWN: <files>. <Step-specific
 > notes below.> Final report per BRIEF-COMMON.
