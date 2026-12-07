@@ -22,23 +22,17 @@ describe('card-fallback helpers', () => {
     );
   });
 
-  it('provides remote primary sources and distinct local fallback sources with responsive srcSets', async () => {
+  it('provides remote primary sources and distinct local fallbacks for every size', async () => {
     const { getCardImageSources } = await importCardFallback('https://cdn.example.com/cards/');
     const sources = getCardImageSources('card_007');
 
-    expect(sources.thumbnailUrl).toMatch(
-      /^https:\/\/cdn\.example\.com\/cards\/thumbnails\/card_007\.webp\?v=/,
-    );
-    expect(sources.optimizedUrl).toMatch(
-      /^https:\/\/cdn\.example\.com\/cards\/optimized\/card_007\.webp\?v=/,
-    );
-    expect(sources.srcSet).toContain(`${sources.thumbnailUrl} `);
-    expect(sources.srcSet).toContain(`${sources.optimizedUrl} `);
+    expect(sources.thumbnailUrl).toMatch(/^https:\/\/cdn\.example\.com\/cards\/thumbnails\/card_007\.webp\?v=/);
+    expect(sources.mediumUrl).toMatch(/^https:\/\/cdn\.example\.com\/cards\/medium\/card_007\.webp\?v=/);
+    expect(sources.optimizedUrl).toMatch(/^https:\/\/cdn\.example\.com\/cards\/optimized\/card_007\.webp\?v=/);
     expect(sources.hasDistinctLocalFallback).toBe(true);
     expect(sources.localThumbnailUrl).toMatch(/^\/cards\/thumbnails\/card_007\.webp\?v=/);
+    expect(sources.localMediumUrl).toMatch(/^\/cards\/medium\/card_007\.webp\?v=/);
     expect(sources.localOptimizedUrl).toMatch(/^\/cards\/optimized\/card_007\.webp\?v=/);
-    expect(sources.localSrcSet).toContain(`${sources.localThumbnailUrl} `);
-    expect(sources.localSrcSet).toContain(`${sources.localOptimizedUrl} `);
   });
 
   it('marks hasDistinctLocalFallback false when already serving from local /cards', async () => {

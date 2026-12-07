@@ -11,6 +11,7 @@ const SAMPLE_MANIFEST = {
     {
       id: 'card_001',
       optimizedUrl: '/cards/optimized/card_001.webp',
+      mediumUrl: '/cards/medium/card_001.webp',
       thumbnailUrl: '/cards/thumbnails/card_001.webp',
       width: 800,
       height: 1200,
@@ -19,6 +20,7 @@ const SAMPLE_MANIFEST = {
     {
       id: 'card_002',
       optimizedUrl: 'https://cdn.example.com/cards/optimized/card_002.webp',
+      mediumUrl: 'https://cdn.example.com/cards/medium/card_002.webp',
       thumbnailUrl: 'https://cdn.example.com/cards/thumbnails/card_002.webp',
       width: 800,
       height: 1200,
@@ -65,10 +67,12 @@ describe('cards manifest loader & local fallback', () => {
     const card1 = map.get('card_001');
     expect(card1?.optimizedUrl).toBe('/cards/optimized/card_001.webp?v=abcdef12');
     expect(card1?.thumbnailUrl).toBe('/cards/thumbnails/card_001.webp?v=abcdef12');
+    expect(card1?.mediumUrl).toBe('/cards/medium/card_001.webp?v=abcdef12');
 
     const card2 = map.get('card_002');
     expect(card2?.optimizedUrl).toBe('/cards/optimized/card_002.webp?v=12345678');
     expect(card2?.thumbnailUrl).toBe('/cards/thumbnails/card_002.webp?v=12345678');
+    expect(card2?.mediumUrl).toBe('/cards/medium/card_002.webp?v=12345678');
 
     const uncached = getCardUrls('card_099');
     expect(uncached.optimizedUrl).toMatch(/^\/cards\/optimized\/card_099\.webp\?v=/);

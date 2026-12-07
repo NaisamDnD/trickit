@@ -9,7 +9,7 @@ import sharp from 'sharp';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TARGETS = [path.join(REPO_ROOT, 'assets', 'cards'), path.join(REPO_ROOT, 'apps', 'web', 'public', 'cards')];
-const SIZES = { optimized: [800, 1200, 85], thumbnails: [320, 480, 80] };
+const SIZES = { optimized: [800, 1200, 85], medium: [560, 840, 75], thumbnails: [320, 480, 80] };
 
 const [sourceDir, prefix] = process.argv.slice(2);
 if (!sourceDir || !/^[a-z]+_$/.test(prefix ?? '')) {
@@ -37,6 +37,7 @@ for (const [i, file] of files.entries()) {
     filename: `${id}.webp`,
     originalFile: file,
     optimizedUrl: `/cards/optimized/${id}.webp`,
+    mediumUrl: `/cards/medium/${id}.webp`,
     thumbnailUrl: `/cards/thumbnails/${id}.webp`,
     width: 800,
     height: 1200,

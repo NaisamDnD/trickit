@@ -2,6 +2,14 @@ import { CARD_DECK_VERSION, getCardUrls } from './cards';
 
 const LOCAL_CARD_BASE_PATH = '/cards';
 
+export type CardImageVariant = 'thumbnail' | 'medium' | 'optimized';
+
+const VARIANT_FOLDERS: Record<CardImageVariant, string> = {
+  thumbnail: 'thumbnails',
+  medium: 'medium',
+  optimized: 'optimized',
+};
+
 export function sanitizeCardId(cardId: string): string {
   return cardId.replace(/[^a-zA-Z0-9_-]/g, '');
 }
@@ -12,40 +20,37 @@ export function sanitizeCardId(cardId: string): string {
  */
 export function getLocalCardFallbackUrl(
   cardId: string,
-  variant: 'optimized' | 'thumbnail' = 'optimized',
+  variant: CardImageVariant = 'optimized',
 ): string {
-  const safeId = sanitizeCardId(cardId);
-  const folder = variant === 'thumbnail' ? 'thumbnails' : 'optimized';
-  return `${LOCAL_CARD_BASE_PATH}/${folder}/${safeId}.webp?v=${CARD_DECK_VERSION}`;
+  return `${LOCAL_CARD_BASE_PATH}/${VARIANT_FOLDERS[variant]}/${sanitizeCardId(cardId)}.webp?v=${CARD_DECK_VERSION}`;
 }
 
 export interface CardImageSources {
   thumbnailUrl: string;
+  mediumUrl: string;
   optimizedUrl: string;
-  srcSet: string;
   localThumbnailUrl: string;
+  localMediumUrl: string;
   localOptimizedUrl: string;
-  localSrcSet: string;
   hasDistinctLocalFallback: boolean;
 }
 
 export function getCardImageSources(cardId: string): CardImageSources {
   const urls = getCardUrls(cardId);
   const localThumbnailUrl = getLocalCardFallbackUrl(cardId, 'thumbnail');
+  const localMediumUrl = getLocalCardFallbackUrl(cardId, 'medium');
   const localOptimizedUrl = getLocalCardFallbackUrl(cardId, 'optimized');
-
-  const srcSet = `${urls.thumbnailUrl} 320w, ${urls.optimizedUrl} 800w`;
-  const localSrcSet = `${localThumbnailUrl} 320w, ${localOptimizedUrl} 800w`;
-  const hasDistinctLocalFallback =
-    urls.thumbnailUrl !== localThumbnailUrl || urls.optimizedUrl !== localOptimizedUrl;
 
   return {
     thumbnailUrl: urls.thumbnailUrl,
+    mediumUrl: urls.mediumUrl,
     optimizedUrl: urls.optimizedUrl,
-    srcSet,
     localThumbnailUrl,
+    localMediumUrl,
     localOptimizedUrl,
-    localSrcSet,
-    hasDistinctLocalFallback,
+    hasDistinctLocalFallback:
+      urls.thumbnailUrl !== localThumbnailUrl ||
+      urls.mediumUrl !== localMediumUrl ||
+      urls.optimizedUrl !== localOptimizedUrl,
   };
 }

@@ -45,6 +45,7 @@ export interface CardAsset {
   id: string;
   filename: string;
   optimizedUrl: string;
+  mediumUrl: string;
   thumbnailUrl: string;
   width: number;
   height: number;

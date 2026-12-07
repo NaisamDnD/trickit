@@ -10,6 +10,7 @@ interface CardManifest {
 
 export interface CardUrlEntry {
   optimizedUrl: string;
+  mediumUrl: string;
   thumbnailUrl: string;
   width: number;
   height: number;
@@ -40,7 +41,7 @@ function resolveCardAssetUrl(assetPath: string, useLocal = false): string {
   const localOnly = useLocal || forceLocalFallback;
   if (/^https?:\/\//i.test(assetPath)) {
     if (!localOnly) return assetPath;
-    const match = assetPath.match(/\/((?:optimized|thumbnails)\/[^?#]+)$/i);
+    const match = assetPath.match(/\/((?:optimized|medium|thumbnails)\/[^?#]+)$/i);
     if (match) {
       return `${LOCAL_CARD_BASE_PATH}/${match[1]}`;
     }
@@ -107,6 +108,7 @@ export async function loadCardManifest(): Promise<Map<string, CardUrlEntry>> {
           const v = card.sha256 ? card.sha256.slice(0, 8) : CARD_DECK_VERSION;
           map.set(card.id, {
             optimizedUrl: withVersion(resolveCardAssetUrl(card.optimizedUrl, usedLocalFallback), v),
+            mediumUrl: withVersion(resolveCardAssetUrl(card.mediumUrl, usedLocalFallback), v),
             thumbnailUrl: withVersion(resolveCardAssetUrl(card.thumbnailUrl, usedLocalFallback), v),
             width: card.width,
             height: card.height,
@@ -130,6 +132,7 @@ export function getCardUrls(cardId: string): CardUrlEntry {
   const safeId = cardId.replace(/[^a-zA-Z0-9_-]/g, '');
   return {
     optimizedUrl: withVersion(resolveCardAssetUrl(`optimized/${safeId}.webp`), CARD_DECK_VERSION),
+    mediumUrl: withVersion(resolveCardAssetUrl(`medium/${safeId}.webp`), CARD_DECK_VERSION),
     thumbnailUrl: withVersion(resolveCardAssetUrl(`thumbnails/${safeId}.webp`), CARD_DECK_VERSION),
     width: 800,
     height: 1200,
@@ -140,15 +143,11 @@ export function getCardThumbnailUrl(cardId: string): string {
   return getCardUrls(cardId).thumbnailUrl;
 }
 
-export function preloadCards(
-  cardIds: string[],
-  variant: 'optimized' | 'thumbnail' = 'optimized',
-): void {
+export function preloadCards(cardIds: string[]): void {
   if (typeof window === 'undefined' || cardIds.length === 0) return;
 
   for (const id of cardIds) {
-    const entry = getCardUrls(id);
-    const url = variant === 'thumbnail' ? entry.thumbnailUrl : entry.optimizedUrl;
+    const url = getCardUrls(id).mediumUrl;
     if (preloadedUrls.has(url)) continue;
     preloadedUrls.add(url);
     const img = new window.Image();

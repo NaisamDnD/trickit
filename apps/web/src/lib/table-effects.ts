@@ -46,13 +46,10 @@ export function useTableEffects(gameState: SanitizedGameState | null): void {
     }
 
     if (gameState.myHand.length > 0) {
-      preloadCards(gameState.myHand, 'thumbnail');
+      preloadCards(gameState.myHand);
     }
     if (gameState.revealedSubmissions.length > 0) {
-      preloadCards(
-        gameState.revealedSubmissions.map((s) => s.cardId),
-        'thumbnail',
-      );
+      preloadCards(gameState.revealedSubmissions.map((s) => s.cardId));
     }
   }, [gameState]);
 }

@@ -32,6 +32,9 @@ const OPTIMIZED_WIDTH = 800;
 const OPTIMIZED_HEIGHT = 1200;
 const OPTIMIZED_QUALITY = 85;
 
+const MEDIUM_WIDTH = 560;
+const MEDIUM_HEIGHT = 840;
+const MEDIUM_QUALITY = 75;
 const THUMB_WIDTH = 320;
 const THUMB_HEIGHT = 480;
 const THUMB_QUALITY = 80;
@@ -44,10 +47,12 @@ const CONTACT_TILE_H = 180;
 const PATHS = {
   originalDir: path.join(REPO_ROOT, "assets", "cards", "original"),
   optimizedDir: path.join(REPO_ROOT, "assets", "cards", "optimized"),
+  mediumDir: path.join(REPO_ROOT, "assets", "cards", "medium"),
   thumbnailsDir: path.join(REPO_ROOT, "assets", "cards", "thumbnails"),
   contactSheet: path.join(REPO_ROOT, "assets", "cards", "contact-sheet.webp"),
   assetsManifest: path.join(REPO_ROOT, "assets", "cards", "manifest.json"),
   webOptimizedDir: path.join(REPO_ROOT, "apps", "web", "public", "cards", "optimized"),
+  webMediumDir: path.join(REPO_ROOT, "apps", "web", "public", "cards", "medium"),
   webThumbnailsDir: path.join(REPO_ROOT, "apps", "web", "public", "cards", "thumbnails"),
   webManifest: path.join(REPO_ROOT, "apps", "web", "public", "cards", "manifest.json"),
 };
@@ -137,8 +142,10 @@ async function main() {
   await ensureDirs([
     PATHS.originalDir,
     PATHS.optimizedDir,
+    PATHS.mediumDir,
     PATHS.thumbnailsDir,
     PATHS.webOptimizedDir,
+    PATHS.webMediumDir,
     PATHS.webThumbnailsDir,
   ]);
 
@@ -185,6 +192,16 @@ async function main() {
         fs.writeFile(path.join(PATHS.webOptimizedDir, webpFilename), optimizedBuffer),
       ]);
 
+      const mediumBuffer = await sharp(buffer)
+        .resize(MEDIUM_WIDTH, MEDIUM_HEIGHT, { fit: "inside", withoutEnlargement: true })
+        .webp({ quality: MEDIUM_QUALITY })
+        .toBuffer();
+
+      await Promise.all([
+        fs.writeFile(path.join(PATHS.mediumDir, webpFilename), mediumBuffer),
+        fs.writeFile(path.join(PATHS.webMediumDir, webpFilename), mediumBuffer),
+      ]);
+
       const thumbBuffer = await sharp(buffer)
         .resize(THUMB_WIDTH, THUMB_HEIGHT, {
           fit: "inside",
@@ -215,6 +232,7 @@ async function main() {
           filename: webpFilename,
           originalFile,
           optimizedUrl: `/cards/optimized/${webpFilename}`,
+          mediumUrl: `/cards/medium/${webpFilename}`,
           thumbnailUrl: `/cards/thumbnails/${webpFilename}`,
           width: optimizedMeta.width || meta.width,
           height: optimizedMeta.height || meta.height,

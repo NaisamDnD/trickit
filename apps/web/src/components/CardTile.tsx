@@ -22,14 +22,11 @@ export interface CardTileProps {
   featuredFrame?: boolean;
   ownerPlayer?: PlayerPublicState | null;
   voters?: PlayerPublicState[];
-  variant?: 'optimized' | 'thumbnail';
-  sizes?: string;
+  variant?: 'medium' | 'thumbnail';
   badgeText?: string;
   onSelect?: () => void;
   className?: string;
 }
-
-const DEFAULT_GRID_SIZES = '(max-width: 640px) 46vw, (max-width: 1024px) 24vw, 180px';
 
 export function CardTile({
   cardId,
@@ -44,8 +41,7 @@ export function CardTile({
   featuredFrame = false,
   ownerPlayer = null,
   voters = [],
-  variant = 'optimized',
-  sizes = DEFAULT_GRID_SIZES,
+  variant = 'medium',
   badgeText,
   onSelect,
   className = '',
@@ -82,13 +78,14 @@ export function CardTile({
 
   const closeZoom = useCallback(() => setZoomOpen(false), []);
 
-  const gridSrc = fallbackStage === 'local' ? sources.localThumbnailUrl : sources.thumbnailUrl;
-  const gridSrcSet =
+  const gridSrc =
     variant === 'thumbnail'
-      ? undefined
+      ? fallbackStage === 'local'
+        ? sources.localThumbnailUrl
+        : sources.thumbnailUrl
       : fallbackStage === 'local'
-        ? sources.localSrcSet
-        : sources.srcSet;
+        ? sources.localMediumUrl
+        : sources.mediumUrl;
   const lightboxSrc =
     lightboxFallback === 'local' ? sources.localOptimizedUrl : sources.optimizedUrl;
 
@@ -147,8 +144,6 @@ export function CardTile({
           <img
             ref={imgRef}
             src={gridSrc}
-            srcSet={gridSrcSet}
-            sizes={gridSrcSet ? sizes : undefined}
             alt={label}
             loading="lazy"
             decoding="async"
@@ -206,7 +201,6 @@ export function CardTile({
         )}
       </div>
 
-      {/* Back face mounted only while face-down or flipping to avoid eager 800w downloads */}
       {showBackFace && (
         <div className="absolute inset-0 backface-hidden rotate-y-180 overflow-hidden rounded-[18px] bg-midnight-deep shadow-[0_18px_36px_rgba(6,12,16,0.58)] ring-1 ring-inset ring-gold-light/55">
           <img
