@@ -36,7 +36,7 @@ name/content.
 | W2 | Fix 5 — web UI kit + split the room page by phase | **Done** (commit "Refactor: web UI kit and room page split by phase") |
 | R3 | Fix 3 — split `RoomManager` behind one commit pipeline + injectable clock; one Supabase client; config owns defaults | **Done** (commit "Refactor: split RoomManager behind one commit pipeline") |
 | T | Tests half of Fix 6 — remove/rewrite tests that restate the implementation, can't fail, or sleep | **Done** for web + packages (commit "Refactor: tests check behaviour"); server tests moved to the injected clock and off internals during R3 |
-| Loop | Fresh read-only agents re-check for special cases / hidden links / needless links / surplus; fix; repeat | Not started |
+| Loop | Fresh read-only agents re-check for special cases / hidden links / needless links / surplus; fix; repeat | **Round 1 checked, fixes not started.** Findings: `recheck/server.md` (32), `recheck/web.md` (32), `recheck/packages.md` (24). Next: one fix agent for server+packages+scripts and one for web, in parallel (disjoint files); keep `ROOM_CODE_PATTERN`, `RoomGoneCode`, `isRoomGoneCode`, `AVATAR_PRESETS` exported; keep Gemini's single 503 retry (move it onto ServerClock); swallowed errors get logged only. Then web adopts the new shared `canStartGame` / `isBetweenGamesPhase` / `isTimedActionPhase`, then re-check round 2. |
 
 ## Order and why
 
