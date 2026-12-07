@@ -27,7 +27,7 @@ const SAMPLE_MANIFEST = {
   ],
 };
 
-describe('cards manifest loader & L8 local fallback', () => {
+describe('cards manifest loader & local fallback', () => {
   // Fresh module per test: the base URL is read at import and the manifest cache is module state.
   async function importCards(cardBaseUrl = '') {
     vi.resetModules();
@@ -40,7 +40,7 @@ describe('cards manifest loader & L8 local fallback', () => {
     vi.unstubAllEnvs();
   });
 
-  it('uses local /cards URLs for all cards when the remote manifest fails (L8)', async () => {
+  it('uses local /cards URLs for all cards when the remote manifest fails', async () => {
     const { getCardThumbnailUrl, getCardUrls, loadCardManifest } = await importCards(
       'https://cdn.example.com/cards',
     );
@@ -93,7 +93,7 @@ describe('cards manifest loader & L8 local fallback', () => {
     expect(getCardUrls('card_007').thumbnailUrl).toMatch(/^\/cards\/thumbnails\/card_007\.webp\?v=/);
   });
 
-  it('memoizes loadCardManifest so repeated/concurrent calls fetch once (F10)', async () => {
+  it('memoizes loadCardManifest so repeated/concurrent calls fetch once', async () => {
     const { loadCardManifest } = await importCards();
 
     const fetchMock = vi.fn(async () => ({

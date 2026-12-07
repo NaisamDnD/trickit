@@ -1,48 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
-import { STORAGE_KEYS } from '../src/lib/storage';
+import { BOARD_TRACK_SPACES } from '../src/components/board/boardMath';
 import { DATA_ATTRS, TEST_IDS } from '../src/lib/test-ids';
+import {
+  assertNoHorizontalOverflow,
+  attachErrorCollector,
+  createTableFromHome,
+  getHandCardIds,
+  skipFirstGameGuide,
+} from './helpers';
 
-function attachErrorCollector(page: Page): { errors: string[] } {
-  const errors: string[] = [];
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') {
-      errors.push(`console.error: ${msg.text()}`);
-    }
-  });
-  page.on('pageerror', (err) => {
-    errors.push(`pageerror: ${err.message}`);
-  });
-  return { errors };
-}
-
-async function getHandCardIds(page: Page): Promise<string[]> {
-  const tiles = page.getByTestId(TEST_IDS.cardTile);
-  const count = await tiles.count();
-  const ids: string[] = [];
-  for (let i = 0; i < count; i++) {
-    const id = await tiles.nth(i).getAttribute(DATA_ATTRS.cardId);
-    if (id) {
-      ids.push(id.trim());
-    }
-  }
-  return ids;
-}
-
-async function assertNoHorizontalOverflow(page: Page, routeLabel: string): Promise<void> {
-  const metrics = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
-  }));
-  expect(
-    metrics.scrollWidth,
-    `${routeLabel} has horizontal overflow (${metrics.scrollWidth} > ${metrics.innerWidth})`,
-  ).toBeLessThanOrEqual(metrics.innerWidth);
-}
-
-// The first-game guide is a modal; tests act as returning players so it doesn't block clicks.
-function skipFirstGameGuide(key: string) {
-  window.localStorage.setItem(key, '1');
-}
+const THREE_PLAYER_HAND_SIZE = 7;
 
 test.describe('Trick It End-to-End Browser Suite', () => {
   test('1. Landing page, How to Play modal, and primary navigation render with zero errors', async ({
@@ -85,7 +52,7 @@ test.describe('Trick It End-to-End Browser Suite', () => {
     const ctx2 = await browser.newContext();
     const ctx3 = await browser.newContext();
     for (const ctx of [ctx1, ctx2, ctx3]) {
-      await ctx.addInitScript(skipFirstGameGuide, STORAGE_KEYS.firstGameGuide);
+      await skipFirstGameGuide(ctx);
     }
 
     const p1 = await ctx1.newPage();
@@ -97,14 +64,7 @@ test.describe('Trick It End-to-End Browser Suite', () => {
     const err3 = attachErrorCollector(p3);
 
     try {
-      await p1.goto('/');
-      await expect(p1.getByRole('status', { name: 'Connected to server' })).toBeVisible();
-      await p1.locator('#home-nickname').fill('Alice');
-      await p1.getByRole('button', { name: 'Create table' }).click();
-
-      await expect(p1).toHaveURL(/\/room\/[A-Z0-9]{6}$/);
-      const roomUrl = p1.url();
-      const roomCode = roomUrl.split('/room/')[1]!;
+      const roomCode = await createTableFromHome(p1, 'Alice');
       expect(roomCode).toMatch(/^[A-Z0-9]{6}$/);
 
       await Promise.all([
@@ -138,13 +98,15 @@ test.describe('Trick It End-to-End Browser Suite', () => {
       await startBtn.click();
 
       for (const page of [p1, p2, p3]) {
-        await expect(page.getByText('Your Hand (7)')).toBeVisible();
-        await expect(page.getByTestId(TEST_IDS.cardTile)).toHaveCount(7);
+        await expect(page.getByText(`Your Hand (${THREE_PLAYER_HAND_SIZE})`)).toBeVisible();
+        await expect(page.getByTestId(TEST_IDS.cardTile)).toHaveCount(THREE_PLAYER_HAND_SIZE);
       }
 
       const gameBoard = p1.getByTestId(TEST_IDS.lanternTrailBoard).first();
       await expect(gameBoard).toBeVisible();
-      await expect(gameBoard.locator(`[${DATA_ATTRS.boardSpace}]`)).toHaveCount(31);
+      await expect(gameBoard.locator(`[${DATA_ATTRS.boardSpace}]`)).toHaveCount(
+        BOARD_TRACK_SPACES + 1,
+      );
       await expect(gameBoard.locator(`[${DATA_ATTRS.boardToken}]`)).toHaveCount(3);
 
       const [hand1, hand2, hand3] = await Promise.all([
@@ -153,10 +115,10 @@ test.describe('Trick It End-to-End Browser Suite', () => {
         getHandCardIds(p3),
       ]);
 
-      expect(hand1).toHaveLength(7);
-      expect(hand2).toHaveLength(7);
-      expect(hand3).toHaveLength(7);
-      expect(new Set([...hand1, ...hand2, ...hand3]).size).toBe(21);
+      expect(hand1).toHaveLength(THREE_PLAYER_HAND_SIZE);
+      expect(hand2).toHaveLength(THREE_PLAYER_HAND_SIZE);
+      expect(hand3).toHaveLength(THREE_PLAYER_HAND_SIZE);
+      expect(new Set([...hand1, ...hand2, ...hand3]).size).toBe(THREE_PLAYER_HAND_SIZE * 3);
 
       const sessions = [
         { name: 'Alice', page: p1 },
@@ -190,7 +152,7 @@ test.describe('Trick It End-to-End Browser Suite', () => {
         nonStorytellers.map(async ({ page }) => {
           await expect(page.getByText('Select 2 cards (3-player rules)')).toBeVisible();
           const handCards = page.getByTestId(TEST_IDS.cardTile).locator('button[aria-pressed]');
-          await expect(handCards).toHaveCount(7);
+          await expect(handCards).toHaveCount(THREE_PLAYER_HAND_SIZE);
           await handCards.nth(0).click();
           await handCards.nth(1).click();
           const submitBtn = page.getByRole('button', { name: 'Submit 2 Cards' });
@@ -240,7 +202,7 @@ test.describe('Trick It End-to-End Browser Suite', () => {
       viewport: { width: 390, height: 844 },
       hasTouch: true,
     });
-    await context.addInitScript(skipFirstGameGuide, STORAGE_KEYS.firstGameGuide);
+    await skipFirstGameGuide(context);
     const page = await context.newPage();
     const { errors } = attachErrorCollector(page);
 
@@ -265,11 +227,7 @@ test.describe('Trick It End-to-End Browser Suite', () => {
       await expect(page.getByRole('heading', { name: 'Public Game Rooms' })).toBeVisible();
       await assertNoHorizontalOverflow(page, 'Public Rooms (/rooms)');
 
-      await page.goto('/');
-      await expect(page.getByRole('status', { name: 'Connected to server' })).toBeVisible();
-      await page.locator('#home-nickname').fill('MobileHost');
-      await page.getByRole('button', { name: 'Create table' }).click();
-      await expect(page).toHaveURL(/\/room\/[A-Z0-9]{6}$/);
+      await createTableFromHome(page, 'MobileHost');
       await expect(page.getByText('Seated Players (1 /')).toBeVisible();
       await assertNoHorizontalOverflow(page, 'Active Room (/room/[code])');
 

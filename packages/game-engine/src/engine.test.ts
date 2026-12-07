@@ -416,32 +416,47 @@ describe('Trick It Game Engine', () => {
   });
 
   describe('Game Completion Conditions', () => {
-    it('ends when a player reaches winningScore (default 30) and supports tied winners', () => {
+    it('ends when players reach winningScore through play and supports tied winners', () => {
       const rng = createSeededRng(55);
-      // Configure winningScore = 30, verify game plays until >= 30 and supports ties
-      let state = startGame(setupLobby(4, 150, { winningScore: 30 }), 'p1', { rng });
+      let state = startGame(setupLobby(4, 150, { winningScore: 6 }), 'p1', { rng });
 
-      // Simulate scores right below threshold (28 each for p2 and p3) to test exact round finish + tie
-      state.players.find((p) => p.id === 'p2')!.score = 28;
-      state.players.find((p) => p.id === 'p3')!.score = 28;
-
-      state = submitClue(state, 'p1', state.players[0]!.hand[0]!, 'Final bell');
+      // Round 1 (storyteller p1): p2 guesses p1 (+3 each), p3 and p4 vote for each other (+1 each).
+      state = submitClue(state, 'p1', state.players[0]!.hand[0]!, 'First lantern');
       state = submitCards(state, 'p2', [state.players[1]!.hand[0]!], { rng });
       state = submitCards(state, 'p3', [state.players[2]!.hand[0]!], { rng });
       state = submitCards(state, 'p4', [state.players[3]!.hand[0]!], { rng });
 
-      const p1Sub = state.revealedSubmissions.find((s) => s.isStoryteller)!;
-      // Everyone guesses p1 -> p2, p3, p4 each get +2 -> p2=30, p3=30 (tie!)
-      state = castVote(state, 'p2', p1Sub.submissionId);
-      state = castVote(state, 'p3', p1Sub.submissionId);
-      state = castVote(state, 'p4', p1Sub.submissionId);
+      const r1P1Sub = state.revealedSubmissions.find((s) => s.isStoryteller)!;
+      const r1P3Sub = state.revealedSubmissions.find((s) => s.ownerId === 'p3')!;
+      const r1P4Sub = state.revealedSubmissions.find((s) => s.ownerId === 'p4')!;
+      state = castVote(state, 'p2', r1P1Sub.submissionId);
+      state = castVote(state, 'p3', r1P4Sub.submissionId);
+      state = castVote(state, 'p4', r1P3Sub.submissionId);
+      expect(state.phase).toBe('ROUND_RESULTS');
 
+      // Top score is 3 (< 6), so game continues into Round 2 with storyteller p2.
+      state = nextRound(state, 'p1', { rng });
+      expect(state.phase).toBe('CLUE_SUBMISSION');
+      expect(state.storytellerId).toBe('p2');
+
+      // Round 2 (storyteller p2): p1 guesses p2 (+3 each -> p1=6, p2=6 tie), p3 & p4 swap votes.
+      state = submitClue(state, 'p2', state.players[1]!.hand[0]!, 'Final bell');
+      state = submitCards(state, 'p1', [state.players[0]!.hand[0]!], { rng });
+      state = submitCards(state, 'p3', [state.players[2]!.hand[0]!], { rng });
+      state = submitCards(state, 'p4', [state.players[3]!.hand[0]!], { rng });
+
+      const r2P2Sub = state.revealedSubmissions.find((s) => s.isStoryteller)!;
+      const r2P3Sub = state.revealedSubmissions.find((s) => s.ownerId === 'p3')!;
+      const r2P4Sub = state.revealedSubmissions.find((s) => s.ownerId === 'p4')!;
+      state = castVote(state, 'p1', r2P2Sub.submissionId);
+      state = castVote(state, 'p3', r2P4Sub.submissionId);
+      state = castVote(state, 'p4', r2P3Sub.submissionId);
       expect(state.phase).toBe('ROUND_RESULTS');
 
       state = nextRound(state, 'p1', { rng });
       expect(state.phase).toBe('GAME_RESULTS');
       expect(state.gameEndReason).toBe('WINNING_SCORE');
-      expect(state.winnerIds).toEqual(['p2', 'p3']);
+      expect(state.winnerIds).toEqual(['p1', 'p2']);
 
       state = playAgain(state, 'p1');
       expect(state.phase).toBe('LOBBY');
@@ -742,7 +757,7 @@ describe('A seated player leaving mid-round', () => {
     expect(next.storytellerId).toBe(seats[(tellerSeat + 1) % seats.length]);
   });
 
-  it('ends the game when fewer than 3 players remain and clears aborted round fields (E5)', () => {
+  it('ends the game when fewer than 3 players remain and clears aborted round fields', () => {
     let state = startGame(setupLobby(3, 60), 'p1', { rng });
     state = submitClue(state, 'p1', state.players[0]!.hand[0]!, 'Aborted clue', { rng });
     state = submitCards(state, 'p2', [state.players[1]!.hand[0]!, state.players[1]!.hand[1]!], {
@@ -773,7 +788,7 @@ describe('A seated player leaving mid-round', () => {
     expect(p2View.players.every((p) => !p.hasVoted && !p.hasSubmitted)).toBe(true);
   });
 
-  it('tops hands up to 7 on 4->3 mid-round replay and ends with DECK_EXHAUSTED if impossible (E6)', () => {
+  it('tops hands up to 7 on 4->3 mid-round replay and ends with DECK_EXHAUSTED if impossible', () => {
     // Enough cards in deck: 24 dealt + 6 in deck -> topping up 3 remaining players draws 3 cards.
     const rngTopUp = createSeededRng(50);
     let state = startGame(setupLobby(4, 30, { winningScore: 50 }), 'p1', { rng: rngTopUp });
@@ -810,7 +825,7 @@ describe('A seated player leaving mid-round', () => {
     expect(reshuffled.players.map((p) => p.hand.length)).toEqual([7, 7, 7]);
   });
 
-  it('uses options.now for phaseDeadlineAt in removePlayer and kickPlayer (E10)', () => {
+  it('uses options.now for phaseDeadlineAt in removePlayer and kickPlayer', () => {
     const rngNow = createSeededRng(70);
     const state = startGame(setupLobby(4, 60), 'p1', { rng: rngNow, now: 1_000_000 });
     const expectedDeadline = 2_500_000 + state.settings.turnTimeoutSeconds * 1000;
@@ -823,7 +838,7 @@ describe('A seated player leaving mid-round', () => {
   });
 });
 
-describe('Audit Regression Tests (E1, E2, E4, E7, E8, E9)', () => {
+describe('Edge-Case Regression Tests', () => {
   function playRoundToResults(state: GameState, rng: RngFn): GameState {
     let s = handleTimeoutAction(state, { rng, now: 1000 });
     s = handleTimeoutAction(s, { rng, now: 2000 });
@@ -832,7 +847,7 @@ describe('Audit Regression Tests (E1, E2, E4, E7, E8, E9)', () => {
     return s;
   }
 
-  it('E1: leaving during ROUND_RESULTS never double-discards scored submissions', () => {
+  it('leaving during ROUND_RESULTS never double-discards scored submissions', () => {
     const rng = createSeededRng(1);
     let state = startGame(setupLobby(4, 24, { winningScore: 50 }), 'p1', { rng });
     state = playRoundToResults(state, rng);
@@ -850,7 +865,7 @@ describe('Audit Regression Tests (E1, E2, E4, E7, E8, E9)', () => {
     expect(new Set(allLive).size).toBe(24);
   });
 
-  it('E2: leaving during ROUND_RESULTS preserves clockwise storyteller rotation across single and multiple leaves', () => {
+  it('leaving during ROUND_RESULTS preserves clockwise storyteller rotation across single and multiple leaves', () => {
     const rng = createSeededRng(10);
 
     // Case A: storyteller (seat 0) leaves -> seat 1 (p2) tells next.
@@ -891,7 +906,7 @@ describe('Audit Regression Tests (E1, E2, E4, E7, E8, E9)', () => {
     expect(s4.storytellerId).toBe('p3');
   });
 
-  it('E4: caps late-join spectators at maxPlayers and promotes spectators only up to maxPlayers', () => {
+  it('caps late-join spectators at maxPlayers and promotes spectators only up to maxPlayers', () => {
     const rng = createSeededRng(30);
     let state = setupLobby(4, 80, { maxPlayers: 4, allowLateJoin: true, maxRounds: 1 });
     state = startGame(state, 'p1', { rng });
@@ -926,7 +941,7 @@ describe('Audit Regression Tests (E1, E2, E4, E7, E8, E9)', () => {
     expect(started.players.find((p) => p.id === 's1')?.isSpectator).toBe(true);
   });
 
-  it('E7: checkGameEndCondition returns NOT_ENOUGH_PLAYERS for 1-2 active players instead of throwing', () => {
+  it('checkGameEndCondition returns NOT_ENOUGH_PLAYERS for 1-2 active players instead of throwing', () => {
     const rng = createSeededRng(60);
     let state = startGame(setupLobby(3, 60), 'p1', { rng });
     state = removePlayer(state, 'p3');
@@ -938,7 +953,7 @@ describe('Audit Regression Tests (E1, E2, E4, E7, E8, E9)', () => {
     expect(checkGameEndCondition(state)).toBe('NOT_ENOUGH_PLAYERS');
   });
 
-  it('E8: addPlayer promotes an incoming human to host when the room has no host', () => {
+  it('addPlayer promotes an incoming human to host when the room has no host', () => {
     let state = createGameState({
       roomId: 'r_hostless',
       roomCode: 'HOST01',
@@ -957,7 +972,7 @@ describe('Audit Regression Tests (E1, E2, E4, E7, E8, E9)', () => {
     expect(state.players.filter((p) => p.isHost)).toHaveLength(1);
   });
 
-  it('E9: validates settings in both createGameState and updateRoomSettings', () => {
+  it('validates settings in both createGameState and updateRoomSettings', () => {
     const invalidCases: Array<Partial<GameState['settings']>> = [
       { maxPlayers: 2 },
       { maxPlayers: 13 },

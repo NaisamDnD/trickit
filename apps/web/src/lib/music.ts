@@ -153,14 +153,3 @@ export function stopBackgroundMusic(): void {
     audioEl.pause();
   }
 }
-
-/** Test-only reset for module-level audio state. */
-export function __resetMusicStateForTests(): void {
-  detachUnlockListeners();
-  audioEl = null;
-  desiredEnabled = DEFAULT_PREFERENCES.musicEnabled;
-  desiredVolume = DEFAULT_PREFERENCES.musicVolume;
-  syncGeneration = 0;
-  hasSyncedOnce = false;
-  userInteracted = false;
-}

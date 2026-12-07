@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_AVATAR_ID } from '@trickit/shared';
 import {
   clearLocalIdentityOnSignOut,
   getRoomReconnectToken,
@@ -10,24 +11,10 @@ import {
   syncIdentityForAuthChange,
   syncIdentityWithSupabase,
 } from './identity';
+import { STORAGE_KEYS } from './storage';
+import { stubLocalStorage, stubThrowingLocalStorage } from './test-fixtures';
 
-function installMockLocalStorage() {
-  const store = new Map<string, string>();
-  vi.stubGlobal('window', {
-    localStorage: {
-      getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => {
-        store.set(k, v);
-      },
-      removeItem: (k: string) => {
-        store.delete(k);
-      },
-    },
-  });
-  return store;
-}
-
-describe('profile username normalization (D6, D7)', () => {
+describe('profile username normalization', () => {
   it('preserves non-ASCII names and strips control/bidi/invisible characters', () => {
     expect(normalizeProfileUsername('  Élodie\u200B  ')).toBe('Élodie');
     expect(normalizeProfileUsername('太郎')).toBe('太郎');
@@ -43,11 +30,11 @@ describe('profile username normalization (D6, D7)', () => {
   });
 });
 
-describe('identity sync and sign-out cleanup (D3/S11, D5, D6)', () => {
+describe('identity sync and sign-out cleanup', () => {
   let store: Map<string, string>;
 
   beforeEach(() => {
-    store = installMockLocalStorage();
+    ({ store } = stubLocalStorage());
   });
 
   afterEach(() => {
@@ -55,7 +42,7 @@ describe('identity sync and sign-out cleanup (D3/S11, D5, D6)', () => {
   });
 
   it('prefers cloud display_name and avatar_id over stale local cached values when signed in', async () => {
-    saveLocalIdentity({ displayName: 'StaleGuest', avatarId: 'fox' });
+    saveLocalIdentity({ displayName: 'StaleGuest', avatarId: DEFAULT_AVATAR_ID });
 
     const mockSupabase = {
       auth: {
@@ -83,18 +70,21 @@ describe('identity sync and sign-out cleanup (D3/S11, D5, D6)', () => {
     expect(loadLocalIdentity().avatarId).toBe('owl');
   });
 
-  it('clears room reconnect tokens and local identity fields on sign-out', () => {
+  it('clears room reconnect tokens and local identity fields on sign-out, even if storage throws', () => {
     saveLocalIdentity({ displayName: 'SignedUser', avatarId: 'dragon' });
     saveRoomReconnectToken('ABCD12', 'secret-reconnect-token');
     expect(getRoomReconnectToken('ABCD12')).toBe('secret-reconnect-token');
 
     const cleared = clearLocalIdentityOnSignOut();
     expect(getRoomReconnectToken('ABCD12')).toBeUndefined();
-    expect(store.has('lickit:room:reconnectTokens')).toBe(false);
+    expect(store.has(STORAGE_KEYS.roomReconnectTokens)).toBe(false);
     expect(cleared.displayName).toBe('');
-    expect(cleared.avatarId).toBe('fox');
+    expect(cleared.avatarId).toBe(DEFAULT_AVATAR_ID);
     expect(cleared.supabaseUserId).toBeNull();
     expect(cleared.email).toBeNull();
+
+    stubThrowingLocalStorage();
+    expect(() => clearLocalIdentityOnSignOut()).not.toThrow();
   });
 
   it('syncIdentityForAuthChange clears state on SIGNED_OUT and syncs on SIGNED_IN', async () => {

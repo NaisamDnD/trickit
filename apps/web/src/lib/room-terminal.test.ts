@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRoomGoneCode } from '@trickit/shared';
+import { ROOM_GONE_CODES } from '@trickit/shared';
 import {
   resolveRoomGoneFromAutoRejoinFailure,
   resolveRoomGoneFromError,
@@ -7,45 +7,37 @@ import {
 } from './room-terminal';
 
 describe('room-terminal state classifier', () => {
-  it('identifies all terminal room-gone error codes', () => {
-    expect(isRoomGoneCode('ROOM_NOT_FOUND')).toBe(true);
-    expect(isRoomGoneCode('ROOM_EXPIRED')).toBe(true);
-    expect(isRoomGoneCode('SERVER_RESTARTING')).toBe(true);
-    expect(isRoomGoneCode('SESSION_SUPERSEDED')).toBe(true);
-    expect(isRoomGoneCode('INVALID_PHASE')).toBe(false);
-    expect(isRoomGoneCode(undefined)).toBe(false);
-  });
+  it('resolves every shared ROOM_GONE_CODES entry, preserving reconnect token and takeover only for SESSION_SUPERSEDED', () => {
+    for (const code of ROOM_GONE_CODES) {
+      const resolved = resolveRoomGoneFromError(code, undefined, ' abc123 ');
+      expect(resolved, `Missing handler for ${code}`).not.toBeNull();
+      expect(resolved!.terminal.roomCode).toBe('ABC123');
+      expect(resolved!.terminal.title.length).toBeGreaterThan(0);
+      expect(resolved!.terminal.message.length).toBeGreaterThan(0);
 
-  it('clears reconnect token for gone/expired/restarting rooms, but preserves it for SESSION_SUPERSEDED', () => {
-    const notFound = resolveRoomGoneFromError('ROOM_NOT_FOUND', 'Room missing', 'abc123');
-    expect(notFound?.clearReconnectToken).toBe(true);
-    expect(notFound?.terminal.kind).toBe('room_not_found');
-    expect(notFound?.terminal.roomCode).toBe('ABC123');
-    expect(notFound?.terminal.canTakeOver).toBe(false);
+      if (code === 'SESSION_SUPERSEDED') {
+        expect(resolved!.clearReconnectToken).toBe(false);
+        expect(resolved!.terminal.canTakeOver).toBe(true);
+      } else {
+        expect(resolved!.clearReconnectToken).toBe(true);
+        expect(resolved!.terminal.canTakeOver).toBe(false);
+      }
+    }
 
-    const expired = resolveRoomGoneFromError('ROOM_EXPIRED', undefined, 'ABC123');
-    expect(expired?.clearReconnectToken).toBe(true);
-    expect(expired?.terminal.kind).toBe('room_expired');
-
-    const restarting = resolveRoomGoneFromError('SERVER_RESTARTING', undefined, 'ABC123');
-    expect(restarting?.clearReconnectToken).toBe(true);
-    expect(restarting?.terminal.kind).toBe('server_restarting');
-
-    const superseded = resolveRoomGoneFromError('SESSION_SUPERSEDED', undefined, 'ABC123');
-    expect(superseded?.clearReconnectToken).toBe(false);
-    expect(superseded?.terminal.kind).toBe('session_superseded');
-    expect(superseded?.terminal.canTakeOver).toBe(true);
+    expect(resolveRoomGoneFromError('INVALID_PHASE', 'Wrong phase', 'ABC123')).toBeNull();
+    expect(resolveRoomGoneFromError(undefined, 'Transient error', 'ABC123')).toBeNull();
   });
 
   it('handles kicked terminal state and clears reconnect token', () => {
     const kicked = resolveRoomGoneFromKick('Host removed you', 'xyz999');
     expect(kicked.clearReconnectToken).toBe(true);
     expect(kicked.terminal.kind).toBe('kicked');
+    expect(kicked.terminal.canTakeOver).toBe(false);
     expect(kicked.terminal.roomCode).toBe('XYZ999');
     expect(kicked.terminal.message).toBe('Host removed you');
   });
 
-  it('maps auto-rejoin failures to room_not_found or rejoin_failed terminal states', () => {
+  it('delegates known room-gone codes on auto-rejoin failure and falls back to rejoin_failed otherwise', () => {
     const notFound = resolveRoomGoneFromAutoRejoinFailure(
       'ROOM_NOT_FOUND',
       'Room NOPE99 was not found.',

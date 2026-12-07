@@ -1,30 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayerPublicState, RoundSummary } from '@trickit/shared';
-import { buildRoundRecapEntry, formatRoundOutcomeLabel } from './round-history';
-
-function makePlayer(overrides: Partial<PlayerPublicState> & { id: string }): PlayerPublicState {
-  return {
-    name: overrides.id,
-    avatar: 'fox',
-    isHost: false,
-    isReady: true,
-    isConnected: true,
-    score: 0,
-    handCount: 6,
-    hasSubmitted: false,
-    hasVoted: false,
-    seatIndex: 0,
-    ...overrides,
-  };
-}
-
-describe('formatRoundOutcomeLabel', () => {
-  it('formats all scoring outcomes consistently', () => {
-    expect(formatRoundOutcomeLabel('ALL_GUESSED')).toBe('All guessed');
-    expect(formatRoundOutcomeLabel('NONE_GUESSED')).toBe('None guessed');
-    expect(formatRoundOutcomeLabel('SOME_GUESSED')).toBe('Split');
-  });
-});
+import { buildRoundRecapEntry } from './round-history';
+import { makePlayer } from './test-fixtures';
 
 describe('buildRoundRecapEntry', () => {
   const players: PlayerPublicState[] = [

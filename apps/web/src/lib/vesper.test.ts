@@ -1,10 +1,6 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import {
-  DEFAULT_ROOM_SETTINGS,
-  type PlayerPublicState,
-  type SanitizedGameState,
-} from '@trickit/shared';
+import type { PlayerPublicState, SanitizedGameState } from '@trickit/shared';
 import {
   INITIAL_VESPER_STATE,
   VESPER_ART,
@@ -18,52 +14,22 @@ import {
   type VesperEvent,
   type VesperState,
 } from './vesper';
+import { makeGameState, makePlayer } from './test-fixtures';
 
 function player(id: string, overrides: Partial<PlayerPublicState> = {}): PlayerPublicState {
-  return {
-    id,
-    name: id,
-    avatar: 'fox',
-    isHost: id === 'me',
-    isReady: true,
-    isConnected: true,
-    score: 0,
-    handCount: 6,
-    hasSubmitted: false,
-    hasVoted: false,
-    seatIndex: 0,
-    ...overrides,
-  };
+  return makePlayer({ id, isHost: id === 'me', ...overrides });
 }
 
 function state(overrides: Partial<SanitizedGameState> = {}): SanitizedGameState {
-  return {
-    roomId: 'room-1',
-    roomCode: 'ABCD',
-    phase: 'LOBBY',
-    settings: { ...DEFAULT_ROOM_SETTINGS },
-    roundNumber: 1,
+  return makeGameState({
     storytellerId: 'p2',
-    storytellerCardId: null,
-    clue: null,
     players: [player('me'), player('p2'), player('p3')],
     myPlayerId: 'me',
     myHand: [],
-    mySubmittedCardIds: [],
-    myVotedSubmissionId: null,
     isHost: true,
     isStoryteller: false,
-    requiredSubmissions: 1,
-    revealedSubmissions: [],
-    lastRoundSummary: null,
-    roundHistory: [],
-    winnerIds: [],
-    gameEndReason: null,
-    deckRemaining: 100,
-    phaseDeadlineAt: null,
-    teams: [],
     ...overrides,
-  };
+  });
 }
 
 function roundSummary(myDelta: number): SanitizedGameState['lastRoundSummary'] {

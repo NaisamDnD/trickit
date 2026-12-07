@@ -1,19 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PREFERENCES, loadPreferences, savePreferences } from './preferences';
-
-function stubStorage(store: Map<string, string>) {
-  vi.stubGlobal('window', {
-    localStorage: {
-      getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => {
-        store.set(k, v);
-      },
-      removeItem: (k: string) => {
-        store.delete(k);
-      },
-    },
-  });
-}
+import { STORAGE_KEYS } from './storage';
+import { stubLocalStorage, stubThrowingLocalStorage } from './test-fixtures';
 
 describe('preferences', () => {
   afterEach(() => {
@@ -21,7 +9,7 @@ describe('preferences', () => {
   });
 
   it('round-trips saved values and clamps volumes', () => {
-    stubStorage(new Map());
+    stubLocalStorage();
     savePreferences({
       muted: true,
       volume: 1.7,
@@ -43,21 +31,16 @@ describe('preferences', () => {
   });
 
   it('falls back to defaults for missing or unparsable values', () => {
-    stubStorage(new Map([['lickit:sound:volume', 'loud']]));
+    stubLocalStorage([[STORAGE_KEYS.soundVolume, 'loud']]);
     expect(loadPreferences()).toEqual(DEFAULT_PREFERENCES);
   });
 
-  it('falls back to defaults without throwing when localStorage throws', () => {
-    vi.stubGlobal('window', {
-      localStorage: {
-        getItem: () => {
-          throw new Error('SecurityError');
-        },
-        setItem: () => {
-          throw new Error('QuotaExceededError');
-        },
-      },
-    });
+  it('falls back to defaults without throwing during SSR or when localStorage throws', () => {
+    vi.stubGlobal('window', undefined);
+    expect(loadPreferences()).toEqual(DEFAULT_PREFERENCES);
+    expect(() => savePreferences(DEFAULT_PREFERENCES)).not.toThrow();
+
+    stubThrowingLocalStorage();
     expect(loadPreferences()).toEqual(DEFAULT_PREFERENCES);
     expect(() => savePreferences(DEFAULT_PREFERENCES)).not.toThrow();
   });

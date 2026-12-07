@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isValidSupabaseConfig, parseAuthCallbackParams } from './supabase';
 
-describe('web Supabase configuration validation (D11)', () => {
+describe('web Supabase configuration validation', () => {
   it('rejects .env.example placeholder URLs and anon keys', () => {
     expect(
       isValidSupabaseConfig('https://your-project-id.supabase.co', 'sb_publishable_1234567890abcdef'),
@@ -26,7 +26,7 @@ describe('web Supabase configuration validation (D11)', () => {
   });
 });
 
-describe('parseAuthCallbackParams (D5)', () => {
+describe('parseAuthCallbackParams', () => {
   it('extracts hash auth errors such as otp_expired', () => {
     const parsed = parseAuthCallbackParams(
       '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired',

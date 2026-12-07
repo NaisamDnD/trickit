@@ -1,10 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  SOUNDTRACK_SRC,
-  __resetMusicStateForTests,
-  stopBackgroundMusic,
-  syncBackgroundMusic,
-} from './music';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 interface FakeAudioInstance {
   src: string;
@@ -15,6 +9,11 @@ interface FakeAudioInstance {
   paused: boolean;
   play: ReturnType<typeof vi.fn>;
   pause: ReturnType<typeof vi.fn>;
+}
+
+async function importFreshMusic() {
+  vi.resetModules();
+  return import('./music');
 }
 
 function setupFakeBrowser() {
@@ -61,38 +60,20 @@ function setupFakeBrowser() {
     },
   };
 
-  const storage = new Map<string, string>();
-  const fakeWindow = {
-    Audio: FakeAudio,
-    localStorage: {
-      getItem: (k: string) => storage.get(k) ?? null,
-      setItem: (k: string, v: string) => {
-        storage.set(k, v);
-      },
-      removeItem: (k: string) => {
-        storage.delete(k);
-      },
-    },
-  };
-
-  vi.stubGlobal('window', fakeWindow);
+  vi.stubGlobal('window', { Audio: FakeAudio });
   vi.stubGlobal('document', fakeDocument);
   vi.stubGlobal('navigator', { userActivation: { isActive: false, hasBeenActive: false } });
 
-  return { createdAudio, fakeDocument, fakeWindow, listeners };
+  return { createdAudio, fakeDocument };
 }
 
-describe('music controller (F1 & F14)', () => {
-  beforeEach(() => {
-    __resetMusicStateForTests();
-  });
-
+describe('music controller', () => {
   afterEach(() => {
-    __resetMusicStateForTests();
     vi.unstubAllGlobals();
   });
 
-  it('does not create or load Audio on initial mount and starts playback with preload=none on first gesture', async () => {
+  it('defers Audio creation until the first user gesture, then starts looped playback with preload=none', async () => {
+    const { SOUNDTRACK_SRC, stopBackgroundMusic, syncBackgroundMusic } = await importFreshMusic();
     const { createdAudio, fakeDocument } = setupFakeBrowser();
 
     syncBackgroundMusic({ enabled: true, volume: 0.2 });
@@ -114,6 +95,7 @@ describe('music controller (F1 & F14)', () => {
   });
 
   it('starts playback immediately on an explicit toggle from disabled to enabled', async () => {
+    const { syncBackgroundMusic } = await importFreshMusic();
     const { createdAudio } = setupFakeBrowser();
 
     syncBackgroundMusic({ enabled: false, volume: 0.25 });
@@ -127,7 +109,8 @@ describe('music controller (F1 & F14)', () => {
     expect(createdAudio[0]!.play).toHaveBeenCalledTimes(1);
   });
 
-  it('never creates Audio if disabled before any user interaction', () => {
+  it('never creates Audio if disabled before any user interaction', async () => {
+    const { syncBackgroundMusic } = await importFreshMusic();
     const { createdAudio, fakeDocument } = setupFakeBrowser();
 
     syncBackgroundMusic({ enabled: true, volume: 0.2 });

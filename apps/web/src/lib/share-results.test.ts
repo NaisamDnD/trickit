@@ -7,22 +7,7 @@ import {
 } from '@trickit/shared';
 import { buildShareResultsModel, pickBestClue } from './share-results-model';
 import { SHARE_CARD_FILENAME, shareOrDownloadGameResults } from './share-results';
-
-function makePlayer(overrides: Partial<PlayerPublicState> & { id: string }): PlayerPublicState {
-  return {
-    name: overrides.id,
-    avatar: 'fox',
-    isHost: false,
-    isReady: true,
-    isConnected: true,
-    score: 0,
-    handCount: 6,
-    hasSubmitted: false,
-    hasVoted: false,
-    seatIndex: 0,
-    ...overrides,
-  };
-}
+import { makePlayer } from './test-fixtures';
 
 function makeRound(
   roundNumber: number,
