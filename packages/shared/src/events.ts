@@ -8,6 +8,7 @@ import type {
   CastVotePayload,
   ChatMessagePayload,
   CreateRoomPayload,
+  DevAction,
   JoinRoomPayload,
   KickPlayerPayload,
   ReadyPayload,
@@ -67,6 +68,7 @@ export interface ClientToServerEvents {
   'game:next_round': (ack?: (res: AckResponse<void>) => void) => void;
   'game:play_again': (ack?: (res: AckResponse<void>) => void) => void;
   'chat:send': (payload: ChatMessagePayload, ack?: (res: AckResponse<void>) => void) => void;
+  'dev:action': (payload: DevAction, ack?: (res: AckResponse<void>) => void) => void;
 }
 
 export const ROOM_GONE_CODES = [
@@ -101,6 +103,7 @@ export type GameErrorCode =
   | 'INVALID_SETTINGS'
   | 'INVALID_SUBMISSION'
   | 'NOT_A_BOT'
+  | 'NOT_DEV'
   | 'NOT_HOST'
   | 'NOT_IN_ROOM'
   | 'NOT_STORYTELLER'
@@ -134,6 +137,8 @@ export interface SocketData {
   userId?: string;
   isPremium?: boolean;
   hasViewKey?: boolean;
+  /** The verified account is listed in the server's DEV_USER_IDS. */
+  isDev?: boolean;
 }
 
 export interface ServerToClientEvents {

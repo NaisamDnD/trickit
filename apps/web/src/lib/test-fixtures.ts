@@ -81,6 +81,7 @@ export function makeGameState(overrides: Partial<SanitizedGameState> = {}): Sani
     mySubmittedCardIds: [],
     myVotedSubmissionId: null,
     isHost: overrides.isHost ?? Boolean(myPlayer?.isHost),
+    isDev: false,
     isStoryteller: overrides.isStoryteller ?? storytellerId === myPlayerId,
     requiredSubmissions: 1,
     revealedSubmissions: [],

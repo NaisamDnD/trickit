@@ -19,7 +19,12 @@ import {
   type CardDescriptionsCatalog,
 } from './cards.js';
 import { systemClock, type ServerClock } from './clock.js';
-import { loadConfig, type ServerConfig, type ServerConfigOverrides } from './config.js';
+import {
+  isDevUser,
+  loadConfig,
+  type ServerConfig,
+  type ServerConfigOverrides,
+} from './config.js';
 import {
   createHttpRateLimitMiddleware,
   getClientIpFromHeaders,
@@ -255,11 +260,15 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
 
     verifyAccessToken(accessToken)
       .then(async (userId) => {
+        const isPremium = userId ? await premium.isPremium(userId) : false;
         socket.data.userId = userId;
-        socket.data.isPremium = userId ? await premium.isPremium(userId) : false;
+        socket.data.isPremium = isPremium;
+        socket.data.isDev = isDevUser(config, userId);
       })
       .catch(() => {
         socket.data.userId = undefined;
+        socket.data.isPremium = false;
+        socket.data.isDev = false;
       })
       .finally(() => {
         next();
@@ -293,12 +302,52 @@ export function createServer(options: CreateServerOptions = {}): ServerInstance 
     res.json({ rooms: roomManager.getPublicRooms() });
   });
 
+  const verifyBearerUserId = async (req: Request): Promise<string | undefined> => {
+    const match = /^Bearer\s+(\S+)$/i.exec(req.header('authorization')?.trim() ?? '');
+    const token = match?.[1] ?? '';
+    return isJwtShaped(token) ? await verifyAccessToken(token) : undefined;
+  };
+
   const requireUserId = async (req: Request): Promise<string> => {
-    const token = req.header('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
-    const userId = isJwtShaped(token) ? await verifyAccessToken(token) : undefined;
+    const userId = await verifyBearerUserId(req);
     if (!userId) throw new PremiumError(401, 'Sign in to get premium.');
     return userId;
   };
+
+  const requireDev = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const userId = await verifyBearerUserId(req);
+      if (!userId) {
+        res.status(401).json({ error: 'Unauthorized.', code: 'UNAUTHORIZED' });
+        return;
+      }
+      if (!isDevUser(config, userId)) {
+        res.status(403).json({ error: 'Forbidden.', code: 'NOT_DEV' });
+        return;
+      }
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  const devRouter = express.Router();
+  devRouter.use(httpRateLimit, requireDev);
+
+  devRouter.get('/rooms', (_req, res) => {
+    res.json(roomManager.getDevRooms());
+  });
+
+  devRouter.post('/rooms/:roomId/close', (req, res) => {
+    const roomId = typeof req.params.roomId === 'string' ? req.params.roomId : '';
+    if (!roomManager.closeRoom(roomId)) {
+      res.status(404).json({ error: 'Room not found.', code: 'ROOM_NOT_FOUND' });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  publicRouter.use('/api/dev', devRouter);
 
   const sendPremiumError = (res: Response, err: unknown) => {
     const status = err instanceof PremiumError ? err.status : 500;

@@ -7,8 +7,10 @@ import {
   castVote,
   checkGameEndCondition,
   createGameState,
+  endGame,
   GameError,
   getActivePlayers,
+  getDevRoomSummary,
   getPlayerView,
   getPublicRoomSummary,
   getWatchers,
@@ -1311,5 +1313,43 @@ describe('Spectator mode (watchers)', () => {
     expect(isSeated(state.players.find((p) => p.id === 'late1'))).toBe(true);
     expect(isWatcher(state.players.find((p) => p.id === 'w1'))).toBe(true);
     expect(getActivePlayers(state)).toHaveLength(4);
+  });
+
+  it('endGame transitions active phases to GAME_RESULTS with MANUAL reason and rejects lobby/results', () => {
+    const rng = createSeededRng(606);
+    const lobby = setupLobby(3, 120);
+    expect(() => endGame(lobby)).toThrowError(expect.objectContaining({ code: 'INVALID_PHASE' }));
+
+    let state = startGame(lobby, 'p1', { rng, now: 1000 });
+    const storyteller = state.storytellerId!;
+    const card = state.players.find((p) => p.id === storyteller)!.hand[0]!;
+    state = submitClue(state, storyteller, card, 'Distant harbor', { now: 2000 });
+    expect(state.phase).toBe('CARD_SUBMISSION');
+
+    const ended = endGame(state);
+    expect(ended.phase).toBe('GAME_RESULTS');
+    expect(ended.gameEndReason).toBe('MANUAL');
+    expect(ended.phaseDeadlineAt).toBeNull();
+    expect(ended.storytellerId).toBeNull();
+    expect(ended.winnerIds).toEqual(['p1', 'p2', 'p3']);
+
+    expect(() => endGame(ended)).toThrowError(expect.objectContaining({ code: 'INVALID_PHASE' }));
+    expect(playAgain(ended, 'p1').phase).toBe('LOBBY');
+  });
+
+  it('sets isDev only for the viewer and builds DevRoomSummary from PublicRoomSummary', () => {
+    const state = setupLobby(3, 120, { visibility: 'private', roomName: 'Secret Table' });
+    const normalView = getPlayerView(state, 'p1');
+    const devView = getPlayerView(state, 'p2', { isDev: true });
+
+    expect(normalView.isDev).toBe(false);
+    expect(devView.isDev).toBe(true);
+    expect(devView.players.every((p) => !('isDev' in p))).toBe(true);
+
+    expect(getDevRoomSummary(state)).toEqual({
+      ...getPublicRoomSummary(state),
+      visibility: 'private',
+      playerNames: ['Player 1', 'Player 2', 'Player 3'],
+    });
   });
 });

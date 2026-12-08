@@ -18,6 +18,7 @@ import {
   isLobbyPhase,
   isMidRoundPhase,
   isResultsPhase,
+  type DevRoomSummary,
   type GameEndReason,
   type GameErrorCode,
   type GamePhase,
@@ -103,6 +104,7 @@ export interface EngineOptions {
 
 export interface PlayerViewOptions {
   includeStorytellerCard?: boolean;
+  isDev?: boolean;
 }
 
 export interface CreateGameOptions {
@@ -560,9 +562,9 @@ function settleRoundAfterDeparture(
   beginNextRoundInternal(state, options.now ?? Date.now());
 }
 
-function abortMidRound(state: GameState, removedId: string): void {
+function abortMidRound(state: GameState, removedId?: string): void {
   for (const [ownerId, cardIds] of Object.entries(state.submissions)) {
-    if (ownerId === removedId) continue;
+    if (removedId !== undefined && ownerId === removedId) continue;
     const owner = state.players.find((p) => p.id === ownerId);
     if (owner) {
       owner.hand.push(...cardIds);
@@ -1301,6 +1303,18 @@ export function nextRound(
   return next;
 }
 
+export function endGame(state: GameState): GameState {
+  if (isLobbyPhase(state.phase) || state.phase === 'GAME_RESULTS') {
+    throw new GameError('INVALID_PHASE', 'Can only end a game that is currently in progress.');
+  }
+  const next = cloneState(state);
+  if (isMidRoundPhase(next.phase)) {
+    abortMidRound(next);
+  }
+  finalizeGame(next, 'MANUAL');
+  return next;
+}
+
 export function playAgain(
   state: GameState,
   requesterId: string,
@@ -1492,6 +1506,7 @@ export function getPlayerView(
     mySubmittedCardIds: state.submissions[playerId] ? [...state.submissions[playerId]!] : [],
     myVotedSubmissionId: state.votes[playerId] ?? null,
     isHost: viewer?.isHost ?? false,
+    isDev: Boolean(options.isDev),
     isStoryteller,
     requiredSubmissions,
     revealedSubmissions,
@@ -1540,5 +1555,13 @@ export function getPublicRoomSummary(state: GameState): PublicRoomSummary {
     blitz: state.settings.blitz,
     teams: state.settings.teams,
     deck: state.settings.deck,
+  };
+}
+
+export function getDevRoomSummary(state: GameState): DevRoomSummary {
+  return {
+    ...getPublicRoomSummary(state),
+    visibility: state.settings.visibility,
+    playerNames: state.players.map((p) => p.name),
   };
 }

@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { SOCKET_URL } from './env';
 import { useGame } from './game-store';
+import { callServerApi } from './server-api';
 import { getSupabaseClient } from './supabase';
 
 export function isPremiumActive(premiumUntil: string | null): boolean {
@@ -38,15 +38,10 @@ export function usePremium() {
   return { userId, premiumUntil, isPremium: isPremiumActive(premiumUntil), loaded, refresh };
 }
 
-export async function callPremiumApi<T>(path: 'checkout' | 'confirm'): Promise<T> {
-  const { data } = (await getSupabaseClient()?.auth.getSession()) ?? { data: { session: null } };
-  const token = data.session?.access_token;
-  if (!token) throw new Error('Sign in to get premium.');
-  const res = await fetch(`${SOCKET_URL}/api/premium/${path}`, {
+export function callPremiumApi<T>(path: 'checkout' | 'confirm'): Promise<T> {
+  return callServerApi<T>(`/api/premium/${path}`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
+    unauthenticatedMessage: 'Sign in to get premium.',
+    fallbackError: 'Payment failed. Try again.',
   });
-  const body = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(body.error ?? 'Payment failed. Try again.');
-  return body;
 }

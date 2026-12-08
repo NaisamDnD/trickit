@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import {
   isLobbyPhase,
+  isSeated,
   isWatcher,
   type ChatMessage,
+  type DevRoomSummary,
   type PublicRoomSummary,
   type SessionJoinResult,
 } from '@trickit/shared';
@@ -13,6 +15,8 @@ import {
   beginVoting,
   castVote,
   createGameState,
+  endGame,
+  getDevRoomSummary,
   getPlayerView,
   getPublicRoomSummary,
   handleTimeoutAction,
@@ -43,6 +47,7 @@ import { SessionStore, type PlayerSession } from './rooms/session-store.js';
 import {
   SocketGateway,
   type ParsedCreateRoom,
+  type ParsedDevAction,
   type ParsedJoinRoom,
 } from './rooms/socket-gateway.js';
 import {
@@ -258,6 +263,7 @@ export class RoomManager {
           );
         },
         sendChat: (socket, payload) => this.handleChatSend(socket, payload.text),
+        devAction: (socket, payload) => this.handleDevAction(socket, payload),
         disconnect: (socket) => this.handleDisconnect(socket),
       },
     });
@@ -604,18 +610,34 @@ export class RoomManager {
   }
 
   private handleKickPlayer(socket: TypedSocket, targetPlayerId: string): void {
-    const { room, roomId, playerId } = this.requireMembership(socket);
-    const isKickablePhase =
-      isLobbyPhase(room.state.phase) || room.state.phase === 'GAME_RESULTS';
-    if (!isKickablePhase) {
-      throw new GameError('INVALID_PHASE', 'Players can only be kicked while in the lobby.');
+    const { room, playerId } = this.requireMembership(socket);
+    this.kickPlayerFromRoom(room, playerId, targetPlayerId, { asDev: false });
+  }
+
+  private kickPlayerFromRoom(
+    room: RoomRecord,
+    actorId: string,
+    targetPlayerId: string,
+    options: { asDev: boolean },
+  ): void {
+    const roomId = room.state.roomId;
+    if (!options.asDev) {
+      const isKickablePhase =
+        isLobbyPhase(room.state.phase) || room.state.phase === 'GAME_RESULTS';
+      if (!isKickablePhase) {
+        throw new GameError('INVALID_PHASE', 'Players can only be kicked while in the lobby.');
+      }
+    } else if (actorId === targetPlayerId) {
+      throw new GameError('CANNOT_KICK_SELF', 'You cannot kick yourself.');
     }
 
     const targetWasHost =
       room.state.players.find((p) => p.id === targetPlayerId)?.isHost === true;
 
     this.commit(room, (r) => {
-      r.state = kickPlayer(r.state, playerId, targetPlayerId, { now: this.clock.now() });
+      r.state = options.asDev
+        ? removePlayer(r.state, targetPlayerId, { now: this.clock.now() })
+        : kickPlayer(r.state, actorId, targetPlayerId, { now: this.clock.now() });
       this.botRunner.clearBot(roomId, targetPlayerId);
 
       const kickedSocketId = this.sessions.removePlayerSession(roomId, targetPlayerId);
@@ -624,7 +646,9 @@ export class RoomManager {
         if (targetSocket) {
           targetSocket.emit('room:kicked', {
             roomId,
-            reason: 'You were removed from the room by the host.',
+            reason: options.asDev
+              ? 'You were removed from the room.'
+              : 'You were removed from the room by the host.',
           });
           void targetSocket.leave(socketRoomChannel(roomId));
         }
@@ -634,6 +658,55 @@ export class RoomManager {
         this.sessions.clearHostTransferTimer(roomId);
       }
     });
+  }
+
+  private handleDevAction(socket: TypedSocket, action: ParsedDevAction): void {
+    if (socket.data.isDev !== true) {
+      throw new GameError('NOT_DEV', 'Only dev accounts can perform this action.');
+    }
+    const { room, roomId, playerId } = this.requireMembership(socket);
+
+    switch (action.type) {
+      case 'take_host': {
+        const player = room.state.players.find((p) => p.id === playerId);
+        if (!player) {
+          throw new GameError('PLAYER_NOT_FOUND', 'Player not found in room.');
+        }
+        if (!isSeated(player)) {
+          throw new GameError('SPECTATOR_CANNOT_ACT', 'Spectators cannot take host.');
+        }
+        this.commit(room, (r) => {
+          r.state = this.sessions.transferHost(roomId, r.state, playerId);
+        });
+        return;
+      }
+      case 'skip_phase': {
+        if (room.state.phase === 'CARD_REVEAL') {
+          this.advanceReveal(room, 'always');
+          return;
+        }
+        if (room.state.phase === 'ROUND_RESULTS') {
+          this.commit(room, (r) => {
+            r.state = nextRound(r.state, undefined, { now: this.clock.now() });
+          });
+          return;
+        }
+        if (!this.advanceTurnTimeout(room, 'always')) {
+          throw new GameError('INVALID_PHASE', 'No active phase to skip.');
+        }
+        return;
+      }
+      case 'end_game': {
+        this.commit(room, (r) => {
+          r.state = endGame(r.state);
+        });
+        return;
+      }
+      case 'kick': {
+        this.kickPlayerFromRoom(room, playerId, action.targetPlayerId, { asDev: true });
+        return;
+      }
+    }
   }
 
   private handleAddBot(socket: TypedSocket): void {
@@ -756,19 +829,44 @@ export class RoomManager {
     });
   }
 
+  private advanceReveal(room: RoomRecord, touch: CommitOptions['touch']): void {
+    this.commit(
+      room,
+      (r) => {
+        r.state = beginVoting(r.state, { now: this.clock.now() });
+      },
+      { touch },
+    );
+  }
+
+  private advanceTurnTimeout(room: RoomRecord, touch: CommitOptions['touch']): boolean {
+    let advanced = false;
+    this.commit(
+      room,
+      (r) => {
+        const nextState = handleTimeoutAction(r.state, {
+          autoAdvanceReveal: false,
+          now: this.clock.now(),
+        });
+        if (nextState.phase === r.state.phase) {
+          return false;
+        }
+        r.state = nextState;
+        advanced = true;
+        return true;
+      },
+      { touch },
+    );
+    return advanced;
+  }
+
   private handleRevealComplete(roomId: string): void {
     const room = this.roomsById.get(roomId);
     if (!room || room.state.phase !== 'CARD_REVEAL') {
       return;
     }
     try {
-      this.commit(
-        room,
-        (r) => {
-          r.state = beginVoting(r.state, { now: this.clock.now() });
-        },
-        { touch: 'if-human-connected' },
-      );
+      this.advanceReveal(room, 'if-human-connected');
     } catch (err) {
       captureServerException(err);
       console.error('[room-manager] Failed to advance CARD_REVEAL to VOTING:', err);
@@ -781,22 +879,7 @@ export class RoomManager {
       return;
     }
     try {
-      this.commit(
-        room,
-        (r) => {
-          const prevPhase = r.state.phase;
-          const nextState = handleTimeoutAction(r.state, {
-            autoAdvanceReveal: false,
-            now: this.clock.now(),
-          });
-          if (nextState.phase === prevPhase) {
-            return false;
-          }
-          r.state = nextState;
-          return true;
-        },
-        { touch: 'if-human-connected' },
-      );
+      this.advanceTurnTimeout(room, 'if-human-connected');
     } catch (err) {
       captureServerException(err);
       console.error('[room-manager] Failed to execute AFK timeout action:', err);
@@ -816,9 +899,14 @@ export class RoomManager {
     }
   }
 
+  private canSeeStorytellerCard(socket: TypedSocket): boolean {
+    return socket.data.hasViewKey === true || socket.data.isDev === true;
+  }
+
   private viewFor(room: RoomRecord, playerId: string, socket: TypedSocket) {
     return getPlayerView(room.state, playerId, {
-      includeStorytellerCard: socket.data.hasViewKey === true,
+      includeStorytellerCard: this.canSeeStorytellerCard(socket),
+      isDev: socket.data.isDev === true,
     });
   }
 
@@ -912,6 +1000,28 @@ export class RoomManager {
       }
     }
     return publicRooms;
+  }
+
+  public getDevRooms(): DevRoomSummary[] {
+    const rooms: DevRoomSummary[] = [];
+    for (const room of this.roomsById.values()) {
+      rooms.push(getDevRoomSummary(room.state));
+    }
+    return rooms;
+  }
+
+  public closeRoom(roomId: string): boolean {
+    const room = this.roomsById.get(roomId);
+    if (!room) {
+      return false;
+    }
+    const wasPublic = room.state.settings.visibility === 'public';
+    this.notifyRoomClosed(room, 'This room was closed.');
+    this.deleteRoom(room);
+    if (wasPublic) {
+      this.broadcastPublicRooms();
+    }
+    return true;
   }
 
   public getConnectedPlayerCount(): number {

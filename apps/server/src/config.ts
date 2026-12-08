@@ -59,6 +59,7 @@ export interface ServerConfig {
   reconnectGraceMs: number;
   hostGraceMs: number;
   viewKey?: string;
+  devUserIds: ReadonlySet<string>;
   inactiveRoomTtlMs: number;
   maxActiveRooms: number;
   maxActiveRoomsPerIp: number;
@@ -130,6 +131,25 @@ function parseCorsOrigins(raw: string | undefined): string[] {
 function parseOptionalString(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
   return trimmed && trimmed.length > 0 ? trimmed : undefined;
+}
+
+function parseDevUserIds(raw: string | undefined): ReadonlySet<string> {
+  if (!raw) {
+    return new Set();
+  }
+  return new Set(
+    raw
+      .split(',')
+      .map((id) => id.trim())
+      .filter((id) => id.length > 0),
+  );
+}
+
+export function isDevUser(
+  config: Pick<ServerConfig, 'devUserIds'>,
+  userId: string | undefined,
+): boolean {
+  return Boolean(userId && config.devUserIds.has(userId));
 }
 
 export function resolveCardManifestPath(rawPath?: string): string {
@@ -304,6 +324,7 @@ export function loadConfig(overrides: ServerConfigOverrides = {}): ServerConfig 
     reconnectGraceMs: parseIntEnv(process.env.RECONNECT_GRACE_MS, 90_000, 50),
     hostGraceMs: parseIntEnv(process.env.HOST_GRACE_MS, DEFAULT_HOST_GRACE_MS, 0),
     viewKey: parseOptionalString(process.env.VIEW_KEY),
+    devUserIds: parseDevUserIds(process.env.DEV_USER_IDS),
     inactiveRoomTtlMs: parseIntEnv(process.env.INACTIVE_ROOM_TTL_MS, 1_800_000, 1_000),
     maxActiveRooms: parseIntEnv(process.env.MAX_ACTIVE_ROOMS, DEFAULT_MAX_ACTIVE_ROOMS, 1),
     maxActiveRoomsPerIp: parseIntEnv(

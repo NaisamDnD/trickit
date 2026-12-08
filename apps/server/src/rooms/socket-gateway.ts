@@ -3,6 +3,7 @@ import {
   castVoteSchema,
   chatMessageSchema,
   createRoomSchema,
+  devActionSchema,
   joinRoomSchema,
   kickPlayerSchema,
   readySchema,
@@ -73,6 +74,7 @@ export type ParsedSubmitClue = z.output<typeof submitClueSchema>;
 export type ParsedSubmitCards = z.output<typeof submitCardsSchema>;
 export type ParsedCastVote = z.output<typeof castVoteSchema>;
 export type ParsedChatMessage = z.output<typeof chatMessageSchema>;
+export type ParsedDevAction = z.output<typeof devActionSchema>;
 
 export interface RoomCommandHandlers {
   getPlayerId(socketId: string): string | undefined;
@@ -94,6 +96,7 @@ export interface RoomCommandHandlers {
   nextRound(socket: TypedSocket): void;
   playAgain(socket: TypedSocket): void;
   sendChat(socket: TypedSocket, payload: ParsedChatMessage): void;
+  devAction(socket: TypedSocket, payload: ParsedDevAction): void;
   disconnect(socket: TypedSocket): void;
 }
 
@@ -262,6 +265,12 @@ export class SocketGateway {
     socket.on('chat:send', (payload, ack) => {
       this.handleInRoomCommand(socket, ack, 'chat', RATE_LIMIT_RULES.chat, RATE_LIMIT_RULES.chatIp, () => {
         this.handlers.sendChat(socket, chatMessageSchema.parse(payload));
+      });
+    });
+
+    socket.on('dev:action', (payload, ack) => {
+      this.handleInRoomCommand(socket, ack, 'game_action', RATE_LIMIT_RULES.gameAction, RATE_LIMIT_RULES.gameActionIp, () => {
+        this.handlers.devAction(socket, devActionSchema.parse(payload));
       });
     });
 

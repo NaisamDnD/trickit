@@ -21,10 +21,10 @@ export class MatchRecorder {
     if (room.gamePersisted) {
       return;
     }
-    // Skip persisting games aborted by departures before any round finished.
+    // Skip persisting games ended manually or aborted by departures before any round finished.
     if (
-      room.state.gameEndReason === 'NOT_ENOUGH_PLAYERS' &&
-      room.state.roundHistory.length < 1
+      room.state.gameEndReason === 'MANUAL' ||
+      (room.state.gameEndReason === 'NOT_ENOUGH_PLAYERS' && room.state.roundHistory.length < 1)
     ) {
       return;
     }

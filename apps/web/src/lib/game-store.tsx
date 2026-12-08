@@ -14,6 +14,7 @@ import {
   type AckResponse,
   type ChatMessage,
   type ClientToServerEvents,
+  type DevAction,
   type PublicRoomSummary,
   type SanitizedGameState,
   type ServerToClientEvents,
@@ -82,6 +83,7 @@ interface GameContextValue {
   addBot: () => Promise<AckResponse<void>>;
   removeBot: (playerId: string) => Promise<AckResponse<void>>;
   sendChat: (text: string) => Promise<AckResponse<void>>;
+  devAction: (action: DevAction) => Promise<AckResponse<void>>;
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
@@ -659,6 +661,17 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     [ensureSocket, pushToast],
   );
 
+  const devAction = useCallback(
+    async (action: DevAction): Promise<AckResponse<void>> => {
+      const socket = ensureSocket();
+      if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
+      const res = await emitWithAck<void>(socket, 'dev:action', action);
+      if (!res.ok) pushToast(res.error, 'error');
+      return res;
+    },
+    [ensureSocket, pushToast],
+  );
+
   const clearRoomTerminalState = useCallback(() => setRoomTerminalState(null), []);
 
   const value = useMemo<GameContextValue>(
@@ -692,6 +705,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       addBot,
       removeBot,
       sendChat,
+      devAction,
     }),
     [
       connectionStatus,
@@ -723,6 +737,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       addBot,
       removeBot,
       sendChat,
+      devAction,
     ],
   );
 

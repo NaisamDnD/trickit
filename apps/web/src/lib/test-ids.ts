@@ -12,6 +12,17 @@ export const TEST_IDS = {
   takeSeatBtn: 'take-seat-btn',
   watchInsteadBtn: 'watch-instead-btn',
   recapRound: (roundNumber: number) => `recap-round-${roundNumber}` as const,
+  devMenuBtn: 'dev-menu-btn',
+  devMenu: 'dev-menu',
+  devTakeHostBtn: 'dev-take-host-btn',
+  devSkipPhaseBtn: 'dev-skip-phase-btn',
+  devEndGameBtn: 'dev-end-game-btn',
+  devKickBtn: (playerId: string) => `dev-kick-${playerId}` as const,
+  devConfirmBtn: 'dev-confirm-btn',
+  devStorytellerPeek: 'dev-storyteller-peek',
+  devRefreshBtn: 'dev-refresh-btn',
+  devWatchLink: (roomCode: string) => `dev-watch-${roomCode}` as const,
+  devCloseRoomBtn: (roomId: string) => `dev-close-room-${roomId}` as const,
 } as const;
 
 export const DATA_ATTRS = {

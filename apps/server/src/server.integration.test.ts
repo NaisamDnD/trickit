@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   AVATAR_PRESETS,
+  isRoomGoneCode,
   isSeated,
   isWatcher,
   MAX_SPECTATORS,
+  type DevRoomSummary,
   type PublicRoomSummary,
   type SanitizedGameState,
   type SessionJoinResult,
@@ -1832,5 +1834,440 @@ describe('Security and robustness', () => {
       }
       await localServer.stop();
     }
+  });
+
+  describe('Dev account', () => {
+    const DEV_USER_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const REGULAR_USER_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const DEV_JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZXYifQ.dev_signature';
+    const REGULAR_JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJyZWd1bGFyIn0.regular_signature';
+    const BAD_JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJiYWQifQ.bad_signature';
+    const VIEW_KEY = 'secret-view-key';
+
+    async function createDevServer(persistedGames: PersistCompletedGameInput[] = []) {
+      const localClock = new ManualClock();
+      const persistence: GamePersistence = {
+        isEnabled: () => true,
+        persistCompletedGame: async (input) => {
+          persistedGames.push(input);
+        },
+      };
+      const localServer = createServer({
+        clock: localClock,
+        persistence,
+        config: {
+          port: 0,
+          cardRevealDelayMs: 50,
+          reconnectGraceMs: 30_000,
+          hostGraceMs: 100,
+          viewKey: VIEW_KEY,
+          devUserIds: new Set([DEV_USER_ID]),
+          bots: { ai: { enabled: false, anthropicApiKey: undefined, geminiApiKey: undefined } },
+        },
+        verifyAccessToken: async (token) => {
+          if (token === DEV_JWT) return DEV_USER_ID;
+          if (token === REGULAR_JWT) return REGULAR_USER_ID;
+          return undefined;
+        },
+        premium: {
+          isEnabled: () => false,
+          isPremium: async () => false,
+          startCheckout: async () => '',
+          confirmTransaction: async () => undefined,
+          confirmPending: async () => null,
+        },
+      });
+      const started = await localServer.start(0);
+      return { localServer, localClock, url: started.url };
+    }
+
+    it('grants isDev and storytellerCardId only to dev, keeps VIEW_KEY separate, and blocks non-dev actions', async () => {
+      const { localServer, url } = await createDevServer();
+      const sockets: ClientSocket[] = [];
+      const openLocal = async (auth?: { accessToken?: string; k?: string }) => {
+        const s = await connectClient(url, auth ? { auth } : {});
+        sockets.push(s);
+        return s;
+      };
+
+      try {
+        const host = await openLocal({ accessToken: REGULAR_JWT });
+        const dev = await openLocal({ accessToken: DEV_JWT });
+        const viewKeyPlayer = await openLocal({ k: VIEW_KEY });
+
+        const created = await emitWithAck<SessionJoinResult>((ack) =>
+          host.emit('room:create', { playerName: 'Host', avatar: 'fox' }, ack),
+        );
+        expect(created.ok).toBe(true);
+        if (!created.ok) return;
+        expect(created.data.state.isDev).toBe(false);
+
+        const devJoin = await emitWithAck<SessionJoinResult>((ack) =>
+          dev.emit('room:join', { roomCode: created.data.roomCode, playerName: 'Dev', avatar: 'owl' }, ack),
+        );
+        const keyJoin = await emitWithAck<SessionJoinResult>((ack) =>
+          viewKeyPlayer.emit(
+            'room:join',
+            { roomCode: created.data.roomCode, playerName: 'Keyed', avatar: 'cat' },
+            ack,
+          ),
+        );
+        expect(devJoin.ok && keyJoin.ok).toBe(true);
+        if (!devJoin.ok || !keyJoin.ok) return;
+
+        expect(devJoin.data.state.isDev).toBe(true);
+        expect(keyJoin.data.state.isDev).toBe(false);
+        expect(devJoin.data.state.players.every((p) => !('isDev' in p))).toBe(true);
+
+        // Non-dev (regular user and VIEW_KEY holder) are rejected with NOT_DEV.
+        for (const nonDev of [host, viewKeyPlayer]) {
+          const denied = await emitWithAck<void>((ack) =>
+            nonDev.emit('dev:action', { type: 'take_host' }, ack),
+          );
+          expect(denied.ok).toBe(false);
+          if (!denied.ok) expect(denied.code).toBe('NOT_DEV');
+        }
+
+        // Start game and submit clue: both dev and VIEW_KEY holder see storytellerCardId, regular player does not.
+        const clueStates = Promise.all([
+          waitForState(host, (st) => st.phase === 'CLUE_SUBMISSION'),
+          waitForState(dev, (st) => st.phase === 'CLUE_SUBMISSION'),
+          waitForState(viewKeyPlayer, (st) => st.phase === 'CLUE_SUBMISSION'),
+        ]);
+        await emitWithAck<void>((ack) => host.emit('room:start_game', ack));
+        const [hostClue, devClue, keyClue] = await clueStates;
+
+        const byId = new Map([
+          [created.data.playerId, { socket: host, state: hostClue }],
+          [devJoin.data.playerId, { socket: dev, state: devClue }],
+          [keyJoin.data.playerId, { socket: viewKeyPlayer, state: keyClue }],
+        ]);
+        const teller = byId.get(hostClue.storytellerId!)!;
+        const tellerCard = teller.state.myHand[0]!;
+
+        const subStates = Promise.all([
+          waitForState(host, (st) => st.phase === 'CARD_SUBMISSION'),
+          waitForState(dev, (st) => st.phase === 'CARD_SUBMISSION'),
+          waitForState(viewKeyPlayer, (st) => st.phase === 'CARD_SUBMISSION'),
+        ]);
+        const clueRes = await emitWithAck<void>((ack) =>
+          teller.socket.emit('game:submit_clue', { cardId: tellerCard, clue: 'Velvet lantern' }, ack),
+        );
+        expect(clueRes.ok).toBe(true);
+        const [hostSub, devSub, keySub] = await subStates;
+
+        expect(hostSub.isDev).toBe(false);
+        expect(hostSub.storytellerCardId).toBeNull();
+        expect(devSub.isDev).toBe(true);
+        expect(devSub.storytellerCardId).toBe(tellerCard);
+        expect(keySub.isDev).toBe(false);
+        expect(keySub.storytellerCardId).toBe(tellerCard);
+      } finally {
+        for (const s of sockets) {
+          if (s.connected) s.disconnect();
+        }
+        await localServer.stop();
+      }
+    });
+
+    it('supports take_host, skip_phase across every phase, and end_game without persisting stats', async () => {
+      const persisted: PersistCompletedGameInput[] = [];
+      const { localServer, url } = await createDevServer(persisted);
+      const sockets: ClientSocket[] = [];
+      const openLocal = async (auth?: { accessToken?: string }) => {
+        const s = await connectClient(url, auth ? { auth } : {});
+        sockets.push(s);
+        return s;
+      };
+
+      try {
+        const host = await openLocal({ accessToken: REGULAR_JWT });
+        const dev = await openLocal({ accessToken: DEV_JWT });
+        const p3 = await openLocal();
+
+        const created = await emitWithAck<SessionJoinResult>((ack) =>
+          host.emit('room:create', { playerName: 'Host', avatar: 'fox' }, ack),
+        );
+        if (!created.ok) throw new Error('create failed');
+        const code = created.data.roomCode;
+
+        const devJoin = await emitWithAck<SessionJoinResult>((ack) =>
+          dev.emit('room:join', { roomCode: code, playerName: 'Dev', avatar: 'owl' }, ack),
+        );
+        const p3Join = await emitWithAck<SessionJoinResult>((ack) =>
+          p3.emit('room:join', { roomCode: code, playerName: 'P3', avatar: 'cat' }, ack),
+        );
+        if (!devJoin.ok || !p3Join.ok) throw new Error('join failed');
+
+        // skip_phase and end_game reject in LOBBY.
+        const skipInLobby = await emitWithAck<void>((ack) =>
+          dev.emit('dev:action', { type: 'skip_phase' }, ack),
+        );
+        expect(skipInLobby.ok).toBe(false);
+        if (!skipInLobby.ok) expect(skipInLobby.code).toBe('INVALID_PHASE');
+
+        const endInLobby = await emitWithAck<void>((ack) =>
+          dev.emit('dev:action', { type: 'end_game' }, ack),
+        );
+        expect(endInLobby.ok).toBe(false);
+        if (!endInLobby.ok) expect(endInLobby.code).toBe('INVALID_PHASE');
+
+        // take_host transfers host to dev and broadcasts to everyone.
+        const hostSeesTransfer = waitForState(host, (st) => !st.isHost);
+        const devSeesTransfer = waitForState(dev, (st) => st.isHost);
+        const takeHostRes = await emitWithAck<void>((ack) =>
+          dev.emit('dev:action', { type: 'take_host' }, ack),
+        );
+        expect(takeHostRes.ok).toBe(true);
+        await Promise.all([hostSeesTransfer, devSeesTransfer]);
+
+        // Start game as dev (now host), then step through every phase via skip_phase.
+        const pClue = waitForState(host, (st) => st.phase === 'CLUE_SUBMISSION');
+        expect((await emitWithAck<void>((ack) => dev.emit('room:start_game', ack))).ok).toBe(true);
+        await pClue;
+
+        for (const expectedPhase of [
+          'CARD_SUBMISSION',
+          'CARD_REVEAL',
+          'VOTING',
+          'ROUND_RESULTS',
+          'CLUE_SUBMISSION',
+        ] as const) {
+          const nextStateP = waitForState(host, (st) => st.phase === expectedPhase);
+          const skipRes = await emitWithAck<void>((ack) =>
+            dev.emit('dev:action', { type: 'skip_phase' }, ack),
+          );
+          expect(skipRes.ok).toBe(true);
+          const nextState = await nextStateP;
+          expect(nextState.phase).toBe(expectedPhase);
+        }
+
+        // end_game jumps straight to GAME_RESULTS with MANUAL reason and does not persist to stats.
+        const resultsP = waitForState(host, (st) => st.phase === 'GAME_RESULTS');
+        const endRes = await emitWithAck<void>((ack) =>
+          dev.emit('dev:action', { type: 'end_game' }, ack),
+        );
+        expect(endRes.ok).toBe(true);
+        const results = await resultsP;
+        expect(results.gameEndReason).toBe('MANUAL');
+
+        await localServer.roomManager.drainPersistence();
+        expect(persisted).toHaveLength(0);
+      } finally {
+        for (const s of sockets) {
+          if (s.connected) s.disconnect();
+        }
+        await localServer.stop();
+      }
+    });
+
+    it('lets dev kick players in lobby and mid-game without being host, while forbidding self-kick', async () => {
+      const { localServer, url } = await createDevServer();
+      const sockets: ClientSocket[] = [];
+      const openLocal = async (auth?: { accessToken?: string }) => {
+        const s = await connectClient(url, auth ? { auth } : {});
+        sockets.push(s);
+        return s;
+      };
+
+      try {
+        const host = await openLocal({ accessToken: REGULAR_JWT });
+        const dev = await openLocal({ accessToken: DEV_JWT });
+        const p3 = await openLocal();
+        const p4 = await openLocal();
+        const p5 = await openLocal();
+
+        const created = await emitWithAck<SessionJoinResult>((ack) =>
+          host.emit('room:create', { playerName: 'Host', avatar: 'fox' }, ack),
+        );
+        if (!created.ok) throw new Error('create failed');
+        const code = created.data.roomCode;
+
+        const devJoin = await emitWithAck<SessionJoinResult>((ack) =>
+          dev.emit('room:join', { roomCode: code, playerName: 'Dev', avatar: 'owl' }, ack),
+        );
+        const p3Join = await emitWithAck<SessionJoinResult>((ack) =>
+          p3.emit('room:join', { roomCode: code, playerName: 'P3', avatar: 'cat' }, ack),
+        );
+        const p4Join = await emitWithAck<SessionJoinResult>((ack) =>
+          p4.emit('room:join', { roomCode: code, playerName: 'P4', avatar: 'moon' }, ack),
+        );
+        const p5Join = await emitWithAck<SessionJoinResult>((ack) =>
+          p5.emit('room:join', { roomCode: code, playerName: 'P5', avatar: 'star' }, ack),
+        );
+        if (!devJoin.ok || !p3Join.ok || !p4Join.ok || !p5Join.ok) throw new Error('join failed');
+
+        // Self-kick is rejected.
+        const selfKick = await emitWithAck<void>((ack) =>
+          dev.emit('dev:action', { type: 'kick', targetPlayerId: devJoin.data.playerId }, ack),
+        );
+        expect(selfKick.ok).toBe(false);
+        if (!selfKick.ok) expect(selfKick.code).toBe('CANNOT_KICK_SELF');
+
+        // Lobby kick (dev is NOT host): p5 receives room:kicked.
+        const p5Kicked = new Promise<{ roomId: string; reason: string }>((resolve) => {
+          p5.once('room:kicked', resolve);
+        });
+        const hostSeesLobbyKick = waitForState(
+          host,
+          (st) => !st.players.some((p) => p.id === p5Join.data.playerId),
+        );
+        const lobbyKickRes = await emitWithAck<void>((ack) =>
+          dev.emit('dev:action', { type: 'kick', targetPlayerId: p5Join.data.playerId }, ack),
+        );
+        expect(lobbyKickRes.ok).toBe(true);
+        expect((await p5Kicked).roomId).toBe(created.data.roomId);
+        await hostSeesLobbyKick;
+
+        // Start game with 4 players (host, dev, p3, p4), then dev kicks p4 mid-game.
+        const clueP = waitForState(dev, (st) => st.phase === 'CLUE_SUBMISSION');
+        expect((await emitWithAck<void>((ack) => host.emit('room:start_game', ack))).ok).toBe(true);
+        await clueP;
+
+        const p4Kicked = new Promise<{ roomId: string; reason: string }>((resolve) => {
+          p4.once('room:kicked', resolve);
+        });
+        const devSeesMidGameKick = waitForState(
+          dev,
+          (st) => !st.players.some((p) => p.id === p4Join.data.playerId),
+        );
+        const midKickRes = await emitWithAck<void>((ack) =>
+          dev.emit('dev:action', { type: 'kick', targetPlayerId: p4Join.data.playerId }, ack),
+        );
+        expect(midKickRes.ok).toBe(true);
+        expect((await p4Kicked).roomId).toBe(created.data.roomId);
+        const afterMidKick = await devSeesMidGameKick;
+        expect(afterMidKick.players).toHaveLength(3);
+        expect(afterMidKick.phase).toBe('CLUE_SUBMISSION');
+      } finally {
+        for (const s of sockets) {
+          if (s.connected) s.disconnect();
+        }
+        await localServer.stop();
+      }
+    });
+
+    it('protects /api/dev/rooms and /api/dev/rooms/:roomId/close with 401/403 and lists/closes all rooms', async () => {
+      const { localServer, url } = await createDevServer();
+      const sockets: ClientSocket[] = [];
+      const openLocal = async () => {
+        const s = await connectClient(url);
+        sockets.push(s);
+        return s;
+      };
+
+      try {
+        const p1 = await openLocal();
+        const p2 = await openLocal();
+        const p3 = await openLocal();
+
+        const pub = await emitWithAck<SessionJoinResult>((ack) =>
+          p1.emit(
+            'room:create',
+            {
+              playerName: 'Alice',
+              avatar: 'fox',
+              settings: { roomName: 'Public Salon', visibility: 'public' },
+            },
+            ack,
+          ),
+        );
+        const priv = await emitWithAck<SessionJoinResult>((ack) =>
+          p2.emit(
+            'room:create',
+            {
+              playerName: 'Bob',
+              avatar: 'owl',
+              settings: { roomName: 'Private Vault', visibility: 'private' },
+            },
+            ack,
+          ),
+        );
+        if (!pub.ok || !priv.ok) throw new Error('create failed');
+        await emitWithAck<SessionJoinResult>((ack) =>
+          p3.emit('room:join', { roomCode: priv.data.roomCode, playerName: 'Cara', avatar: 'cat' }, ack),
+        );
+
+        // Auth checks on GET /api/dev/rooms.
+        expect((await fetch(`${url}/api/dev/rooms`)).status).toBe(401);
+        expect(
+          (await fetch(`${url}/api/dev/rooms`, { headers: { Authorization: `Bearer ${BAD_JWT}` } }))
+            .status,
+        ).toBe(401);
+        expect(
+          (
+            await fetch(`${url}/api/dev/rooms`, {
+              headers: { Authorization: `Bearer ${REGULAR_JWT}` },
+            })
+          ).status,
+        ).toBe(403);
+
+        const roomsRes = await fetch(`${url}/api/dev/rooms`, {
+          headers: { Authorization: `Bearer ${DEV_JWT}` },
+        });
+        expect(roomsRes.status).toBe(200);
+        const rooms = (await roomsRes.json()) as DevRoomSummary[];
+        expect(rooms).toHaveLength(2);
+
+        const privSummary = rooms.find((r) => r.roomId === priv.data.roomId);
+        expect(privSummary).toMatchObject({
+          roomId: priv.data.roomId,
+          roomCode: priv.data.roomCode,
+          roomName: 'Private Vault',
+          visibility: 'private',
+          hostName: 'Bob',
+          playerCount: 2,
+          playerNames: ['Bob', 'Cara'],
+        });
+
+        // Auth checks on POST /api/dev/rooms/:roomId/close.
+        expect(
+          (await fetch(`${url}/api/dev/rooms/${priv.data.roomId}/close`, { method: 'POST' })).status,
+        ).toBe(401);
+        expect(
+          (
+            await fetch(`${url}/api/dev/rooms/${priv.data.roomId}/close`, {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${REGULAR_JWT}` },
+            })
+          ).status,
+        ).toBe(403);
+        expect(
+          (
+            await fetch(`${url}/api/dev/rooms/nonexistent/close`, {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${DEV_JWT}` },
+            })
+          ).status,
+        ).toBe(404);
+
+        // Close private room -> sockets receive a ROOM_GONE error and room is deleted.
+        const p2Gone = new Promise<{ code?: string; message: string }>((resolve) => {
+          p2.once('room:error', resolve);
+        });
+        const p3Gone = new Promise<{ code?: string; message: string }>((resolve) => {
+          p3.once('room:error', resolve);
+        });
+        const closeRes = await fetch(`${url}/api/dev/rooms/${priv.data.roomId}/close`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${DEV_JWT}` },
+        });
+        expect(closeRes.status).toBe(200);
+
+        const [err2, err3] = await Promise.all([p2Gone, p3Gone]);
+        expect(isRoomGoneCode(err2.code)).toBe(true);
+        expect(isRoomGoneCode(err3.code)).toBe(true);
+
+        const remaining = (await (
+          await fetch(`${url}/api/dev/rooms`, { headers: { Authorization: `Bearer ${DEV_JWT}` } })
+        ).json()) as DevRoomSummary[];
+        expect(remaining.map((r) => r.roomId)).toEqual([pub.data.roomId]);
+      } finally {
+        for (const s of sockets) {
+          if (s.connected) s.disconnect();
+        }
+        await localServer.stop();
+      }
+    });
   });
 });

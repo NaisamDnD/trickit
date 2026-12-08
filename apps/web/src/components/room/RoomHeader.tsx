@@ -2,9 +2,10 @@
 
 import React, { useEffect, useState } from 'react';
 import { Clock, Copy, Eye, Feather, Layers, LogOut, Trophy, Users } from 'lucide-react';
-import { isLobbyPhase, type SanitizedGameState } from '@trickit/shared';
+import { isLobbyPhase, type DevAction, type SanitizedGameState } from '@trickit/shared';
 import { TEST_IDS } from '@/lib/test-ids';
 import { RoomCodeBadge } from '@/components/ui';
+import { DevRoomMenu } from './DevRoomMenu';
 
 function useCountdown(deadlineAt: number | null): number | null {
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
@@ -36,6 +37,8 @@ export interface RoomHeaderProps {
   onToggleScores: () => void;
   onToggleChat: () => void;
   onLeave: () => void;
+  devActionBusy: boolean;
+  onDevAction: (action: DevAction) => void;
 }
 
 export function RoomHeader({
@@ -48,6 +51,8 @@ export function RoomHeader({
   onToggleScores,
   onToggleChat,
   onLeave,
+  devActionBusy,
+  onDevAction,
 }: RoomHeaderProps) {
   const isLobby = isLobbyPhase(gameState.phase);
   const secondsLeft = useCountdown(gameState.phaseDeadlineAt ?? null);
@@ -143,6 +148,10 @@ export function RoomHeader({
             <span className="font-code text-[10px] font-bold text-gold-bright">{chatCount}</span>
           )}
         </button>
+
+        {gameState.isDev && (
+          <DevRoomMenu gameState={gameState} busy={devActionBusy} onAction={onDevAction} />
+        )}
 
         <button
           type="button"

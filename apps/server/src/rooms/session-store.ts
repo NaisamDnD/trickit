@@ -306,6 +306,11 @@ export class SessionStore {
     entry.hostTransferTimer.unref?.();
   }
 
+  public transferHost(roomId: string, state: GameState, nextHostId: string): GameState {
+    this.clearHostTransferTimer(roomId);
+    return transferHostImmutable(state, nextHostId);
+  }
+
   /**
    * Ensures the room's host is a connected non-spectator human whenever one is available,
    * unless the current non-spectator human host is within their refresh grace window.
@@ -343,8 +348,7 @@ export class SessionStore {
       return { state, changed: false };
     }
 
-    this.clearHostTransferTimer(roomId);
-    return { state: transferHostImmutable(state, nextHost.id), changed: true };
+    return { state: this.transferHost(roomId, state, nextHost.id), changed: true };
   }
 
   public hasConnectedHuman(roomId: string, state: GameState): boolean {

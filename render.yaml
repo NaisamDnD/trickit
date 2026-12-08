@@ -49,6 +49,9 @@ services:
       # Optional private owner key (leave unset).
       - key: VIEW_KEY
         sync: false
+      # Optional comma-separated Supabase user IDs with dev privileges (leave unset).
+      - key: DEV_USER_IDS
+        sync: false
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY

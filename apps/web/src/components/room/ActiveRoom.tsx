@@ -6,6 +6,7 @@ import {
   isLobbyPhase,
   isSeated,
   isWatcher,
+  type DevAction,
   type GamePhase,
   type PlayerPublicState,
   type SanitizedGameState,
@@ -30,6 +31,7 @@ import { MobilePlayerStrip } from './MobilePlayerStrip';
 import { RoomHeader } from './RoomHeader';
 import { RoomSidebar } from './RoomSidebar';
 import { RoundResultsPanel } from './RoundResultsPanel';
+import { StorytellerPeekPanel } from './StorytellerPeekPanel';
 import { SubmissionPanel } from './SubmissionPanel';
 import { VotePanel } from './VotePanel';
 import { useLiveRoundTransition } from './useLiveRoundTransition';
@@ -73,6 +75,7 @@ export function ActiveRoom({ gameState, routeCode }: ActiveRoomProps) {
     addBot,
     removeBot,
     sendChat,
+    devAction,
   } = useGame();
 
   useTurnNudge(gameState);
@@ -176,6 +179,13 @@ export function ActiveRoom({ gameState, routeCode }: ActiveRoomProps) {
       await sendChat(txt);
     },
     [sendChat],
+  );
+
+  const handleDevAction = useCallback(
+    (action: DevAction) => {
+      void runAction(() => devAction(action));
+    },
+    [devAction, runAction],
   );
 
   const renderPhasePanel = () => {
@@ -294,6 +304,8 @@ export function ActiveRoom({ gameState, routeCode }: ActiveRoomProps) {
           onToggleScores={() => setMobileDrawer((d) => (d === 'scores' ? 'none' : 'scores'))}
           onToggleChat={() => setMobileDrawer((d) => (d === 'chat' ? 'none' : 'chat'))}
           onLeave={() => void handleLeave()}
+          devActionBusy={actionBusy}
+          onDevAction={handleDevAction}
         />
 
         {isSlowConnecting && (
@@ -337,6 +349,8 @@ export function ActiveRoom({ gameState, routeCode }: ActiveRoomProps) {
           onSendChat={handleSendChat}
         />
       </div>
+
+      {gameState.isDev && <StorytellerPeekPanel gameState={gameState} />}
     </div>
   );
 }

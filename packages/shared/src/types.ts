@@ -149,6 +149,8 @@ export interface SanitizedGameState {
   mySubmittedCardIds: string[];
   myVotedSubmissionId: string | null;
   isHost: boolean;
+  /** True only in a dev account's own state; other players never see it. */
+  isDev: boolean;
   isStoryteller: boolean;
   requiredSubmissions: number;
   revealedSubmissions: RevealedSubmission[];
@@ -176,6 +178,12 @@ export interface PublicRoomSummary {
   blitz: boolean;
   teams: boolean;
   deck: DeckId;
+}
+
+/** One live room as the /dev dashboard sees it, private rooms included. */
+export interface DevRoomSummary extends PublicRoomSummary {
+  visibility: RoomVisibility;
+  playerNames: string[];
 }
 
 export interface ChatMessage {
