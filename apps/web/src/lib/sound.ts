@@ -10,6 +10,7 @@ export type SoundEffect =
   | 'tokenHop'
   | 'yourTurn';
 
+import { triggerHaptic } from './haptics';
 import { loadPreferences } from './preferences';
 
 let audioCtx: AudioContext | null = null;
@@ -63,6 +64,8 @@ function playTone(
  * Zero external or copyrighted audio files.
  */
 export function playSound(effect: SoundEffect, forceUnmuted = false): void {
+  triggerHaptic(effect);
+
   const { muted, volume } = loadPreferences();
   if ((muted && !forceUnmuted) || volume <= 0.001) return;
 

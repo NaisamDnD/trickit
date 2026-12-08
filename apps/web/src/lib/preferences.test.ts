@@ -18,6 +18,7 @@ describe('preferences', () => {
       vesperVoice: true,
       reducedMotion: true,
       highContrast: true,
+      haptics: false,
     });
     expect(loadPreferences()).toEqual({
       muted: true,
@@ -27,11 +28,18 @@ describe('preferences', () => {
       vesperVoice: true,
       reducedMotion: true,
       highContrast: true,
+      haptics: false,
     });
+
+    savePreferences({ ...DEFAULT_PREFERENCES, haptics: null });
+    expect(loadPreferences().haptics).toBeNull();
   });
 
   it('falls back to defaults for missing or unparsable values', () => {
-    stubLocalStorage([[STORAGE_KEYS.soundVolume, 'loud']]);
+    stubLocalStorage([
+      [STORAGE_KEYS.soundVolume, 'loud'],
+      [STORAGE_KEYS.haptics, 'sometimes'],
+    ]);
     expect(loadPreferences()).toEqual(DEFAULT_PREFERENCES);
   });
 

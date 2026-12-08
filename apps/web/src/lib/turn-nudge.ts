@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import type { SanitizedGameState } from '@trickit/shared';
+import { triggerHaptic } from './haptics';
 import { playSound } from './sound';
 import { getTurnNudgeBody, isMyTurnToAct } from './turn';
 
@@ -105,6 +106,8 @@ export function useTurnNudge(gameState: SanitizedGameState | null | undefined): 
 
     if (!wasMyTurn && isMyTurn) {
       if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+        // Browsers only allow vibration while the page is visible, so the buzz happens here.
+        triggerHaptic('yourTurn');
         return;
       }
 

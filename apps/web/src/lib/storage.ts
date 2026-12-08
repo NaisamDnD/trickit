@@ -10,6 +10,7 @@ export const STORAGE_KEYS = {
   musicVolume: 'lickit:music:volume',
   reducedMotion: 'lickit:pref:reducedMotion',
   highContrast: 'lickit:pref:highContrast',
+  haptics: 'lickit:pref:haptics',
   firstGameGuide: 'lickit:guide:v1',
 } as const;
 

@@ -1,11 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Contrast, Eye, Sparkles } from 'lucide-react';
+import { ArrowRight, Contrast, Eye, Sparkles, Vibrate } from 'lucide-react';
 import { DEFAULT_AVATAR_ID } from '@trickit/shared';
-import { usePreferences } from '@/lib/app-providers';
+import { usePreferences, useReducedMotion } from '@/lib/app-providers';
 import { useGame } from '@/lib/game-store';
+import { isHapticsEnabled, isVibrationSupported, triggerHaptic } from '@/lib/haptics';
 import { AudioControls, SwitchToggle } from '@/components/AudioControls';
 import { AvatarBadge } from '@/components/AvatarBadge';
 import {
@@ -16,9 +17,24 @@ import {
 import { AmbientFireflies, RealmBackdrop } from '@/components/FantasyAtmosphere';
 import { buttonClasses } from '@/components/ui';
 
+const subscribeNoop = () => () => {};
+
 export default function SettingsPage() {
   const { preferences, updatePreferences } = usePreferences();
+  const reducedMotion = useReducedMotion();
   const { identity } = useGame();
+  const vibrationSupported = useSyncExternalStore(
+    subscribeNoop,
+    isVibrationSupported,
+    () => false,
+  );
+  const hapticsEnabled = isHapticsEnabled(preferences, reducedMotion);
+
+  const toggleVibration = () => {
+    const next = !hapticsEnabled;
+    updatePreferences({ haptics: next });
+    if (next) triggerHaptic('vote');
+  };
 
   return (
     <div className="relative min-h-viewport-main overflow-x-hidden">
@@ -41,6 +57,35 @@ export default function SettingsPage() {
         </MidnightPanel>
 
         <AudioControls variant="settings" />
+
+        {vibrationSupported && (
+          <ParchmentSheet ornate className="p-6 sm:p-8">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-gold/65 bg-forest text-gold-bright">
+                  <Vibrate
+                    className={`h-5 w-5 ${hapticsEnabled ? '' : 'opacity-50'}`}
+                    strokeWidth={1.6}
+                  />
+                </div>
+                <div>
+                  <h2 className="font-fantasy text-xl font-bold text-forest">Vibration</h2>
+                  <p className="font-display text-sm text-ink-muted">
+                    Short tactile pulses for your turn, card plays, votes, and wins — works even when
+                    sound is muted.
+                  </p>
+                </div>
+              </div>
+
+              <SwitchToggle
+                checked={hapticsEnabled}
+                onChange={toggleVibration}
+                ariaLabel="Toggle vibration"
+                tone="forest"
+              />
+            </div>
+          </ParchmentSheet>
+        )}
 
         <ParchmentSheet ornate className="p-6 sm:p-8 space-y-5">
           <div className="flex items-center gap-2.5">

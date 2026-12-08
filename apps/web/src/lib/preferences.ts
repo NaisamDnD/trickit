@@ -1,4 +1,9 @@
-import { safeLocalStorageGet, safeLocalStorageSet, STORAGE_KEYS } from './storage';
+import {
+  safeLocalStorageGet,
+  safeLocalStorageRemove,
+  safeLocalStorageSet,
+  STORAGE_KEYS,
+} from './storage';
 
 export interface Preferences {
   muted: boolean;
@@ -8,6 +13,7 @@ export interface Preferences {
   vesperVoice: boolean;
   reducedMotion: boolean;
   highContrast: boolean;
+  haptics: boolean | null;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -18,6 +24,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   vesperVoice: false,
   reducedMotion: false,
   highContrast: false,
+  haptics: null,
 };
 
 const PREFERENCE_KEYS: Record<keyof Preferences, string> = {
@@ -28,6 +35,7 @@ const PREFERENCE_KEYS: Record<keyof Preferences, string> = {
   vesperVoice: STORAGE_KEYS.vesperVoice,
   reducedMotion: STORAGE_KEYS.reducedMotion,
   highContrast: STORAGE_KEYS.highContrast,
+  haptics: STORAGE_KEYS.haptics,
 };
 
 export function clampVolume(volume: number): number {
@@ -37,6 +45,13 @@ export function clampVolume(volume: number): number {
 function loadFlag(key: keyof Preferences, fallback: boolean): boolean {
   const raw = safeLocalStorageGet(PREFERENCE_KEYS[key]);
   return raw === null ? fallback : raw === 'true';
+}
+
+function loadOptionalFlag(key: keyof Preferences): boolean | null {
+  const raw = safeLocalStorageGet(PREFERENCE_KEYS[key]);
+  if (raw === 'true') return true;
+  if (raw === 'false') return false;
+  return null;
 }
 
 function loadVolume(key: keyof Preferences, fallback: number): number {
@@ -54,12 +69,17 @@ export function loadPreferences(): Preferences {
     vesperVoice: loadFlag('vesperVoice', d.vesperVoice),
     reducedMotion: loadFlag('reducedMotion', d.reducedMotion),
     highContrast: loadFlag('highContrast', d.highContrast),
+    haptics: loadOptionalFlag('haptics'),
   };
 }
 
 export function savePreferences(preferences: Preferences): void {
   for (const key of Object.keys(PREFERENCE_KEYS) as (keyof Preferences)[]) {
     const value = preferences[key];
+    if (value === null) {
+      safeLocalStorageRemove(PREFERENCE_KEYS[key]);
+      continue;
+    }
     safeLocalStorageSet(
       PREFERENCE_KEYS[key],
       String(typeof value === 'number' ? clampVolume(value) : value),
