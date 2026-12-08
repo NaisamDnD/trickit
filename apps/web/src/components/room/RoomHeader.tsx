@@ -58,7 +58,7 @@ export function RoomHeader({
   const secondsLeft = useCountdown(gameState.phaseDeadlineAt ?? null);
 
   return (
-    <header className="surface-midnight flex flex-wrap items-center justify-between gap-3 rounded-2xl px-3.5 sm:px-5 py-3">
+    <header className="surface-midnight relative z-30 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-3.5 sm:px-5 py-3">
       <div className="flex flex-wrap items-center gap-3 min-w-0">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
