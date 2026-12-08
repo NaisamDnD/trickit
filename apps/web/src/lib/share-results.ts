@@ -8,7 +8,7 @@ import {
 
 export const SHARE_CARD_FILENAME = 'trick-it-results.png';
 
-export type ShareResultsOutcome = 'shared' | 'downloaded' | 'cancelled';
+export type ShareResultsOutcome = 'shared' | 'cancelled';
 
 function buildShareText(model: ShareResultsModel): string {
   const winnerText =
@@ -57,50 +57,37 @@ export async function prepareShareResults(
   };
 }
 
-// Desktop share sheets (Windows, macOS) offer few targets, so computers get the file instead.
-function isTouchDevice(): boolean {
-  return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-}
-
-function canShareFile(file: File): boolean {
-  if (
-    !isTouchDevice() ||
-    typeof navigator === 'undefined' ||
-    typeof navigator.share !== 'function' ||
-    typeof navigator.canShare !== 'function'
-  ) {
+export function canShareResults(prepared: PreparedShareResults): boolean {
+  if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') {
     return false;
   }
   try {
-    return navigator.canShare({ files: [file] });
+    return navigator.canShare({ files: [prepared.file] });
   } catch {
     return false;
   }
 }
 
-/**
- * Opens the native share sheet with the prepared PNG on touch devices, or downloads it on
- * computers and when file sharing is unsupported or refused. Returns `'cancelled'` when the user dismisses the share sheet.
- */
-export async function shareOrDownloadResults(
-  prepared: PreparedShareResults,
-  download: (blob: Blob, filename: string) => void = downloadBlob,
-): Promise<ShareResultsOutcome> {
-  if (canShareFile(prepared.file)) {
-    try {
-      await navigator.share({
-        files: [prepared.file],
-        title: prepared.title,
-        text: prepared.text,
-      });
-      return 'shared';
-    } catch (err) {
-      if (isAbortError(err)) {
-        return 'cancelled';
-      }
-    }
+/** Opens the system share sheet. Rejects when the browser refuses; `'cancelled'` when the player dismisses it. */
+export async function shareResults(prepared: PreparedShareResults): Promise<ShareResultsOutcome> {
+  try {
+    await navigator.share({ files: [prepared.file], title: prepared.title, text: prepared.text });
+    return 'shared';
+  } catch (err) {
+    if (isAbortError(err)) return 'cancelled';
+    throw err;
   }
+}
 
-  download(prepared.file, SHARE_CARD_FILENAME);
-  return 'downloaded';
+export function canCopyResultsImage(): boolean {
+  return typeof ClipboardItem === 'function' && typeof navigator.clipboard?.write === 'function';
+}
+
+// Pasting the image is how it reaches apps the system share sheet does not list, like Discord on Windows.
+export function copyResultsImage(prepared: PreparedShareResults): Promise<void> {
+  return navigator.clipboard.write([new ClipboardItem({ 'image/png': prepared.file })]);
+}
+
+export function downloadResults(prepared: PreparedShareResults): void {
+  downloadBlob(prepared.file, SHARE_CARD_FILENAME);
 }

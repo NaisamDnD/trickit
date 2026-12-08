@@ -6,7 +6,12 @@ import {
   type ScoringOutcome,
 } from '@trickit/shared';
 import { buildShareResultsModel, pickBestClue } from './share-results-model';
-import { SHARE_CARD_FILENAME, prepareShareResults, shareOrDownloadResults } from './share-results';
+import {
+  canShareResults,
+  copyResultsImage,
+  prepareShareResults,
+  shareResults,
+} from './share-results';
 import { makePlayer } from './test-fixtures';
 
 function makeRound(
@@ -143,20 +148,16 @@ describe('sharing the results card', () => {
     winnerIds: ['p1'],
     roundHistory: [],
   };
-  const stubPointer = (coarse: boolean) =>
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: coarse && query === '(pointer: coarse)',
-    }));
   const prepare = () =>
     prepareShareResults(sampleInput, async () => new Blob(['png'], { type: 'image/png' }));
 
-  it('opens the share sheet straight away, while the tap still counts as a user gesture', async () => {
-    stubPointer(true);
+  it('opens the share sheet straight away, while the click still counts as a user gesture', async () => {
     const share = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { canShare: () => true, share });
     const prepared = await prepare();
 
-    const pending = shareOrDownloadResults(prepared, vi.fn());
+    expect(canShareResults(prepared)).toBe(true);
+    const pending = shareResults(prepared);
 
     expect(share).toHaveBeenCalledWith({
       files: [prepared.file],
@@ -166,42 +167,34 @@ describe('sharing the results card', () => {
     await expect(pending).resolves.toBe('shared');
   });
 
-  it('returns cancelled without downloading when the player dismisses the share sheet', async () => {
-    stubPointer(true);
+  it('treats a dismissed share sheet as cancelled and a refused one as a failure', async () => {
     const abortErr = Object.assign(new Error('User dismissed'), { name: 'AbortError' });
-    vi.stubGlobal('navigator', {
-      canShare: () => true,
-      share: vi.fn().mockRejectedValue(abortErr),
-    });
-    const download = vi.fn();
+    vi.stubGlobal('navigator', { canShare: () => true, share: vi.fn().mockRejectedValue(abortErr) });
+    await expect(shareResults(await prepare())).resolves.toBe('cancelled');
 
-    await expect(shareOrDownloadResults(await prepare(), download)).resolves.toBe('cancelled');
-    expect(download).not.toHaveBeenCalled();
-  });
-
-  it('downloads the PNG when sharing is refused or unsupported', async () => {
-    stubPointer(true);
     const refused = Object.assign(new Error('Share target blocked'), { name: 'NotAllowedError' });
     vi.stubGlobal('navigator', { canShare: () => true, share: vi.fn().mockRejectedValue(refused) });
-    const download = vi.fn();
-    const prepared = await prepare();
-
-    await expect(shareOrDownloadResults(prepared, download)).resolves.toBe('downloaded');
-    expect(download).toHaveBeenCalledWith(prepared.file, SHARE_CARD_FILENAME);
-
-    vi.stubGlobal('navigator', {});
-    await expect(shareOrDownloadResults(prepared, download)).resolves.toBe('downloaded');
+    await expect(shareResults(await prepare())).rejects.toBe(refused);
   });
 
-  it('downloads straight away on a computer instead of opening the desktop share sheet', async () => {
-    stubPointer(false);
-    const share = vi.fn();
-    vi.stubGlobal('navigator', { canShare: () => true, share });
-    const download = vi.fn();
+  it('offers no share sheet when the browser cannot share files', async () => {
+    vi.stubGlobal('navigator', {});
+    expect(canShareResults(await prepare())).toBe(false);
+  });
+
+  it('copies the PNG to the clipboard', async () => {
+    const write = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { write } });
+    vi.stubGlobal(
+      'ClipboardItem',
+      class {
+        constructor(readonly items: Record<string, Blob>) {}
+      },
+    );
     const prepared = await prepare();
 
-    await expect(shareOrDownloadResults(prepared, download)).resolves.toBe('downloaded');
-    expect(share).not.toHaveBeenCalled();
-    expect(download).toHaveBeenCalledWith(prepared.file, SHARE_CARD_FILENAME);
+    await copyResultsImage(prepared);
+
+    expect(write.mock.calls[0]![0][0].items).toEqual({ 'image/png': prepared.file });
   });
 });

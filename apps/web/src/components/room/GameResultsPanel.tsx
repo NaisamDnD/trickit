@@ -2,13 +2,17 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { m } from 'framer-motion';
-import { Crown, RotateCcw, Share2 } from 'lucide-react';
+import { Copy, Crown, Download, RotateCcw, Share2 } from 'lucide-react';
 import type { PlayerPublicState, SanitizedGameState } from '@trickit/shared';
 import { useToast } from '@/lib/app-providers';
 import type { LiveRoundTransition } from '@/lib/round-transition';
 import {
+  canCopyResultsImage,
+  canShareResults,
+  copyResultsImage,
+  downloadResults,
   prepareShareResults,
-  shareOrDownloadResults,
+  shareResults,
   type PreparedShareResults,
 } from '@/lib/share-results';
 import { buildShareResultsModel } from '@/lib/share-results-model';
@@ -69,18 +73,19 @@ export function GameResultsPanel({
     };
   }, [shareKey]);
 
-  const handleShareResults = async () => {
+  const readyResults = prepared?.key === shareKey ? prepared.value : null;
+
+  const runShareAction = async (
+    action: (ready: PreparedShareResults) => Promise<string | null>,
+    failure: string,
+  ) => {
     if (sharingResults) return;
     setSharingResults(true);
     try {
-      const ready =
-        prepared?.key === shareKey ? prepared.value : await prepareShareResults(shareInput);
-      const outcome = await shareOrDownloadResults(ready);
-      if (outcome === 'downloaded') {
-        pushToast('Results card saved', 'success');
-      }
+      const done = await action(readyResults ?? (await prepareShareResults(shareInput)));
+      if (done) pushToast(done, 'success');
     } catch {
-      pushToast('Could not share results. Please try again.', 'error');
+      pushToast(failure, 'error');
     } finally {
       setSharingResults(false);
     }
@@ -173,16 +178,55 @@ export function GameResultsPanel({
                   {actionBusy ? 'Starting...' : 'Play Again'}
                 </Button>
               )}
+              {readyResults && canShareResults(readyResults) && (
+                <Button
+                  variant="pill"
+                  size="lg"
+                  onClick={() =>
+                    void runShareAction(async (ready) => {
+                      await shareResults(ready);
+                      return null;
+                    }, 'Could not share results. Try Copy or Download.')
+                  }
+                  disabled={sharingResults}
+                  data-testid={TEST_IDS.shareResultsBtn}
+                  className="font-bold disabled:opacity-60"
+                >
+                  <Share2 className="h-4 w-4 text-gold-bright" />
+                  Share
+                </Button>
+              )}
+              {canCopyResultsImage() && (
+                <Button
+                  variant="pill"
+                  size="lg"
+                  onClick={() =>
+                    void runShareAction(async (ready) => {
+                      await copyResultsImage(ready);
+                      return 'Results image copied. Paste it anywhere.';
+                    }, 'Could not copy the image. Try Download.')
+                  }
+                  disabled={sharingResults}
+                  className="font-bold disabled:opacity-60"
+                >
+                  <Copy className="h-4 w-4 text-gold-bright" />
+                  Copy image
+                </Button>
+              )}
               <Button
                 variant="pill"
                 size="lg"
-                onClick={() => void handleShareResults()}
+                onClick={() =>
+                  void runShareAction(async (ready) => {
+                    downloadResults(ready);
+                    return 'Results card saved';
+                  }, 'Could not save the results card. Please try again.')
+                }
                 disabled={sharingResults}
-                data-testid={TEST_IDS.shareResultsBtn}
                 className="font-bold disabled:opacity-60"
               >
-                <Share2 className="h-4 w-4 text-gold-bright" />
-                {sharingResults ? 'Preparing…' : 'Share results'}
+                <Download className="h-4 w-4 text-gold-bright" />
+                Download
               </Button>
               <Button variant="parchment" size="lg" onClick={onLeave} className="border-gold/70">
                 Return to Realm
