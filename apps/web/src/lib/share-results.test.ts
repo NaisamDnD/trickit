@@ -143,10 +143,15 @@ describe('sharing the results card', () => {
     winnerIds: ['p1'],
     roundHistory: [],
   };
+  const stubPointer = (coarse: boolean) =>
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: coarse && query === '(pointer: coarse)',
+    }));
   const prepare = () =>
     prepareShareResults(sampleInput, async () => new Blob(['png'], { type: 'image/png' }));
 
   it('opens the share sheet straight away, while the tap still counts as a user gesture', async () => {
+    stubPointer(true);
     const share = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { canShare: () => true, share });
     const prepared = await prepare();
@@ -162,8 +167,12 @@ describe('sharing the results card', () => {
   });
 
   it('returns cancelled without downloading when the player dismisses the share sheet', async () => {
+    stubPointer(true);
     const abortErr = Object.assign(new Error('User dismissed'), { name: 'AbortError' });
-    vi.stubGlobal('navigator', { canShare: () => true, share: vi.fn().mockRejectedValue(abortErr) });
+    vi.stubGlobal('navigator', {
+      canShare: () => true,
+      share: vi.fn().mockRejectedValue(abortErr),
+    });
     const download = vi.fn();
 
     await expect(shareOrDownloadResults(await prepare(), download)).resolves.toBe('cancelled');
@@ -171,6 +180,7 @@ describe('sharing the results card', () => {
   });
 
   it('downloads the PNG when sharing is refused or unsupported', async () => {
+    stubPointer(true);
     const refused = Object.assign(new Error('Share target blocked'), { name: 'NotAllowedError' });
     vi.stubGlobal('navigator', { canShare: () => true, share: vi.fn().mockRejectedValue(refused) });
     const download = vi.fn();
@@ -181,5 +191,17 @@ describe('sharing the results card', () => {
 
     vi.stubGlobal('navigator', {});
     await expect(shareOrDownloadResults(prepared, download)).resolves.toBe('downloaded');
+  });
+
+  it('downloads straight away on a computer instead of opening the desktop share sheet', async () => {
+    stubPointer(false);
+    const share = vi.fn();
+    vi.stubGlobal('navigator', { canShare: () => true, share });
+    const download = vi.fn();
+    const prepared = await prepare();
+
+    await expect(shareOrDownloadResults(prepared, download)).resolves.toBe('downloaded');
+    expect(share).not.toHaveBeenCalled();
+    expect(download).toHaveBeenCalledWith(prepared.file, SHARE_CARD_FILENAME);
   });
 });

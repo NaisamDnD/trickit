@@ -57,8 +57,14 @@ export async function prepareShareResults(
   };
 }
 
+// Desktop share sheets (Windows, macOS) offer few targets, so computers get the file instead.
+function isTouchDevice(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+}
+
 function canShareFile(file: File): boolean {
   if (
+    !isTouchDevice() ||
     typeof navigator === 'undefined' ||
     typeof navigator.share !== 'function' ||
     typeof navigator.canShare !== 'function'
@@ -73,8 +79,8 @@ function canShareFile(file: File): boolean {
 }
 
 /**
- * Opens the native share sheet with the prepared PNG, or downloads it when file sharing is
- * unsupported or refused. Returns `'cancelled'` when the user dismisses the share sheet.
+ * Opens the native share sheet with the prepared PNG on touch devices, or downloads it on
+ * computers and when file sharing is unsupported or refused. Returns `'cancelled'` when the user dismisses the share sheet.
  */
 export async function shareOrDownloadResults(
   prepared: PreparedShareResults,
