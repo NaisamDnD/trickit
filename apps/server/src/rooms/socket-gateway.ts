@@ -7,6 +7,7 @@ import {
   kickPlayerSchema,
   readySchema,
   removeBotSchema,
+  setWatcherSchema,
   submitCardsSchema,
   submitClueSchema,
   updateProfileSchema,
@@ -64,6 +65,7 @@ export type ParsedCreateRoom = z.output<typeof createRoomSchema>;
 export type ParsedJoinRoom = z.output<typeof joinRoomSchema>;
 export type ParsedUpdateSettings = z.output<typeof updateSettingsSchema>;
 export type ParsedReady = z.output<typeof readySchema>;
+export type ParsedSetWatcher = z.output<typeof setWatcherSchema>;
 export type ParsedKickPlayer = z.output<typeof kickPlayerSchema>;
 export type ParsedRemoveBot = z.output<typeof removeBotSchema>;
 export type ParsedUpdateProfile = z.output<typeof updateProfileSchema>;
@@ -80,6 +82,7 @@ export interface RoomCommandHandlers {
   leaveRoom(socket: TypedSocket): void;
   updateSettings(socket: TypedSocket, payload: ParsedUpdateSettings): void;
   setReady(socket: TypedSocket, payload: ParsedReady): void;
+  setWatcher(socket: TypedSocket, payload: ParsedSetWatcher): void;
   startGame(socket: TypedSocket): void;
   kickPlayer(socket: TypedSocket, payload: ParsedKickPlayer): void;
   addBot(socket: TypedSocket): void;
@@ -187,6 +190,12 @@ export class SocketGateway {
     socket.on('room:ready', (payload, ack) => {
       this.handleInRoomCommand(socket, ack, 'game_action', RATE_LIMIT_RULES.gameAction, RATE_LIMIT_RULES.gameActionIp, () => {
         this.handlers.setReady(socket, readySchema.parse(payload));
+      });
+    });
+
+    socket.on('room:set_watcher', (payload, ack) => {
+      this.handleInRoomCommand(socket, ack, 'game_action', RATE_LIMIT_RULES.gameAction, RATE_LIMIT_RULES.gameActionIp, () => {
+        this.handlers.setWatcher(socket, setWatcherSchema.parse(payload));
       });
     });
 

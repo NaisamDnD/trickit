@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { RoomSettings, RoundSummary } from '@trickit/shared';
+import { isSeated, type RoomSettings, type RoundSummary } from '@trickit/shared';
 import { systemClock, type ServerClock } from './clock.js';
 import type { ServerConfig } from './config.js';
 
@@ -10,6 +10,7 @@ export interface CompletedGamePlayerSnapshot {
   isHost: boolean;
   score: number;
   isSpectator: boolean;
+  isWatcher?: boolean;
   isBot: boolean;
 }
 
@@ -257,8 +258,8 @@ export function buildCompletedGamePayload(
 ): PersistedGamePayload | null {
   const { state, userIdsByPlayerId } = input;
 
-  // Bots are never persisted as real user/guest players or stats.
-  const activePlayers = state.players.filter((p) => !p.isSpectator);
+  // Bots, late-joiners, and watchers are never persisted as real user/guest players or stats.
+  const activePlayers = state.players.filter(isSeated);
   const humanActivePlayers = activePlayers.filter((p) => !p.isBot);
   if (humanActivePlayers.length === 0) {
     return null;

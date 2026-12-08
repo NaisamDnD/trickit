@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { ArrowRight, Check, Sparkles } from 'lucide-react';
-import type { PlayerPublicState, SanitizedGameState } from '@trickit/shared';
+import { isSeated, isWatcher, type PlayerPublicState, type SanitizedGameState } from '@trickit/shared';
 import { isBotThinking } from '@/lib/bot-thinking';
 import { CardTile } from '@/components/CardTile';
 import { MidnightPanel, ParchmentSheet, WaxSealBadge } from '@/components/StorybookOrnaments';
@@ -32,13 +32,14 @@ export function SubmissionPanel({
   onSubmitCards,
   actionBusy,
 }: SubmissionPanelProps) {
+  const playerSeated = isSeated(myPlayer);
   const submittedCount = nonStorytellers.filter((p) => p.hasSubmitted).length;
   const required = gameState.requiredSubmissions;
   const submitDisabled = selectedCardIds.length !== required || actionBusy;
   const submitLabel = actionBusy
     ? 'Submitting...'
     : `Submit ${required === 2 ? '2 Cards' : 'Card'}`;
-  const isPicking = !gameState.isStoryteller && !myPlayer?.hasSubmitted;
+  const isPicking = playerSeated && !gameState.isStoryteller && !myPlayer?.hasSubmitted;
 
   const statusChips = (
     <div className="mt-4 flex flex-wrap justify-center gap-2">
@@ -70,7 +71,7 @@ export function SubmissionPanel({
           <span className="font-code rounded-full bg-midnight-blue border border-gold-light/60 px-3.5 py-1 text-xs font-bold text-gold-bright">
             {submittedCount} / {nonStorytellers.length} illusions woven
           </span>
-          {required === 2 && !gameState.isStoryteller && (
+          {required === 2 && playerSeated && !gameState.isStoryteller && (
             <span className="rounded-full bg-burgundy/14 border border-burgundy/45 px-3.5 py-1 text-xs font-bold text-burgundy-deep">
               Select 2 cards (3-player rules)
             </span>
@@ -78,7 +79,19 @@ export function SubmissionPanel({
         </div>
       </ParchmentSheet>
 
-      {gameState.isStoryteller ? (
+      {!playerSeated ? (
+        <MidnightPanel className="p-6 text-center">
+          <h3 className="font-display text-xl font-bold text-cream">
+            Players are weaving their decoy cards...
+          </h3>
+          <p className="mt-1 font-display text-base text-moonlight">
+            {isWatcher(myPlayer)
+              ? 'Cards will be revealed once everyone locks in their illusion.'
+              : 'Waiting for the next game to take your seat.'}
+          </p>
+          {statusChips}
+        </MidnightPanel>
+      ) : gameState.isStoryteller ? (
         <MidnightPanel className="p-6 text-center">
           <h3 className="font-display text-xl font-bold text-cream">
             Other players are weaving their decoy cards...

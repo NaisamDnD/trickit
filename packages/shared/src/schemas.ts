@@ -105,6 +105,11 @@ export const joinRoomSchema = z.object({
   playerName: playerNameSchema,
   avatar: avatarSchema.default(DEFAULT_AVATAR_ID),
   reconnectToken: z.string().max(256).trim().min(8).max(128).optional(),
+  asSpectator: z.boolean().default(false),
+});
+
+export const setWatcherSchema = z.object({
+  isWatcher: z.boolean(),
 });
 
 export const updateSettingsSchema = roomSettingsPartialSchema;
@@ -155,6 +160,7 @@ export const updateProfileSchema = z
 
 export type CreateRoomPayload = z.input<typeof createRoomSchema>;
 export type JoinRoomPayload = z.input<typeof joinRoomSchema>;
+export type SetWatcherPayload = z.input<typeof setWatcherSchema>;
 export type UpdateSettingsPayload = z.input<typeof updateSettingsSchema>;
 export type ReadyPayload = z.input<typeof readySchema>;
 export type SubmitCluePayload = z.input<typeof submitClueSchema>;

@@ -7,6 +7,10 @@ export const TEST_IDS = {
   shareResultsBtn: 'share-results-btn',
   storySoFarRecap: 'story-so-far-recap',
   wakingRealm: 'waking-realm',
+  watchingBadge: 'watching-badge',
+  watcherCount: 'watcher-count',
+  takeSeatBtn: 'take-seat-btn',
+  watchInsteadBtn: 'watch-instead-btn',
   recapRound: (roundNumber: number) => `recap-round-${roundNumber}` as const,
 } as const;
 

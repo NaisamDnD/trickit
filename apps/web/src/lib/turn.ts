@@ -1,4 +1,4 @@
-import { MIN_PLAYERS, type SanitizedGameState } from '@trickit/shared';
+import { isSeated, MIN_PLAYERS, type SanitizedGameState } from '@trickit/shared';
 
 /**
  * Pure predicate: determines whether the local player currently has a turn action to take.
@@ -14,37 +14,37 @@ export function isMyTurnToAct(gameState: SanitizedGameState | null | undefined):
   if (!gameState) return false;
 
   const myPlayer = gameState.players.find((p) => p.id === gameState.myPlayerId);
-  const isSpectator = Boolean(myPlayer?.isSpectator);
+  const seated = isSeated(myPlayer);
   const isStoryteller =
     gameState.isStoryteller ||
     (gameState.storytellerId !== null && gameState.storytellerId === gameState.myPlayerId);
 
   switch (gameState.phase) {
     case 'LOBBY': {
-      if (!gameState.isHost) return false;
-      const activePlayerCount = gameState.players.filter((p) => !p.isSpectator).length;
+      if (!gameState.isHost || !seated) return false;
+      const activePlayerCount = gameState.players.filter(isSeated).length;
       return activePlayerCount >= MIN_PLAYERS;
     }
 
     case 'CLUE_SUBMISSION': {
-      return isStoryteller && !isSpectator;
+      return isStoryteller && seated;
     }
 
     case 'CARD_SUBMISSION': {
-      if (isStoryteller || isSpectator) return false;
+      if (isStoryteller || !seated) return false;
       const hasSubmitted =
         Boolean(myPlayer?.hasSubmitted) || gameState.mySubmittedCardIds.length > 0;
       return !hasSubmitted;
     }
 
     case 'VOTING': {
-      if (isStoryteller || isSpectator) return false;
+      if (isStoryteller || !seated) return false;
       const hasVoted = Boolean(myPlayer?.hasVoted) || gameState.myVotedSubmissionId !== null;
       return !hasVoted;
     }
 
     case 'ROUND_RESULTS': {
-      return gameState.isHost;
+      return gameState.isHost && seated;
     }
 
     default:

@@ -151,6 +151,38 @@ describe('isMyTurnToAct', () => {
       isMyTurnToAct(makeGameState({ phase: 'ROUND_RESULTS', myPlayerId: 'p2', isHost: false })),
     ).toBe(false);
   });
+
+  it('is never actionable for a watcher in any phase and does not count watchers toward MIN_PLAYERS', () => {
+    const playersWithWatcher = [
+      makePlayer({ id: 'p1', isHost: true, seatIndex: 0 }),
+      makePlayer({ id: 'p2', seatIndex: 1 }),
+      makePlayer({ id: 'w1', isWatcher: true, seatIndex: -1 }),
+    ];
+    expect(
+      isMyTurnToAct(
+        makeGameState({ phase: 'LOBBY', myPlayerId: 'p1', isHost: true, players: playersWithWatcher }),
+      ),
+    ).toBe(false);
+
+    const fullWithWatcher = [
+      ...playersWithWatcher,
+      makePlayer({ id: 'p3', seatIndex: 2 }),
+    ];
+    for (const phase of ['LOBBY', 'CLUE_SUBMISSION', 'CARD_SUBMISSION', 'VOTING', 'ROUND_RESULTS'] as const) {
+      expect(
+        isMyTurnToAct(
+          makeGameState({
+            phase,
+            myPlayerId: 'w1',
+            isHost: false,
+            isStoryteller: false,
+            storytellerId: 'p1',
+            players: fullWithWatcher,
+          }),
+        ),
+      ).toBe(false);
+    }
+  });
 });
 
 describe('getTurnNudgeBody', () => {

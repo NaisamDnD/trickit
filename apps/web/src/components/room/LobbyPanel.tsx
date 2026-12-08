@@ -1,15 +1,18 @@
 'use client';
 
 import React from 'react';
-import { BookOpen, Bot, Check, Copy, Play, Sparkles, UserMinus, X } from 'lucide-react';
+import { Armchair, BookOpen, Bot, Check, Copy, Eye, Play, Sparkles, UserMinus, X } from 'lucide-react';
 import {
   canFormTeams,
   getTurnSeconds,
+  isWatcher,
+  MAX_SPECTATORS,
   MIN_PLAYERS,
   type PlayerPublicState,
   type RoomSettings,
   type SanitizedGameState,
 } from '@trickit/shared';
+import { TEST_IDS } from '@/lib/test-ids';
 import { AvatarBadge } from '@/components/AvatarBadge';
 import { describeModes } from '@/components/GameModeToggles';
 import { ChapterDivider, MidnightPanel, ParchmentSheet } from '@/components/StorybookOrnaments';
@@ -19,11 +22,13 @@ import { HostSettingsForm } from './HostSettingsForm';
 export interface LobbyPanelProps {
   gameState: SanitizedGameState;
   activePlayers: PlayerPublicState[];
+  watchers: PlayerPublicState[];
   myPlayer: PlayerPublicState | null;
   actionBusy: boolean;
   seatBusy: boolean;
   onCopyInvite: () => void;
   onSetReady: (ready: boolean) => void;
+  onSetWatcher: (watching: boolean) => void;
   onStartGame: () => void;
   onAddBot: () => void;
   onRemoveBot: (playerId: string) => void;
@@ -34,11 +39,13 @@ export interface LobbyPanelProps {
 export function LobbyPanel({
   gameState,
   activePlayers,
+  watchers,
   myPlayer,
   actionBusy,
   seatBusy,
   onCopyInvite,
   onSetReady,
+  onSetWatcher,
   onStartGame,
   onAddBot,
   onRemoveBot,
@@ -47,7 +54,12 @@ export function LobbyPanel({
 }: LobbyPanelProps) {
   const teamsBlockStart = gameState.settings.teams && !canFormTeams(activePlayers.length);
   const canStart = activePlayers.length >= MIN_PLAYERS && !teamsBlockStart;
-  const isTableFull = activePlayers.length >= gameState.settings.maxPlayers;
+  const occupiedSeatCount = gameState.players.filter((p) => !isWatcher(p)).length;
+  const isTableFull = occupiedSeatCount >= gameState.settings.maxPlayers;
+  const isWatching = isWatcher(myPlayer);
+  const watchersFull = watchers.length >= MAX_SPECTATORS;
+  const canTransferHost = activePlayers.some((p) => !p.isBot && p.id !== myPlayer?.id);
+  const canSwitchToWatch = Boolean(myPlayer && !isWatching && (!myPlayer.isHost || canTransferHost));
 
   return (
     <div className="space-y-5">
@@ -250,39 +262,125 @@ export function LobbyPanel({
                 </div>
               ))}
             </div>
+
+            {watchers.length > 0 && (
+              <div className="mt-5">
+                <h4 className="mb-2 flex items-center gap-1.5 font-fantasy text-xs font-bold uppercase tracking-[0.16em] text-ink-muted">
+                  <Eye className="h-3.5 w-3.5 text-burgundy" />
+                  Watching ({watchers.length})
+                </h4>
+                <div className="flex flex-wrap gap-2">
+                  {watchers.map((watcher) => (
+                    <div
+                      key={watcher.id}
+                      className="inline-flex items-center gap-2 rounded-full border border-gold-border/65 bg-paper/85 py-1 pl-1.5 pr-3 text-xs font-semibold text-ink"
+                    >
+                      <AvatarBadge
+                        avatarId={watcher.avatar}
+                        isPremium={watcher.isPremium}
+                        name={watcher.name}
+                        size="sm"
+                        isConnected={watcher.isConnected}
+                      />
+                      <span className="truncate max-w-[120px]">{watcher.name}</span>
+                      {watcher.id === gameState.myPlayerId && (
+                        <span className="text-[10px] font-bold uppercase text-burgundy">(You)</span>
+                      )}
+                      {gameState.isHost && (
+                        <button
+                          type="button"
+                          disabled={seatBusy}
+                          onClick={() => onKickPlayer(watcher.id)}
+                          title={`Remove ${watcher.name}`}
+                          aria-label={`Remove ${watcher.name}`}
+                          className="ml-0.5 flex h-6 w-6 items-center justify-center rounded-full text-ink-muted hover:bg-burgundy/10 hover:text-burgundy transition cursor-pointer disabled:opacity-60"
+                        >
+                          <UserMinus className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="pt-3 border-t border-gold-border/55 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => onSetReady(!myPlayer?.isReady)}
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition cursor-pointer ${
-                myPlayer?.isReady
-                  ? 'bg-midnight-blue text-gold-bright border border-gold-light/75 shadow-sm'
-                  : 'border border-gold/70 bg-paper text-ink hover:border-midnight-blue'
-              }`}
-            >
-              <Check className="h-4 w-4" />
-              {myPlayer?.isReady ? 'Ready' : 'Mark Ready'}
-            </button>
+            {isWatching ? (
+              <>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-light/70 bg-midnight-blue px-3.5 py-2 font-fantasy text-xs font-bold uppercase tracking-[0.14em] text-gold-bright">
+                  <Eye className="h-3.5 w-3.5" />
+                  Watching
+                </span>
+                {!isTableFull ? (
+                  <Button
+                    variant="wax"
+                    disabled={seatBusy}
+                    data-testid={TEST_IDS.takeSeatBtn}
+                    onClick={() => onSetWatcher(false)}
+                  >
+                    <Armchair className="h-4 w-4 text-gold-bright" />
+                    Take a seat
+                  </Button>
+                ) : (
+                  <span className="text-xs font-semibold text-ink-muted">
+                    All seats are full — watching from the sidelines
+                  </span>
+                )}
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onSetReady(!myPlayer?.isReady)}
+                  className={`inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition cursor-pointer ${
+                    myPlayer?.isReady
+                      ? 'bg-midnight-blue text-gold-bright border border-gold-light/75 shadow-sm'
+                      : 'border border-gold/70 bg-paper text-ink hover:border-midnight-blue'
+                  }`}
+                >
+                  <Check className="h-4 w-4" />
+                  {myPlayer?.isReady ? 'Ready' : 'Mark Ready'}
+                </button>
 
-            {gameState.isHost && (
-              <Button
-                variant="wax"
-                size="lg"
-                disabled={!canStart || actionBusy}
-                onClick={onStartGame}
-                className="px-7 py-2.5"
-              >
-                <Play className="h-4 w-4 fill-current text-gold-bright" />
-                {actionBusy
-                  ? 'Starting...'
-                  : canStart
-                    ? 'Start Game'
-                    : teamsBlockStart
-                      ? 'Teams need an even number of players (min 4)'
-                      : `Waiting for ${MIN_PLAYERS - activePlayers.length} more...`}
-              </Button>
+                {canSwitchToWatch && (
+                  <Button
+                    variant="parchment"
+                    disabled={seatBusy || watchersFull}
+                    data-testid={TEST_IDS.watchInsteadBtn}
+                    title={
+                      watchersFull
+                        ? 'Spectator capacity is full'
+                        : myPlayer?.isHost
+                          ? 'Pass host to another player and watch'
+                          : 'Give up your seat and watch'
+                    }
+                    onClick={() => onSetWatcher(true)}
+                  >
+                    <Eye className="h-4 w-4" />
+                    Watch instead
+                  </Button>
+                )}
+
+                {gameState.isHost && (
+                  <Button
+                    variant="wax"
+                    size="lg"
+                    disabled={!canStart || actionBusy}
+                    onClick={onStartGame}
+                    className="px-7 py-2.5"
+                  >
+                    <Play className="h-4 w-4 fill-current text-gold-bright" />
+                    {actionBusy
+                      ? 'Starting...'
+                      : canStart
+                        ? 'Start Game'
+                        : teamsBlockStart
+                          ? 'Teams need an even number of players (min 4)'
+                          : `Waiting for ${MIN_PLAYERS - activePlayers.length} more...`}
+                  </Button>
+                )}
+              </>
             )}
           </div>
         </ParchmentSheet>

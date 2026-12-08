@@ -2,8 +2,29 @@ import type { GamePhase } from './types.js';
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 12;
+export const MAX_SPECTATORS = 20;
 // Free tables keep every seat for now; lower this to make big tables a premium perk.
 export const FREE_MAX_PLAYERS = 12;
+
+export interface PlayerRoleFlags {
+  isSpectator?: boolean;
+  isWatcher?: boolean;
+}
+
+/** True for a viewer who joined to watch only and never auto-promotes into a seat. */
+export function isWatcher(player: PlayerRoleFlags | null | undefined): boolean {
+  return Boolean(player?.isWatcher);
+}
+
+/** True for an active player seated in the current game (neither watching nor waiting for the next game). */
+export function isSeated(player: PlayerRoleFlags | null | undefined): boolean {
+  return Boolean(player) && !player!.isSpectator && !player!.isWatcher;
+}
+
+/** True for a late joiner waiting to take a seat on the next game. */
+export function isPendingSeat(player: PlayerRoleFlags | null | undefined): boolean {
+  return Boolean(player?.isSpectator) && !player?.isWatcher;
+}
 
 export const PREMIUM_PRICE_LAARI = 5000;
 export const PREMIUM_CURRENCY = 'MVR';

@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { isSeated, isWatcher } from '@trickit/shared';
 import { removePlayer, type GameState } from '@trickit/game-engine';
 import type { ServerClock, TimerHandle } from '../clock.js';
 import type { TypedSocket } from './types.js';
@@ -319,7 +320,7 @@ export class SessionStore {
     if (
       currentHost &&
       !currentHost.isBot &&
-      !currentHost.isSpectator &&
+      isSeated(currentHost) &&
       currentHost.isConnected
     ) {
       this.clearHostTransferTimer(roomId);
@@ -329,14 +330,14 @@ export class SessionStore {
     if (
       currentHost &&
       !currentHost.isBot &&
-      !currentHost.isSpectator &&
+      isSeated(currentHost) &&
       entry?.hostTransferTimer !== undefined
     ) {
       return { state, changed: false };
     }
 
     const nextHost = state.players.find(
-      (p) => !p.isBot && !p.isSpectator && p.isConnected,
+      (p) => !p.isBot && isSeated(p) && p.isConnected,
     );
     if (!nextHost) {
       return { state, changed: false };
@@ -346,13 +347,14 @@ export class SessionStore {
     return { state: transferHostImmutable(state, nextHost.id), changed: true };
   }
 
-  public hasConnectedHuman(roomId: string): boolean {
+  public hasConnectedHuman(roomId: string, state: GameState): boolean {
     const entry = this.rooms.get(roomId);
     if (!entry) {
       return false;
     }
+    const watcherIds = new Set(state.players.filter(isWatcher).map((p) => p.id));
     for (const session of entry.playersById.values()) {
-      if (session.socketId !== null) {
+      if (session.socketId !== null && !watcherIds.has(session.playerId)) {
         return true;
       }
     }
@@ -360,16 +362,20 @@ export class SessionStore {
   }
 
   /**
-   * True when at least one human is connected or within their reconnect grace window.
-   * Expired mid-game ghosts and bots never keep a room alive.
+   * True when at least one non-watcher human is connected or within their reconnect grace window.
+   * Watchers, expired mid-game ghosts, and bots never keep a room alive on their own.
    */
-  public hasLiveHuman(roomId: string): boolean {
+  public hasLiveHuman(roomId: string, state: GameState): boolean {
     const entry = this.rooms.get(roomId);
     if (!entry) {
       return false;
     }
+    const watcherIds = new Set(state.players.filter(isWatcher).map((p) => p.id));
     for (const session of entry.playersById.values()) {
-      if (session.socketId !== null || session.disconnectTimer !== undefined) {
+      if (
+        (session.socketId !== null || session.disconnectTimer !== undefined) &&
+        !watcherIds.has(session.playerId)
+      ) {
         return true;
       }
     }
@@ -386,9 +392,11 @@ export class SessionStore {
     if (!entry) {
       return userIdsByPlayerId;
     }
-    const botIds = new Set(state.players.filter((p) => p.isBot).map((p) => p.id));
+    const seatedHumanIds = new Set(
+      state.players.filter((p) => !p.isBot && isSeated(p)).map((p) => p.id),
+    );
     for (const session of entry.playersById.values()) {
-      if (!botIds.has(session.playerId) && session.userId) {
+      if (seatedHumanIds.has(session.playerId) && session.userId) {
         userIdsByPlayerId.set(session.playerId, session.userId);
       }
     }

@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   isLobbyPhase,
+  isSeated,
+  isWatcher,
   type GamePhase,
   type PlayerPublicState,
   type SanitizedGameState,
@@ -59,6 +61,7 @@ export function ActiveRoom({ gameState, routeCode }: ActiveRoomProps) {
     chatMessages,
     leaveRoom,
     setReady,
+    setWatcher,
     updateSettings,
     startGame,
     submitClue,
@@ -111,16 +114,20 @@ export function ActiveRoom({ gameState, routeCode }: ActiveRoomProps) {
   const storyteller = gameState.storytellerId
     ? playerMap.get(gameState.storytellerId) ?? null
     : null;
-  const activePlayers = gameState.players.filter((p) => !p.isSpectator);
+  const activePlayers = gameState.players.filter(isSeated);
+  const watchers = gameState.players.filter(isWatcher);
+  const isWatching = isWatcher(myPlayer);
+  const isPlayerSeated = isSeated(myPlayer);
   const nonStorytellers = activePlayers.filter((p) => p.id !== gameState.storytellerId);
 
   const phase = gameState.phase;
   const isLobby = isLobbyPhase(phase);
 
   const hasMobileStickyBar =
-    (phase === 'CLUE_SUBMISSION' && gameState.isStoryteller) ||
-    (phase === 'CARD_SUBMISSION' && !gameState.isStoryteller && !myPlayer?.hasSubmitted) ||
-    (phase === 'VOTING' && !gameState.isStoryteller && !myPlayer?.hasVoted);
+    isPlayerSeated &&
+    ((phase === 'CLUE_SUBMISSION' && gameState.isStoryteller) ||
+      (phase === 'CARD_SUBMISSION' && !gameState.isStoryteller && !myPlayer?.hasSubmitted) ||
+      (phase === 'VOTING' && !gameState.isStoryteller && !myPlayer?.hasVoted));
 
   const handGridClass =
     gameState.myHand.length === 7
@@ -178,11 +185,13 @@ export function ActiveRoom({ gameState, routeCode }: ActiveRoomProps) {
           <LobbyPanel
             gameState={gameState}
             activePlayers={activePlayers}
+            watchers={watchers}
             myPlayer={myPlayer}
             actionBusy={actionBusy}
             seatBusy={seatBusy}
             onCopyInvite={() => void handleCopyInvite()}
             onSetReady={(ready) => void setReady(ready)}
+            onSetWatcher={(watching) => void runSeatAction(() => setWatcher(watching))}
             onStartGame={() => void runAction(startGame)}
             onAddBot={() => void runSeatAction(addBot)}
             onRemoveBot={(id) => void runSeatAction(() => removeBot(id))}
@@ -195,6 +204,7 @@ export function ActiveRoom({ gameState, routeCode }: ActiveRoomProps) {
           <CluePanel
             gameState={gameState}
             storyteller={storyteller}
+            myPlayer={myPlayer}
             handGridClass={handGridClass}
             selectedCardIds={selectedCardIds}
             clueInput={clueInput}
@@ -264,7 +274,7 @@ export function ActiveRoom({ gameState, routeCode }: ActiveRoomProps) {
   return (
     <div className="relative flex-1 flex flex-col overflow-x-hidden">
       <RealmBackdrop environment={realmEnvironment} fixed />
-      <FirstGameGuide phase={phase} />
+      {isPlayerSeated && <FirstGameGuide phase={phase} />}
       {(isLobby || phase === 'GAME_RESULTS') && (
         <AmbientFireflies count={isLobby ? 10 : 14} className="fixed" />
       )}
@@ -277,6 +287,8 @@ export function ActiveRoom({ gameState, routeCode }: ActiveRoomProps) {
         <RoomHeader
           gameState={gameState}
           activePlayerCount={activePlayers.length}
+          watcherCount={watchers.length}
+          isWatching={isWatching}
           chatCount={chatMessages.length}
           onCopyInvite={() => void handleCopyInvite()}
           onToggleScores={() => setMobileDrawer((d) => (d === 'scores' ? 'none' : 'scores'))}
@@ -309,6 +321,7 @@ export function ActiveRoom({ gameState, routeCode }: ActiveRoomProps) {
           <RoomSidebar
             gameState={gameState}
             activePlayers={activePlayers}
+            isWatching={isWatching}
             chatMessages={chatMessages}
             liveRoundTransition={liveRoundTransition}
             onSendChat={handleSendChat}

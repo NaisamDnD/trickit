@@ -88,6 +88,7 @@ export interface PlayerPublicState {
   hasVoted: boolean;
   seatIndex: number;
   isSpectator?: boolean;
+  isWatcher?: boolean;
   isBot?: boolean;
   isPremium?: boolean;
 }
@@ -167,6 +168,7 @@ export interface PublicRoomSummary {
   hostName: string;
   playerCount: number;
   maxPlayers: number;
+  watcherCount: number;
   phase: GamePhase;
   inProgress: boolean;
   allowLateJoin: boolean;

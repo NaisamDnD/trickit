@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   isLobbyPhase,
+  isWatcher,
   type ChatMessage,
   type PublicRoomSummary,
   type SessionJoinResult,
@@ -22,6 +23,7 @@ import {
   removePlayer,
   setPlayerConnected,
   setPlayerReady,
+  setPlayerWatcher,
   startGame,
   submitCards,
   submitClue,
@@ -145,7 +147,10 @@ export class RoomManager {
       clock: this.clock,
       rooms: {
         getState: (roomId) => this.roomsById.get(roomId)?.state,
-        hasConnectedHuman: (roomId) => this.sessions.hasConnectedHuman(roomId),
+        hasConnectedHuman: (roomId) => {
+          const state = this.roomsById.get(roomId)?.state;
+          return state ? this.sessions.hasConnectedHuman(roomId, state) : false;
+        },
         applyState: (roomId, nextState) => {
           const liveRoom = this.roomsById.get(roomId);
           if (!liveRoom) {
@@ -184,6 +189,7 @@ export class RoomManager {
             r.state = setPlayerReady(r.state, playerId, payload.isReady);
           });
         },
+        setWatcher: (socket, payload) => this.handleSetWatcher(socket, payload.isWatcher),
         startGame: (socket) => {
           const { room, playerId } = this.requireMembership(socket);
           this.commit(room, (r) => {
@@ -305,7 +311,8 @@ export class RoomManager {
       this.botRunner.clearRoom(roomId);
     }
 
-    if (!this.sessions.hasLiveHuman(roomId)) {
+    if (!this.sessions.hasLiveHuman(roomId, room.state)) {
+      this.notifyRoomClosed(room, 'This table closed because all players left.');
       this.deleteRoom(room);
       if (prevVisibility === 'public') {
         this.broadcastPublicRooms();
@@ -319,7 +326,7 @@ export class RoomManager {
     }
 
     const touch = options.touch ?? 'always';
-    if (touch === 'always' || this.sessions.hasConnectedHuman(roomId)) {
+    if (touch === 'always' || this.sessions.hasConnectedHuman(roomId, room.state)) {
       room.lastActivityAt = this.clock.now();
     }
 
@@ -472,6 +479,7 @@ export class RoomManager {
       name: parsed.playerName,
       avatar: resolveDistinctAvatar(parsed.avatar, liveRoom.state.players),
       isPremium: Boolean(verifiedUserId && socket.data.isPremium),
+      asSpectator: parsed.asSpectator,
     });
 
     const session = this.sessions.registerPlayer(roomId, socket.id, verifiedUserId, playerId);
@@ -484,9 +492,13 @@ export class RoomManager {
       roomCode: liveRoom.state.roomCode,
     });
 
-    this.commit(liveRoom, (r) => {
-      r.state = nextState;
-    });
+    this.commit(
+      liveRoom,
+      (r) => {
+        r.state = nextState;
+      },
+      { touch: parsed.asSpectator ? 'if-human-connected' : 'always' },
+    );
 
     return {
       roomId,
@@ -579,6 +591,18 @@ export class RoomManager {
     });
   }
 
+  private handleSetWatcher(socket: TypedSocket, watching: boolean): void {
+    const { room, roomId, playerId } = this.requireMembership(socket);
+    const switcherWasHost =
+      room.state.players.find((p) => p.id === playerId)?.isHost === true;
+    this.commit(room, (r) => {
+      r.state = setPlayerWatcher(r.state, playerId, watching);
+      if (switcherWasHost && watching) {
+        this.sessions.clearHostTransferTimer(roomId);
+      }
+    });
+  }
+
   private handleKickPlayer(socket: TypedSocket, targetPlayerId: string): void {
     const { room, roomId, playerId } = this.requireMembership(socket);
     const isKickablePhase =
@@ -648,7 +672,9 @@ export class RoomManager {
       timestamp: this.clock.now(),
     };
 
-    room.lastActivityAt = this.clock.now();
+    if (!isWatcher(player)) {
+      room.lastActivityAt = this.clock.now();
+    }
     this.io.to(socketRoomChannel(room.state.roomId)).emit('chat:message', message);
   }
 
@@ -706,12 +732,13 @@ export class RoomManager {
         this.sessions.clearHostTransferTimer(roomId);
       }
 
-      if (!this.sessions.hasLiveHuman(roomId)) {
+      if (!this.sessions.hasLiveHuman(roomId, r.state)) {
         return true;
       }
 
       const isPreOrPostGame = isLobbyPhase(r.state.phase) || r.state.phase === 'GAME_RESULTS';
-      if (!isPreOrPostGame) {
+      const isExpiredWatcher = Boolean(expiredPlayer && isWatcher(expiredPlayer));
+      if (!isPreOrPostGame && !isExpiredWatcher) {
         // Keep mid-game ghost seat so scoring stays intact; still move host off an expired host.
         const { state, changed } = this.sessions.ensureConnectedHost(roomId, r.state);
         if (!changed) {
@@ -799,6 +826,23 @@ export class RoomManager {
     this.io.emit('room:public_list', this.getPublicRooms());
   }
 
+  private notifyRoomClosed(room: RoomRecord, message: string): void {
+    const channel = socketRoomChannel(room.state.roomId);
+    for (const session of this.sessions.getRoomSessions(room.state.roomId)) {
+      if (!session.socketId) {
+        continue;
+      }
+      const socket = this.io.sockets.sockets.get(session.socketId);
+      if (socket) {
+        socket.emit('room:error', {
+          code: 'ROOM_EXPIRED',
+          message,
+        });
+        void socket.leave(channel);
+      }
+    }
+  }
+
   private deleteRoom(room: RoomRecord): void {
     const roomId = room.state.roomId;
     this.phaseScheduler.clearRoom(roomId);
@@ -847,20 +891,7 @@ export class RoomManager {
         if (room.state.settings.visibility === 'public') {
           removedPublic = true;
         }
-        const channel = socketRoomChannel(room.state.roomId);
-        for (const session of this.sessions.getRoomSessions(room.state.roomId)) {
-          if (!session.socketId) {
-            continue;
-          }
-          const socket = this.io.sockets.sockets.get(session.socketId);
-          if (socket) {
-            socket.emit('room:error', {
-              code: 'ROOM_EXPIRED',
-              message: 'This table closed due to inactivity.',
-            });
-            void socket.leave(channel);
-          }
-        }
+        this.notifyRoomClosed(room, 'This table closed due to inactivity.');
         this.deleteRoom(room);
         removedCount += 1;
       }

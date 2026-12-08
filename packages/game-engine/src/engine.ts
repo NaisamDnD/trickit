@@ -6,7 +6,11 @@ import {
   FREE_MAX_PLAYERS,
   getMaxPlayersCap,
   isCardInDeck,
+  isPendingSeat,
+  isSeated,
+  isWatcher,
   MAX_PLAYERS,
+  MAX_SPECTATORS,
   MIN_PLAYERS,
   SETTINGS_LIMITS,
   canFormTeams,
@@ -53,6 +57,7 @@ export interface InternalPlayer {
   hand: string[];
   seatIndex: number;
   isSpectator: boolean;
+  isWatcher: boolean;
   isBot: boolean;
   isPremium: boolean;
 }
@@ -177,7 +182,22 @@ export function getRequiredSubmissions(playerCount: number, isStoryteller: boole
 }
 
 export function getActivePlayers(state: GameState): InternalPlayer[] {
-  return state.players.filter((p) => !p.isSpectator);
+  return state.players.filter(isSeated);
+}
+
+export function getWatchers(state: GameState): InternalPlayer[] {
+  return state.players.filter(isWatcher);
+}
+
+function getSeatHolders(state: GameState): InternalPlayer[] {
+  return state.players.filter((p) => !isWatcher(p));
+}
+
+function reindexSeats(players: InternalPlayer[]): void {
+  let seat = 0;
+  for (const player of players) {
+    player.seatIndex = isWatcher(player) ? -1 : seat++;
+  }
 }
 
 function cloneState(state: GameState): GameState {
@@ -294,7 +314,7 @@ function assertIntegerInRange(key: keyof typeof SETTINGS_LIMITS, value: number):
 function promoteSpectatorsUpToLimit(state: GameState): void {
   let activeCount = getActivePlayers(state).length;
   for (const player of state.players) {
-    if (!player.isSpectator) continue;
+    if (!isPendingSeat(player)) continue;
     if (activeCount >= state.settings.maxPlayers) break;
     player.isSpectator = false;
     activeCount += 1;
@@ -331,6 +351,7 @@ export function createGameState(options: CreateGameOptions): GameState {
     hand: [],
     seatIndex: 0,
     isSpectator: false,
+    isWatcher: false,
     isBot: false,
     isPremium: Boolean(options.host.isPremium),
   };
@@ -364,7 +385,14 @@ export function createGameState(options: CreateGameOptions): GameState {
 
 export function addPlayer(
   state: GameState,
-  player: { id: string; name: string; avatar: string; isBot?: boolean; isPremium?: boolean },
+  player: {
+    id: string;
+    name: string;
+    avatar: string;
+    isBot?: boolean;
+    isPremium?: boolean;
+    asSpectator?: boolean;
+  },
 ): GameState {
   const next = cloneState(state);
 
@@ -375,6 +403,7 @@ export function addPlayer(
   const inLobby = isLobbyPhase(next.phase);
   const isPreGame = inLobby || next.phase === 'GAME_RESULTS';
   const isBot = Boolean(player.isBot);
+  const watching = Boolean(player.asSpectator);
 
   if (isBot && !inLobby) {
     throw new GameError(
@@ -383,32 +412,44 @@ export function addPlayer(
     );
   }
 
-  if (!isPreGame && !next.settings.allowLateJoin) {
-    throw new GameError('GAME_IN_PROGRESS', 'Cannot join a game that is already in progress.');
+  if (isBot && watching) {
+    throw new GameError('SPECTATOR_CANNOT_ACT', 'Bots cannot join as spectators.');
   }
 
-  if (next.players.length >= next.settings.maxPlayers) {
-    throw new GameError('ROOM_FULL', 'This room is full.');
+  if (watching) {
+    if (getWatchers(next).length >= MAX_SPECTATORS) {
+      throw new GameError('SPECTATORS_FULL', 'This table has reached its spectator limit.');
+    }
+  } else {
+    if (!isPreGame && !next.settings.allowLateJoin) {
+      throw new GameError('GAME_IN_PROGRESS', 'Cannot join a game that is already in progress.');
+    }
+
+    if (getSeatHolders(next).length >= next.settings.maxPlayers) {
+      throw new GameError('ROOM_FULL', 'This room is full.');
+    }
   }
 
-  const shouldBecomeHost = !isBot && !next.players.some((p) => p.isHost);
+  const shouldBecomeHost = !isBot && !watching && !next.players.some((p) => p.isHost);
 
   const newPlayer: InternalPlayer = {
     id: player.id,
     name: player.name,
     avatar: player.avatar,
     isHost: shouldBecomeHost,
-    isReady: isBot || shouldBecomeHost,
+    isReady: watching ? false : isBot || shouldBecomeHost,
     isConnected: true,
     score: 0,
     hand: [],
-    seatIndex: next.players.length,
-    isSpectator: !isPreGame,
+    seatIndex: -1,
+    isSpectator: !watching && !isPreGame,
+    isWatcher: watching,
     isBot,
     isPremium: Boolean(player.isPremium),
   };
 
   next.players.push(newPlayer);
+  reindexSeats(next.players);
 
   if (next.phase === 'WAITING_FOR_PLAYERS' && getActivePlayers(next).length >= MIN_PLAYERS) {
     transitionTo(next, 'LOBBY');
@@ -432,17 +473,15 @@ export function removePlayer(
   const removedActiveIdx = getActivePlayers(next).findIndex((p) => p.id === playerId);
   const [removed] = next.players.splice(idx, 1);
 
-  next.players.forEach((p, i) => {
-    p.seatIndex = i;
-  });
+  reindexSeats(next.players);
 
-  // Migrate host if the host left — never promote a bot to host
+  // Migrate host if the host left — never promote a bot or watcher to host
   if (removed?.isHost && next.players.length > 0) {
-    const humanPlayers = next.players.filter((p) => !p.isBot);
+    const eligibleHumans = next.players.filter((p) => !p.isBot && !isWatcher(p));
     const candidate =
-      humanPlayers.find((p) => p.isConnected && !p.isSpectator) ??
-      humanPlayers.find((p) => p.isConnected) ??
-      humanPlayers[0];
+      eligibleHumans.find((p) => p.isConnected && isSeated(p)) ??
+      eligibleHumans.find((p) => p.isConnected) ??
+      eligibleHumans[0];
     if (candidate) {
       candidate.isHost = true;
       candidate.isReady = true;
@@ -453,7 +492,7 @@ export function removePlayer(
     transitionTo(next, 'WAITING_FOR_PLAYERS');
   }
 
-  if (removed && !removed.isSpectator) {
+  if (removed && isSeated(removed)) {
     settleRoundAfterDeparture(next, removed, removedActiveIdx, storytellerIdBefore, options);
   }
 
@@ -557,7 +596,77 @@ export function setPlayerReady(state: GameState, playerId: string, isReady: bool
   if (!player) {
     throw new GameError('PLAYER_NOT_FOUND', 'Player not found in room.');
   }
+  if (isWatcher(player)) {
+    throw new GameError('SPECTATOR_CANNOT_ACT', 'Spectators cannot change ready state.');
+  }
   player.isReady = isReady;
+  return next;
+}
+
+export function setPlayerWatcher(state: GameState, playerId: string, watching: boolean): GameState {
+  const next = cloneState(state);
+  if (!isLobbyPhase(next.phase)) {
+    throw new GameError(
+      'INVALID_PHASE',
+      'Switching between playing and watching is only allowed in the lobby.',
+    );
+  }
+  const player = next.players.find((p) => p.id === playerId);
+  if (!player) {
+    throw new GameError('PLAYER_NOT_FOUND', 'Player not found in room.');
+  }
+  if (player.isBot) {
+    throw new GameError('SPECTATOR_CANNOT_ACT', 'Bots cannot switch to watching.');
+  }
+  if (isWatcher(player) === watching) {
+    return next;
+  }
+
+  if (watching) {
+    if (getWatchers(next).length >= MAX_SPECTATORS) {
+      throw new GameError('SPECTATORS_FULL', 'This table has reached its spectator limit.');
+    }
+    if (player.isHost) {
+      const seatedHumans = next.players.filter(
+        (p) => !p.isBot && p.id !== playerId && isSeated(p),
+      );
+      const nextHost = seatedHumans.find((p) => p.isConnected) ?? seatedHumans[0];
+      if (!nextHost) {
+        throw new GameError(
+          'HOST_CANNOT_WATCH',
+          'Another seated player is needed to take over as host before you can watch.',
+        );
+      }
+      player.isHost = false;
+      nextHost.isHost = true;
+      nextHost.isReady = true;
+    }
+    player.isWatcher = true;
+    player.isSpectator = false;
+    player.isReady = false;
+    reindexSeats(next.players);
+
+    if (next.phase === 'LOBBY' && getActivePlayers(next).length < MIN_PLAYERS) {
+      transitionTo(next, 'WAITING_FOR_PLAYERS');
+    }
+    return next;
+  }
+
+  if (getSeatHolders(next).length >= next.settings.maxPlayers) {
+    throw new GameError('ROOM_FULL', 'This room is full.');
+  }
+  player.isWatcher = false;
+  player.isSpectator = false;
+  player.isReady = false;
+  if (!next.players.some((p) => p.isHost)) {
+    player.isHost = true;
+    player.isReady = true;
+  }
+  reindexSeats(next.players);
+
+  if (next.phase === 'WAITING_FOR_PLAYERS' && getActivePlayers(next).length >= MIN_PLAYERS) {
+    transitionTo(next, 'LOBBY');
+  }
   return next;
 }
 
@@ -782,7 +891,7 @@ export function submitClue(
     throw new GameError('EMPTY_CLUE', 'Clue cannot be empty.');
   }
 
-  const storyteller = next.players.find((p) => p.id === playerId && !p.isSpectator);
+  const storyteller = next.players.find((p) => p.id === playerId && isSeated(p));
   if (!storyteller) {
     throw new GameError('PLAYER_NOT_FOUND', 'Storyteller not found.');
   }
@@ -860,6 +969,9 @@ export function submitCards(
   const activePlayers = getActivePlayers(next);
   const player = activePlayers.find((p) => p.id === playerId);
   if (!player) {
+    if (isWatcher(next.players.find((p) => p.id === playerId))) {
+      throw new GameError('SPECTATOR_CANNOT_ACT', 'Spectators cannot submit cards.');
+    }
     throw new GameError('PLAYER_NOT_FOUND', 'Active player not found.');
   }
 
@@ -1050,6 +1162,9 @@ export function castVote(state: GameState, playerId: string, submissionId: strin
   const activePlayers = getActivePlayers(next);
   const player = activePlayers.find((p) => p.id === playerId);
   if (!player) {
+    if (isWatcher(next.players.find((p) => p.id === playerId))) {
+      throw new GameError('SPECTATOR_CANNOT_ACT', 'Spectators cannot cast votes.');
+    }
     throw new GameError('PLAYER_NOT_FOUND', 'Active player not found.');
   }
 
@@ -1218,9 +1333,10 @@ export function playAgain(
   for (const player of next.players) {
     player.score = 0;
     player.hand = [];
-    player.isReady = player.isHost || player.isBot;
+    player.isReady = isWatcher(player) ? false : player.isHost || player.isBot;
   }
   promoteSpectatorsUpToLimit(next);
+  reindexSeats(next.players);
 
   const targetPhase: GamePhase =
     getActivePlayers(next).length >= MIN_PLAYERS ? 'LOBBY' : 'WAITING_FOR_PLAYERS';
@@ -1240,7 +1356,7 @@ export function handleTimeoutAction(
   const rng = options.rng ?? defaultRng;
 
   if (state.phase === 'CLUE_SUBMISSION') {
-    const storyteller = state.players.find((p) => p.id === state.storytellerId && !p.isSpectator);
+    const storyteller = state.players.find((p) => p.id === state.storytellerId && isSeated(p));
     if (!storyteller || storyteller.hand.length === 0) {
       return state;
     }
@@ -1333,6 +1449,7 @@ export function getPlayerView(
     hasVoted: Boolean(state.votes[p.id]),
     seatIndex: p.seatIndex,
     isSpectator: p.isSpectator || undefined,
+    isWatcher: p.isWatcher || undefined,
     isBot: p.isBot || undefined,
     isPremium: p.isPremium || undefined,
   }));
@@ -1415,6 +1532,7 @@ export function getPublicRoomSummary(state: GameState): PublicRoomSummary {
     hostName: host?.name ?? 'Unknown',
     playerCount: getActivePlayers(state).length,
     maxPlayers: state.settings.maxPlayers,
+    watcherCount: getWatchers(state).length,
     phase: state.phase,
     inProgress,
     allowLateJoin: state.settings.allowLateJoin,

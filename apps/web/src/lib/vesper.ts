@@ -1,4 +1,4 @@
-import { isLobbyPhase, type SanitizedGameState } from '@trickit/shared';
+import { isLobbyPhase, isSeated, type SanitizedGameState } from '@trickit/shared';
 import { isMyTurnToAct } from './turn';
 
 export const VESPER_EXPRESSIONS = [
@@ -186,6 +186,8 @@ export function detectVesperEvent(
       case 'GAME_RESULTS':
         return next.winnerIds.includes(next.myPlayerId) ? 'victory' : 'game-over';
       case 'ROUND_RESULTS': {
+        const me = next.players.find((p) => p.id === next.myPlayerId);
+        if (!isSeated(me)) return null;
         const mine = next.lastRoundSummary?.scoreBreakdowns.find((b) => b.playerId === next.myPlayerId);
         return mine && mine.totalDelta > 0 ? 'round-scored' : 'round-missed';
       }
@@ -204,8 +206,14 @@ export function detectVesperEvent(
     }
   }
 
-  const prevConnected = new Set(prev.players.filter((p) => p.isConnected && !p.isBot).map((p) => p.id));
-  if (next.players.some((p) => !p.isBot && !p.isConnected && prevConnected.has(p.id) && p.id !== next.myPlayerId)) {
+  const prevConnected = new Set(
+    prev.players.filter((p) => p.isConnected && !p.isBot && isSeated(p)).map((p) => p.id),
+  );
+  if (
+    next.players.some(
+      (p) => !p.isBot && isSeated(p) && !p.isConnected && prevConnected.has(p.id) && p.id !== next.myPlayerId,
+    )
+  ) {
     return 'player-disconnected';
   }
   const prevIds = new Set(prev.players.map((p) => p.id));

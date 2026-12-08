@@ -1,8 +1,8 @@
-import type { GamePhase, PlayerPublicState } from '@trickit/shared';
+import { isSeated, type GamePhase, type PlayerPublicState } from '@trickit/shared';
 
 export type BotThinkingPlayer = Pick<
   PlayerPublicState,
-  'id' | 'isBot' | 'hasSubmitted' | 'hasVoted' | 'isSpectator'
+  'id' | 'isBot' | 'hasSubmitted' | 'hasVoted' | 'isSpectator' | 'isWatcher'
 >;
 
 /**
@@ -18,7 +18,7 @@ export function isBotThinking(
   phase: GamePhase | null | undefined,
   storytellerId: string | null | undefined,
 ): boolean {
-  if (!player || !player.isBot || player.isSpectator || !phase) {
+  if (!player || !player.isBot || !isSeated(player) || !phase) {
     return false;
   }
 

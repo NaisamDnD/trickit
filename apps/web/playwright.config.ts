@@ -40,6 +40,9 @@ export default defineConfig({
         CORS_ORIGIN: WEB_URL,
         CARD_REVEAL_DELAY_MS: '200',
         BOT_AI_ENABLED: 'false',
+        // Production bot delays (up to 15s per phase) would outlast the specs' round timeouts.
+        BOT_DELAY_MIN_MS: '500',
+        BOT_DELAY_MAX_MS: '1500',
         // Every spec opens its own table from the same IP; the production default is 5.
         MAX_ACTIVE_ROOMS_PER_IP: '50',
       },

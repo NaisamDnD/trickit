@@ -9,6 +9,7 @@ import {
   BookOpen,
   Compass,
   DoorOpen,
+  Eye,
   Globe,
   Lock,
   Play,
@@ -138,7 +139,7 @@ export default function HomePage() {
 
   const [activeTab, setActiveTab] = useState<'create' | 'join'>('create');
   const [submitting, setSubmitting] = useState(false);
-  const [waitingForServer, setWaitingForServer] = useState<'create' | 'join' | null>(null);
+  const [waitingForServer, setWaitingForServer] = useState<'create' | 'join' | 'watch' | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [howToOpen, setHowToOpen] = useState(false);
   const wakeAbortRef = useRef<AbortController | null>(null);
@@ -167,7 +168,7 @@ export default function HomePage() {
     }
   };
 
-  const ensureConnectedForAction = async (mode: 'create' | 'join'): Promise<boolean> => {
+  const ensureConnectedForAction = async (mode: 'create' | 'join' | 'watch'): Promise<boolean> => {
     if (connectionStatus === 'connected') return true;
     wakeServer(true);
     const controller = new AbortController();
@@ -224,8 +225,7 @@ export default function HomePage() {
     router.push(`/room/${res.data.roomCode}`);
   };
 
-  const handleJoinRoom = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitJoinRoom = async (asSpectator: boolean) => {
     setFormError(null);
     const trimmedName = displayName.trim();
     const code = roomCode.trim().toUpperCase();
@@ -239,13 +239,17 @@ export default function HomePage() {
     }
 
     setSubmitting(true);
-    const connected = await ensureConnectedForAction('join');
+    const connected = await ensureConnectedForAction(asSpectator ? 'watch' : 'join');
     if (!connected) {
       setSubmitting(false);
       return;
     }
     await updateIdentity({ displayName: trimmedName, avatarId });
-    const res = await joinRoom(code, { playerName: trimmedName, avatar: avatarId });
+    const res = await joinRoom(code, {
+      playerName: trimmedName,
+      avatar: avatarId,
+      asSpectator,
+    });
     setSubmitting(false);
 
     if (!res.ok) {
@@ -253,6 +257,11 @@ export default function HomePage() {
       return;
     }
     router.push(`/room/${res.data.roomCode}`);
+  };
+
+  const handleJoinRoom = (e: React.FormEvent) => {
+    e.preventDefault();
+    void submitJoinRoom(false);
   };
 
   const activePreset = getAvatarPreset(avatarId);
@@ -270,7 +279,9 @@ export default function HomePage() {
             actionLabel={
               waitingForServer === 'create'
                 ? 'Opening your table as soon as the server wakes'
-                : 'Entering the table as soon as the server wakes'
+                : waitingForServer === 'watch'
+                  ? 'Joining as a watcher as soon as the server wakes'
+                  : 'Entering the table as soon as the server wakes'
             }
             onCancel={handleCancelWakeWait}
           />
@@ -775,21 +786,33 @@ export default function HomePage() {
                           </p>
                         </Field>
 
-                        <button
-                          type="submit"
-                          disabled={isSubmitDisabled}
-                          className={submitButtonClass}
-                        >
-                          {waitingForServer === 'join'
-                            ? 'Waking up the realm...'
-                            : submitting
-                              ? 'Entering clearing...'
-                              : 'Join table'}
-                          <ArrowRight
-                            className={`h-4 w-4 ${isSubmitDisabled ? 'text-ink-muted/60' : 'text-gold-pale'}`}
-                            strokeWidth={1.8}
-                          />
-                        </button>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <button
+                            type="submit"
+                            disabled={isSubmitDisabled}
+                            className={submitButtonClass}
+                          >
+                            {waitingForServer === 'join'
+                              ? 'Waking up the realm...'
+                              : submitting
+                                ? 'Entering clearing...'
+                                : 'Join table'}
+                            <ArrowRight
+                              className={`h-4 w-4 ${isSubmitDisabled ? 'text-ink-muted/60' : 'text-gold-pale'}`}
+                              strokeWidth={1.8}
+                            />
+                          </button>
+                          <Button
+                            type="button"
+                            variant="parchment"
+                            disabled={isSubmitDisabled}
+                            onClick={() => void submitJoinRoom(true)}
+                            className={`w-full min-h-[50px] py-3.5 text-base ${FOCUS_RING}`}
+                          >
+                            <Eye className="h-4 w-4" strokeWidth={1.8} />
+                            {waitingForServer === 'watch' ? 'Waking up...' : 'Watch'}
+                          </Button>
+                        </div>
                       </form>
                     )}
                   </div>

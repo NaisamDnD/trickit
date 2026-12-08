@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   AVATAR_PRESETS,
+  isSeated,
+  isWatcher,
+  MAX_SPECTATORS,
   type PublicRoomSummary,
   type SanitizedGameState,
   type SessionJoinResult,
@@ -1515,5 +1518,319 @@ describe('Security and robustness', () => {
     expect(persisted[0]!.userIdsByPlayerId.get(ids[0]!)).toBe('11111111-1111-4111-8111-111111111111');
     expect(persisted[0]!.userIdsByPlayerId.get(ids[1]!)).toBeUndefined();
     expect(persisted[0]!.userIdsByPlayerId.get(ids[2]!)).toBeUndefined();
+  });
+
+  it('allows watchers to join mid-game without hand/count/persistence, supports lobby switching, enforces cap, and closes room when last player leaves', async () => {
+    const VIEW_KEY = 'secret-view-key-spectator-test';
+    const localClock = new ManualClock();
+    const localPersisted: PersistCompletedGameInput[] = [];
+    const localSockets: ClientSocket[] = [];
+    const localServer = createServer({
+      clock: localClock,
+      config: {
+        port: 0,
+        cardRevealDelayMs: 50,
+        reconnectGraceMs: 2_000,
+        hostGraceMs: 100,
+        viewKey: VIEW_KEY,
+        bots: { ai: { enabled: false, anthropicApiKey: undefined, geminiApiKey: undefined } },
+      },
+      verifyAccessToken: async (token) =>
+        token === 'watcher-jwt'
+          ? '44444444-4444-4444-8444-444444444444'
+          : token === VALID_JWT
+            ? '11111111-1111-4111-8111-111111111111'
+            : undefined,
+      persistence: {
+        isEnabled: () => true,
+        persistCompletedGame: async (input) => {
+          localPersisted.push(input);
+        },
+      },
+    });
+    const started = await localServer.start(0);
+    const openLocal = async (auth?: Record<string, unknown>) => {
+      const s = await connectClient(started.url, auth ? { auth } : {});
+      localSockets.push(s);
+      return s;
+    };
+
+    try {
+      const p1 = await openLocal({ accessToken: VALID_JWT });
+      const p2 = await openLocal();
+      const p3 = await openLocal();
+
+      const created = await emitWithAck<SessionJoinResult>((ack) =>
+        p1.emit(
+          'room:create',
+          {
+            playerName: 'Alice',
+            avatar: 'fox',
+            settings: { maxPlayers: 3, allowLateJoin: false, maxRounds: 1, visibility: 'public' },
+          },
+          ack,
+        ),
+      );
+      expect(created.ok).toBe(true);
+      if (!created.ok) return;
+      const code = created.data.roomCode;
+
+      // Host alone cannot switch to watching.
+      const hostAloneWatch = await emitWithAck<void>((ack) =>
+        p1.emit('room:set_watcher', { isWatcher: true }, ack),
+      );
+      expect(hostAloneWatch.ok).toBe(false);
+      if (!hostAloneWatch.ok) expect(hostAloneWatch.code).toBe('HOST_CANNOT_WATCH');
+
+      await emitWithAck<SessionJoinResult>((ack) =>
+        p2.emit('room:join', { roomCode: code, playerName: 'Bob', avatar: 'owl' }, ack),
+      );
+      await emitWithAck<SessionJoinResult>((ack) =>
+        p3.emit('room:join', { roomCode: code, playerName: 'Cara', avatar: 'cat' }, ack),
+      );
+
+      // Seated non-host switches to watching and back in lobby.
+      const p2Watches = waitForState(p2, (st) => isWatcher(st.players.find((p) => p.id === st.myPlayerId)));
+      const sw1 = await emitWithAck<void>((ack) =>
+        p2.emit('room:set_watcher', { isWatcher: true }, ack),
+      );
+      expect(sw1.ok).toBe(true);
+      const stWatching = await p2Watches;
+      expect(stWatching.phase).toBe('WAITING_FOR_PLAYERS');
+
+      // Host switches to watching -> host transfers to Cara (p3).
+      const p3BecomesHost = waitForState(p3, (st) => st.isHost);
+      const hostSwitch = await emitWithAck<void>((ack) =>
+        p1.emit('room:set_watcher', { isWatcher: true }, ack),
+      );
+      expect(hostSwitch.ok).toBe(true);
+      await p3BecomesHost;
+
+      // Both take their seats back -> LOBBY restored (p3 remains host).
+      await emitWithAck<void>((ack) => p1.emit('room:set_watcher', { isWatcher: false }, ack));
+      const lobbyBack = waitForState(p3, (st) => st.phase === 'LOBBY');
+      await emitWithAck<void>((ack) => p2.emit('room:set_watcher', { isWatcher: false }, ack));
+      await lobbyBack;
+
+      // Start game with 3/3 seated and allowLateJoin=false.
+      const all = [p1, p2, p3];
+      const clueRes = await Promise.all([
+        ...all.map((s) => waitForState(s, (st) => st.phase === 'CLUE_SUBMISSION')),
+        emitWithAck<void>((ack) => p3.emit('room:start_game', ack)),
+      ]);
+      const states = clueRes.slice(0, 3) as SanitizedGameState[];
+      const tellerIdx = states.findIndex((st) => st.isStoryteller);
+      const nonT = [0, 1, 2].filter((i) => i !== tellerIdx);
+
+      // Watcher joins mid-game with signed-in JWT despite full table + allowLateJoin=false.
+      const watcher = await openLocal({ accessToken: 'watcher-jwt' });
+      const wJoin = await emitWithAck<SessionJoinResult>((ack) =>
+        watcher.emit(
+          'room:join',
+          { roomCode: code, playerName: 'Spectra', avatar: 'moon', asSpectator: true },
+          ack,
+        ),
+      );
+      expect(wJoin.ok).toBe(true);
+      if (!wJoin.ok) return;
+      expect(wJoin.data.state.myHand).toEqual([]);
+      expect(wJoin.data.state.storytellerCardId).toBeNull();
+      expect(isWatcher(wJoin.data.state.players.find((p) => p.id === wJoin.data.playerId))).toBe(true);
+
+      // Mid-game lobby switch is rejected.
+      const midSwitch = await emitWithAck<void>((ack) =>
+        watcher.emit('room:set_watcher', { isWatcher: false }, ack),
+      );
+      expect(midSwitch.ok).toBe(false);
+      if (!midSwitch.ok) expect(midSwitch.code).toBe('INVALID_PHASE');
+
+      // Public room list reports players and watchers separately.
+      const listRes = await emitWithAck<PublicRoomSummary[]>((ack) =>
+        watcher.emit('room:list_public', ack),
+      );
+      expect(listRes.ok).toBe(true);
+      if (listRes.ok) {
+        const entry = listRes.data.find((r) => r.roomCode === code);
+        expect(entry?.playerCount).toBe(3);
+        expect(entry?.watcherCount).toBe(1);
+      }
+
+      // Watcher with view key still gets storytellerCardId; normal watcher does not.
+      const keyWatcher = await openLocal({ k: VIEW_KEY });
+      const kwJoin = await emitWithAck<SessionJoinResult>((ack) =>
+        keyWatcher.emit(
+          'room:join',
+          { roomCode: code, playerName: 'KeyWatch', avatar: 'star', asSpectator: true },
+          ack,
+        ),
+      );
+      expect(kwJoin.ok).toBe(true);
+
+      const tellerCardId = states[tellerIdx]!.myHand[0]!;
+      const watcherSubP = waitForState(watcher, (st) => st.phase === 'CARD_SUBMISSION');
+      const keySubP = waitForState(keyWatcher, (st) => st.phase === 'CARD_SUBMISSION');
+      const subPs = nonT.map((i) => waitForState(all[i]!, (st) => st.phase === 'CARD_SUBMISSION'));
+      await emitWithAck<void>((ack) =>
+        all[tellerIdx]!.emit('game:submit_clue', { cardId: tellerCardId, clue: 'Lantern glow' }, ack),
+      );
+      const [watcherSub, keySub, ...subStates] = await Promise.all([watcherSubP, keySubP, ...subPs]);
+      expect(watcherSub.storytellerCardId).toBeNull();
+      expect(watcherSub.myHand).toEqual([]);
+      expect(watcherSub.revealedSubmissions).toEqual([]);
+      expect(keySub.storytellerCardId).toBe(tellerCardId);
+
+      // Finish the 1-round game and verify watcher is excluded from persistence.
+      const revealP = waitForState(p3, (st) => st.phase === 'CARD_REVEAL');
+      const votePs = nonT.map((i) => waitForState(all[i]!, (st) => st.phase === 'VOTING'));
+      for (let k = 0; k < nonT.length; k += 1) {
+        await emitWithAck<void>((ack) =>
+          all[nonT[k]!]!.emit('game:submit_cards', { cardIds: subStates[k]!.myHand.slice(0, 2) }, ack),
+        );
+      }
+      await revealP;
+      await localClock.advance(50);
+      const voteStates = await Promise.all(votePs);
+
+      const roundResP = waitForState(p3, (st) => st.phase === 'ROUND_RESULTS');
+      for (let k = 0; k < nonT.length; k += 1) {
+        const choice = voteStates[k]!.revealedSubmissions.find(
+          (s) => !voteStates[k]!.mySubmittedCardIds.includes(s.cardId),
+        )!;
+        await emitWithAck<void>((ack) =>
+          all[nonT[k]!]!.emit('game:cast_vote', { submissionId: choice.submissionId }, ack),
+        );
+      }
+      await roundResP;
+
+      const endP = waitForState(p3, (st) => st.phase === 'GAME_RESULTS');
+      await emitWithAck<void>((ack) => p3.emit('game:next_round', ack));
+      await endP;
+
+      expect(localPersisted).toHaveLength(1);
+      const persistedSeated = localPersisted[0]!.state.players.filter(isSeated);
+      expect(persistedSeated).toHaveLength(3);
+      expect(localPersisted[0]!.userIdsByPlayerId.has(wJoin.data.playerId)).toBe(false);
+
+      // Fill watcher cap to MAX_SPECTATORS and reject overflow with SPECTATORS_FULL.
+      // Currently 2 watchers (watcher + keyWatcher).
+      const extraWatchers: ClientSocket[] = [];
+      for (let i = 3; i <= MAX_SPECTATORS; i += 1) {
+        const ws = await openLocal();
+        extraWatchers.push(ws);
+        const r = await emitWithAck<SessionJoinResult>((ack) =>
+          ws.emit(
+            'room:join',
+            { roomCode: code, playerName: `W${i}`, avatar: 'fox', asSpectator: true },
+            ack,
+          ),
+        );
+        expect(r.ok).toBe(true);
+      }
+      const overflowSocket = await openLocal();
+      const overflow = await emitWithAck<SessionJoinResult>((ack) =>
+        overflowSocket.emit(
+          'room:join',
+          { roomCode: code, playerName: 'Overflow', avatar: 'fox', asSpectator: true },
+          ack,
+        ),
+      );
+      expect(overflow.ok).toBe(false);
+      if (!overflow.ok) expect(overflow.code).toBe('SPECTATORS_FULL');
+
+      // When all seated human players leave, watchers do not keep the room alive and receive ROOM_EXPIRED.
+      const closedNotice = new Promise<{ code?: string; message: string }>((resolve) => {
+        watcher.once('room:error', resolve);
+      });
+      await emitWithAck<void>((ack) => p1.emit('room:leave', ack));
+      await emitWithAck<void>((ack) => p2.emit('room:leave', ack));
+      await emitWithAck<void>((ack) => p3.emit('room:leave', ack));
+      const err = await closedNotice;
+      expect(err.code).toBe('ROOM_EXPIRED');
+      expect(localServer.roomManager.getActiveRoomCount()).toBe(0);
+    } finally {
+      for (const s of localSockets) {
+        if (s.connected) s.disconnect();
+      }
+      await localServer.stop();
+    }
+  });
+
+  it('reattaches a watcher via reconnectToken and prunes expired disconnected watchers mid-game without disrupting the round', async () => {
+    const localClock = new ManualClock();
+    const localSockets: ClientSocket[] = [];
+    const localServer = createServer({
+      clock: localClock,
+      config: {
+        port: 0,
+        cardRevealDelayMs: 50,
+        reconnectGraceMs: 500,
+        hostGraceMs: 100,
+        bots: { ai: { enabled: false, anthropicApiKey: undefined, geminiApiKey: undefined } },
+      },
+    });
+    const started = await localServer.start(0);
+    const openLocal = async () => {
+      const s = await connectClient(started.url);
+      localSockets.push(s);
+      return s;
+    };
+
+    try {
+      const host = await openLocal();
+      const created = await emitWithAck<SessionJoinResult>((ack) =>
+        host.emit('room:create', { playerName: 'Host', avatar: 'fox' }, ack),
+      );
+      if (!created.ok) throw new Error('create failed');
+      const code = created.data.roomCode;
+
+      await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
+      await emitWithAck<void>((ack) => host.emit('host:add_bot', ack));
+      const clueP = waitForState(host, (st) => st.phase === 'CLUE_SUBMISSION');
+      await emitWithAck<void>((ack) => host.emit('room:start_game', ack));
+      await clueP;
+
+      const w1 = await openLocal();
+      const wJoin = await emitWithAck<SessionJoinResult>((ack) =>
+        w1.emit('room:join', { roomCode: code, playerName: 'Watch1', avatar: 'owl', asSpectator: true }, ack),
+      );
+      expect(wJoin.ok).toBe(true);
+      if (!wJoin.ok) return;
+
+      // Disconnect watcher and reconnect within grace period using reconnectToken.
+      await disconnectAndWait(w1, localServer.io);
+      const w1Re = await openLocal();
+      const reJoin = await emitWithAck<SessionJoinResult>((ack) =>
+        w1Re.emit(
+          'room:join',
+          {
+            roomCode: code,
+            playerName: 'Watch1',
+            avatar: 'owl',
+            reconnectToken: wJoin.data.reconnectToken,
+          },
+          ack,
+        ),
+      );
+      expect(reJoin.ok).toBe(true);
+      if (!reJoin.ok) return;
+      expect(reJoin.data.playerId).toBe(wJoin.data.playerId);
+      expect(isWatcher(reJoin.data.state.players.find((p) => p.id === reJoin.data.playerId))).toBe(true);
+
+      // Disconnect again and let grace period expire mid-game -> pruned cleanly without aborting round.
+      const hostSeesPruned = waitForState(
+        host,
+        (st) => !st.players.some((p) => p.id === wJoin.data.playerId),
+      );
+      await disconnectAndWait(w1Re, localServer.io);
+      await localClock.advance(600);
+      const stateAfterPrune = await hostSeesPruned;
+      expect(stateAfterPrune.phase).toBe('CLUE_SUBMISSION');
+      expect(stateAfterPrune.roundNumber).toBe(1);
+    } finally {
+      for (const s of localSockets) {
+        if (s.connected) s.disconnect();
+      }
+      await localServer.stop();
+    }
   });
 });

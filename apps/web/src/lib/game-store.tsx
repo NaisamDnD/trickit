@@ -65,11 +65,12 @@ interface GameContextValue {
   ) => Promise<AckResponse<SessionJoinResult>>;
   joinRoom: (
     roomCode: string,
-    overrides?: { playerName?: string; avatar?: string },
+    overrides?: { playerName?: string; avatar?: string; asSpectator?: boolean },
   ) => Promise<AckResponse<SessionJoinResult>>;
   leaveRoom: () => Promise<AckResponse<void>>;
   refreshPublicRooms: () => Promise<PublicRoomSummary[]>;
   setReady: (isReady: boolean) => Promise<AckResponse<void>>;
+  setWatcher: (isWatcher: boolean) => Promise<AckResponse<void>>;
   updateSettings: (settings: UpdateSettingsPayload) => Promise<AckResponse<void>>;
   startGame: () => Promise<AckResponse<void>>;
   submitClue: (cardId: string, clue: string) => Promise<AckResponse<void>>;
@@ -391,7 +392,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const joinRoom = useCallback(
     async (
       roomCode: string,
-      overrides?: { playerName?: string; avatar?: string },
+      overrides?: { playerName?: string; avatar?: string; asSpectator?: boolean },
     ): Promise<AckResponse<SessionJoinResult>> => {
       const socket = ensureSocket();
       if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
@@ -413,6 +414,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         playerName,
         avatar,
         reconnectToken,
+        asSpectator: overrides?.asSpectator,
       });
 
       if (res.ok) {
@@ -491,6 +493,21 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       const socket = ensureSocket();
       if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
       const res = await emitWithAck<void>(socket, 'room:ready', { isReady });
+      if (res.ok) {
+        playSound('cardSelect');
+      } else {
+        pushToast(res.error, 'error');
+      }
+      return res;
+    },
+    [ensureSocket, pushToast],
+  );
+
+  const setWatcher = useCallback(
+    async (isWatcher: boolean): Promise<AckResponse<void>> => {
+      const socket = ensureSocket();
+      if (!socket) return { ok: false, error: CONNECTION_LOST_ERROR };
+      const res = await emitWithAck<void>(socket, 'room:set_watcher', { isWatcher });
       if (res.ok) {
         playSound('cardSelect');
       } else {
@@ -663,6 +680,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       leaveRoom,
       refreshPublicRooms,
       setReady,
+      setWatcher,
       updateSettings,
       startGame,
       submitClue,
@@ -693,6 +711,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       leaveRoom,
       refreshPublicRooms,
       setReady,
+      setWatcher,
       updateSettings,
       startGame,
       submitClue,

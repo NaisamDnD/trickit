@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
+  Eye,
   Plus,
   RefreshCw,
   Search,
@@ -16,6 +17,7 @@ import {
   AVATAR_PRESETS,
   DEFAULT_AVATAR_ID,
   DISPLAY_NAME_MAX_LENGTH,
+  MAX_SPECTATORS,
   type PublicRoomSummary,
 } from '@trickit/shared';
 import { useGame } from '@/lib/game-store';
@@ -65,7 +67,10 @@ export default function PublicRoomsPage() {
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [joiningCode, setJoiningCode] = useState<string | null>(null);
-  const [guestNameModalRoom, setGuestNameModalRoom] = useState<PublicRoomSummary | null>(null);
+  const [guestNameModalRoom, setGuestNameModalRoom] = useState<{
+    room: PublicRoomSummary;
+    asSpectator: boolean;
+  } | null>(null);
   const [guestName, setGuestName] = useState(identity.displayName || '');
   const [guestAvatar, setGuestAvatar] = useState(identity.avatarId || DEFAULT_AVATAR_ID);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -102,16 +107,16 @@ export default function PublicRoomsPage() {
     }
   };
 
-  const handleJoinClick = async (room: PublicRoomSummary) => {
+  const handleJoinClick = async (room: PublicRoomSummary, asSpectator = false) => {
     setJoinError(null);
     if (!identity.displayName.trim()) {
-      setGuestNameModalRoom(room);
+      setGuestNameModalRoom({ room, asSpectator });
       return;
     }
 
     setJoiningCode(room.roomCode);
     try {
-      const res = await joinRoom(room.roomCode);
+      const res = await joinRoom(room.roomCode, { asSpectator });
       if (!res.ok) {
         setJoinError(res.error);
         return;
@@ -128,12 +133,14 @@ export default function PublicRoomsPage() {
     const trimmed = guestName.trim();
     if (!trimmed) return;
 
-    setJoiningCode(guestNameModalRoom.roomCode);
+    const { room, asSpectator } = guestNameModalRoom;
+    setJoiningCode(room.roomCode);
     try {
       await updateIdentity({ displayName: trimmed, avatarId: guestAvatar });
-      const res = await joinRoom(guestNameModalRoom.roomCode, {
+      const res = await joinRoom(room.roomCode, {
         playerName: trimmed,
         avatar: guestAvatar,
+        asSpectator,
       });
 
       if (!res.ok) {
@@ -248,6 +255,7 @@ export default function PublicRoomsPage() {
             {filteredRooms.map((room) => {
               const isFull = room.playerCount >= room.maxPlayers;
               const canJoin = !isFull && (!room.inProgress || room.allowLateJoin);
+              const canWatch = room.watcherCount < MAX_SPECTATORS;
               const pct = Math.min(100, Math.round((room.playerCount / room.maxPlayers) * 100));
               const hostAvatarId = pickHostAvatarId(room.hostName || room.roomCode);
 
@@ -290,11 +298,17 @@ export default function PublicRoomsPage() {
                     </div>
 
                     <div className="mt-4">
-                      <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Users className="h-3.5 w-3.5 text-forest" />
-                          {room.playerCount} / {room.maxPlayers} seated
-                        </span>
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-semibold text-ink-muted">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Users className="h-3.5 w-3.5 text-forest" />
+                            {room.playerCount} / {room.maxPlayers} seated
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-ink-muted">
+                            <Eye className="h-3.5 w-3.5 text-burgundy" />
+                            {room.watcherCount} watching
+                          </span>
+                        </div>
                         <span className="inline-flex items-center gap-1.5">
                           <Trophy className="h-3.5 w-3.5 text-gold" />
                           {room.winningScore} pts · {describeModes(room)}
@@ -313,25 +327,37 @@ export default function PublicRoomsPage() {
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={!canJoin || joiningCode === room.roomCode}
-                    onClick={() => handleJoinClick(room)}
-                    className={`mt-5 w-full inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition cursor-pointer disabled:cursor-not-allowed ${
-                      canJoin
-                        ? 'wax-seal-btn disabled:opacity-75 disabled:saturate-50'
-                        : 'border border-gold/75 bg-[#E5D5B8] text-[#3B2E23]'
-                    }`}
-                  >
-                    {joiningCode === room.roomCode
-                      ? 'Joining Clearing...'
-                      : isFull
-                        ? 'Table Full'
-                        : room.inProgress && !room.allowLateJoin
-                          ? 'Chapter in Progress'
-                          : 'Join Table'}
-                    {canJoin && <ArrowRight className="h-4 w-4 text-gold-bright" />}
-                  </button>
+                  <div className="mt-5 flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={!canJoin || joiningCode === room.roomCode}
+                      onClick={() => void handleJoinClick(room, false)}
+                      className={`flex-1 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition cursor-pointer disabled:cursor-not-allowed ${
+                        canJoin
+                          ? 'wax-seal-btn disabled:opacity-75 disabled:saturate-50'
+                          : 'border border-gold/75 bg-[#E5D5B8] text-[#3B2E23]'
+                      }`}
+                    >
+                      {joiningCode === room.roomCode
+                        ? 'Entering...'
+                        : isFull
+                          ? 'Table Full'
+                          : room.inProgress && !room.allowLateJoin
+                            ? 'In Progress'
+                            : 'Join Table'}
+                      {canJoin && <ArrowRight className="h-4 w-4 text-gold-bright" />}
+                    </button>
+                    <Button
+                      variant="parchment"
+                      disabled={!canWatch || joiningCode === room.roomCode}
+                      onClick={() => void handleJoinClick(room, true)}
+                      title={canWatch ? 'Watch this table' : 'Spectators full'}
+                      className="shrink-0 px-4"
+                    >
+                      <Eye className="h-4 w-4" />
+                      Watch
+                    </Button>
+                  </div>
                 </ParchmentSheet>
               );
             })}
@@ -357,7 +383,8 @@ export default function PublicRoomsPage() {
                     id="rooms-guest-modal-title"
                     className="mt-1 font-display text-2xl font-bold text-forest"
                   >
-                    Join {guestNameModalRoom.roomName}
+                    {guestNameModalRoom.asSpectator ? 'Watch' : 'Join'}{' '}
+                    {guestNameModalRoom.room.roomName}
                   </h2>
                 </div>
                 <button
@@ -401,10 +428,14 @@ export default function PublicRoomsPage() {
                 <Button
                   type="submit"
                   variant="wax"
-                  disabled={joiningCode === guestNameModalRoom.roomCode}
+                  disabled={joiningCode === guestNameModalRoom.room.roomCode}
                   className="py-2"
                 >
-                  {joiningCode === guestNameModalRoom.roomCode ? 'Joining...' : 'Join Room'}
+                  {joiningCode === guestNameModalRoom.room.roomCode
+                    ? 'Entering...'
+                    : guestNameModalRoom.asSpectator
+                      ? 'Watch Table'
+                      : 'Join Room'}
                 </Button>
               </div>
             </form>

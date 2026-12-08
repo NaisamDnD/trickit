@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Check, Vote } from 'lucide-react';
-import type { PlayerPublicState, SanitizedGameState } from '@trickit/shared';
+import { isSeated, type PlayerPublicState, type SanitizedGameState } from '@trickit/shared';
 import { isBotThinking } from '@/lib/bot-thinking';
 import { CardTile } from '@/components/CardTile';
 import { ParchmentSheet } from '@/components/StorybookOrnaments';
@@ -33,8 +33,9 @@ export function VotePanel({
   actionBusy,
 }: VotePanelProps) {
   const phase = gameState.phase;
+  const playerSeated = isSeated(myPlayer);
   const votedCount = nonStorytellers.filter((p) => p.hasVoted).length;
-  const canAct = phase === 'VOTING' && !gameState.isStoryteller && !myPlayer?.hasVoted;
+  const canAct = playerSeated && phase === 'VOTING' && !gameState.isStoryteller && !myPlayer?.hasVoted;
   const voteDisabled = !selectedVoteId || actionBusy;
   const voteLabel = actionBusy ? 'Voting...' : 'Confirm Vote';
 
@@ -80,9 +81,16 @@ export function VotePanel({
           </p>
         )}
 
+        {phase === 'VOTING' && !playerSeated && (
+          <p className="mt-3 font-display text-sm text-ink-muted">
+            Watching — waiting for players to cast their votes...
+          </p>
+        )}
+
         {phase === 'VOTING' &&
-          (myPlayer?.hasVoted || gameState.isStoryteller) &&
-          nonStorytellers.some((p) => isBotThinking(p, phase, gameState.storytellerId)) && (
+          (!playerSeated || myPlayer?.hasVoted || gameState.isStoryteller) &&
+          (!playerSeated ||
+            nonStorytellers.some((p) => isBotThinking(p, phase, gameState.storytellerId))) && (
             <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
               {nonStorytellers.map((p) => (
                 <PlayerChip
@@ -115,6 +123,7 @@ export function VotePanel({
               selected={isSelected}
               selectionColor={myPlayer?.hasVoted ? 'teal' : 'coral'}
               disabled={
+                playerSeated &&
                 phase === 'VOTING' &&
                 (isOwn || gameState.isStoryteller || Boolean(myPlayer?.hasVoted))
               }

@@ -12,6 +12,7 @@ import type {
   KickPlayerPayload,
   ReadyPayload,
   RemoveBotPayload,
+  SetWatcherPayload,
   SubmitCardsPayload,
   SubmitCluePayload,
   UpdateProfilePayload,
@@ -42,6 +43,10 @@ export interface ClientToServerEvents {
     ack?: (res: AckResponse<void>) => void,
   ) => void;
   'room:ready': (payload: ReadyPayload, ack?: (res: AckResponse<void>) => void) => void;
+  'room:set_watcher': (
+    payload: SetWatcherPayload,
+    ack?: (res: AckResponse<void>) => void,
+  ) => void;
   'room:start_game': (ack?: (res: AckResponse<void>) => void) => void;
   'room:kick': (payload: KickPlayerPayload, ack?: (res: AckResponse<void>) => void) => void;
   'host:add_bot': (ack?: (res: AckResponse<void>) => void) => void;
@@ -87,6 +92,7 @@ export type GameErrorCode =
   | 'DUPLICATE_CARD_SUBMISSION'
   | 'EMPTY_CLUE'
   | 'GAME_IN_PROGRESS'
+  | 'HOST_CANNOT_WATCH'
   | 'INSUFFICIENT_CARDS'
   | 'INVALID_CARD_COUNT'
   | 'INVALID_PHASE'
@@ -103,6 +109,8 @@ export type GameErrorCode =
   | 'PREMIUM_REQUIRED'
   | 'ROOM_FULL'
   | 'ROOM_NOT_FOUND'
+  | 'SPECTATOR_CANNOT_ACT'
+  | 'SPECTATORS_FULL'
   | 'STORYTELLER_CANNOT_SUBMIT_CARDS'
   | 'STORYTELLER_CANNOT_VOTE';
 

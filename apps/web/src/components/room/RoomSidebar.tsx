@@ -15,6 +15,7 @@ import { RoomChatPanel } from '@/components/RoomChatPanel';
 export interface RoomSidebarProps {
   gameState: SanitizedGameState;
   activePlayers: PlayerPublicState[];
+  isWatching: boolean;
   chatMessages: ChatMessage[];
   liveRoundTransition: LiveRoundTransition | null;
   onSendChat: (text: string) => Promise<void>;
@@ -23,18 +24,22 @@ export interface RoomSidebarProps {
 export function RoomSidebar({
   gameState,
   activePlayers,
+  isWatching,
   chatMessages,
   liveRoundTransition,
   onSendChat,
 }: RoomSidebarProps) {
   const isLobby = isLobbyPhase(gameState.phase);
   const inResults = isResultsPhase(gameState.phase);
+  const showBoard = !isLobby && !inResults;
 
   return (
     <aside
-      className={`hidden lg:flex flex-col gap-5 ${isLobby ? 'lg:col-span-4' : 'lg:col-span-3'}`}
+      className={`${isWatching && showBoard ? 'flex' : 'hidden lg:flex'} flex-col gap-5 ${
+        isLobby ? 'lg:col-span-4' : 'lg:col-span-3'
+      }`}
     >
-      {!isLobby && !inResults && (
+      {showBoard && (
         <ScoreboardPanel
           players={activePlayers}
           myPlayerId={gameState.myPlayerId}
@@ -50,11 +55,13 @@ export function RoomSidebar({
           liveRoundTransition={liveRoundTransition}
         />
       )}
-      <RoomChatPanel
-        messages={chatMessages}
-        myPlayerId={gameState.myPlayerId}
-        onSend={onSendChat}
-      />
+      <div className={isWatching && showBoard ? 'hidden lg:block' : undefined}>
+        <RoomChatPanel
+          messages={chatMessages}
+          myPlayerId={gameState.myPlayerId}
+          onSend={onSendChat}
+        />
+      </div>
     </aside>
   );
 }

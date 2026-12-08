@@ -94,6 +94,29 @@ describe('detectVesperEvent', () => {
     const botGone = withBot.players.map((p) => (p.id === 'bot' || p.id === 'me' ? { ...p, isConnected: false } : p));
     expect(detectVesperEvent(withBot, state({ phase: 'VOTING', players: botGone }))).toBeNull();
   });
+
+  it('gives watchers neutral reactions on round results instead of round-missed', () => {
+    const watcherPlayers = [
+      player('p1', { isHost: true }),
+      player('p2'),
+      player('p3'),
+      player('w1', { isWatcher: true, seatIndex: -1 }),
+    ];
+    const voting = state({
+      phase: 'VOTING',
+      myPlayerId: 'w1',
+      isHost: false,
+      players: watcherPlayers,
+    });
+    const results = state({
+      phase: 'ROUND_RESULTS',
+      myPlayerId: 'w1',
+      isHost: false,
+      players: watcherPlayers,
+      lastRoundSummary: roundSummary(0),
+    });
+    expect(detectVesperEvent(voting, results)).toBeNull();
+  });
 });
 
 describe('vesperReducer', () => {

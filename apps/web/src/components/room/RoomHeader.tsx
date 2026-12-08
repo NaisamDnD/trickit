@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Clock, Copy, Feather, Layers, LogOut, Trophy, Users } from 'lucide-react';
+import { Clock, Copy, Eye, Feather, Layers, LogOut, Trophy, Users } from 'lucide-react';
 import { isLobbyPhase, type SanitizedGameState } from '@trickit/shared';
+import { TEST_IDS } from '@/lib/test-ids';
 import { RoomCodeBadge } from '@/components/ui';
 
 function useCountdown(deadlineAt: number | null): number | null {
@@ -28,6 +29,8 @@ function useCountdown(deadlineAt: number | null): number | null {
 export interface RoomHeaderProps {
   gameState: SanitizedGameState;
   activePlayerCount: number;
+  watcherCount: number;
+  isWatching: boolean;
   chatCount: number;
   onCopyInvite: () => void;
   onToggleScores: () => void;
@@ -38,6 +41,8 @@ export interface RoomHeaderProps {
 export function RoomHeader({
   gameState,
   activePlayerCount,
+  watcherCount,
+  isWatching,
   chatCount,
   onCopyInvite,
   onToggleScores,
@@ -56,12 +61,30 @@ export function RoomHeader({
               {gameState.settings.roomName}
             </h1>
             <RoomCodeBadge code={gameState.roomCode} tone="forest" />
+            {isWatching && (
+              <span
+                data-testid={TEST_IDS.watchingBadge}
+                className="inline-flex items-center gap-1 rounded-full border border-gold-light/65 bg-midnight-blue/90 px-2.5 py-0.5 font-fantasy text-[10px] font-bold uppercase tracking-[0.14em] text-gold-bright"
+              >
+                <Eye className="h-3 w-3" />
+                Watching
+              </span>
+            )}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-moonlight">
             <span className="inline-flex items-center gap-1">
               <Users className="h-3.5 w-3.5 text-gold-bright" />
               {activePlayerCount}/{gameState.settings.maxPlayers}
             </span>
+            {watcherCount > 0 && (
+              <span
+                data-testid={TEST_IDS.watcherCount}
+                className="inline-flex items-center gap-1"
+              >
+                <Eye className="h-3.5 w-3.5 text-gold-bright" />
+                {watcherCount} watching
+              </span>
+            )}
             {!isLobby && (
               <>
                 <span className="font-fantasy font-semibold tracking-wide text-gold-bright">

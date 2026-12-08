@@ -1,5 +1,6 @@
 import {
   DEFAULT_ROOM_SETTINGS,
+  isSeated,
   type PlayerPublicState,
   type RoundSummary,
   type SanitizedGameState,
@@ -66,7 +67,7 @@ export function buildShareResultsModel(input: ShareResultsInput): ShareResultsMo
     playerById.set(player.id, player);
   }
 
-  const activePlayers = input.players.filter((p) => !p.isSpectator);
+  const activePlayers = input.players.filter(isSeated);
   const sorted = [...activePlayers].sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score;
     if (a.seatIndex !== b.seatIndex) return a.seatIndex - b.seatIndex;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isPendingSeat, isSeated, isWatcher, MAX_SPECTATORS } from '@trickit/shared';
 import {
   addBot,
   addPlayer,
@@ -9,6 +10,8 @@ import {
   GameError,
   getActivePlayers,
   getPlayerView,
+  getPublicRoomSummary,
+  getWatchers,
   handleTimeoutAction,
   kickPlayer,
   nextRound,
@@ -16,6 +19,8 @@ import {
   removeBot,
   removePlayer,
   setPlayerConnected,
+  setPlayerReady,
+  setPlayerWatcher,
   startGame,
   submitCards,
   submitClue,
@@ -1093,5 +1098,218 @@ describe('Game modes', () => {
 
     state = playAgain(state, 'p1');
     expect(state.teams).toEqual([]);
+  });
+});
+
+describe('Spectator mode (watchers)', () => {
+  it('allows watchers to join any phase regardless of allowLateJoin or maxPlayers, caps at MAX_SPECTATORS, and keeps seats intact', () => {
+    const rng = createSeededRng(101);
+    let state = setupLobby(3, 120, { maxPlayers: 3, allowLateJoin: false, maxRounds: 2 });
+
+    // Watcher can join a full lobby without blocking seated cap or shifting seatIndex.
+    state = addPlayer(state, { id: 'w1', name: 'Watcher 1', avatar: 'owl', asSpectator: true });
+    expect(getActivePlayers(state)).toHaveLength(3);
+    expect(getWatchers(state)).toHaveLength(1);
+    const w1 = state.players.find((p) => p.id === 'w1')!;
+    expect(isWatcher(w1)).toBe(true);
+    expect(isSeated(w1)).toBe(false);
+    expect(isPendingSeat(w1)).toBe(false);
+    expect(w1.seatIndex).toBe(-1);
+    expect(getActivePlayers(state).map((p) => p.seatIndex)).toEqual([0, 1, 2]);
+    expect(getPublicRoomSummary(state)).toMatchObject({ playerCount: 3, watcherCount: 1 });
+
+    // Start game: watcher is NOT promoted, NOT dealt cards, NOT storyteller.
+    state = startGame(state, 'p1', { rng, now: 1000 });
+    expect(getActivePlayers(state)).toHaveLength(3);
+    expect(state.players.find((p) => p.id === 'w1')!.hand).toEqual([]);
+    expect(state.storytellerId).not.toBe('w1');
+
+    // Second watcher joins mid-game even though allowLateJoin=false and maxPlayers=3 is full.
+    state = addPlayer(state, { id: 'w2', name: 'Watcher 2', avatar: 'cat', asSpectator: true });
+    expect(getWatchers(state)).toHaveLength(2);
+    expect(getPublicRoomSummary(state)).toMatchObject({ playerCount: 3, watcherCount: 2 });
+
+    // Sanitized view hides hands and private submissions; view-key contract is preserved.
+    const watcherView = getPlayerView(state, 'w2');
+    expect(watcherView.myHand).toEqual([]);
+    expect(watcherView.revealedSubmissions).toEqual([]);
+    expect(watcherView.storytellerCardId).toBeNull();
+    expect(watcherView.isHost).toBe(false);
+    expect(watcherView.isStoryteller).toBe(false);
+
+    // Fill watcher capacity up to MAX_SPECTATORS and reject beyond it.
+    for (let i = 3; i <= MAX_SPECTATORS; i++) {
+      state = addPlayer(state, { id: `w${i}`, name: `Watcher ${i}`, avatar: 'fox', asSpectator: true });
+    }
+    expect(getWatchers(state)).toHaveLength(MAX_SPECTATORS);
+    expect(() =>
+      addPlayer(state, { id: 'w_overflow', name: 'Too Many', avatar: 'fox', asSpectator: true }),
+    ).toThrowError(expect.objectContaining({ code: 'SPECTATORS_FULL' }));
+  });
+
+  it('excludes watchers from minPlayers, teams, storyteller rotation, AFK timeouts, actions, and playAgain promotion', () => {
+    const rng = createSeededRng(202);
+    let state = setupLobby(2, 120, { teams: true, maxPlayers: 4, maxRounds: 2 });
+    state = addPlayer(state, { id: 'w1', name: 'Watcher', avatar: 'cat', asSpectator: true });
+    // Still only 2 seated players -> remains WAITING_FOR_PLAYERS.
+    expect(state.phase).toBe('WAITING_FOR_PLAYERS');
+
+    // Add 2 more seated players so teams (4) can form despite 1 watcher present.
+    state = addPlayer(state, { id: 'p3', name: 'P3', avatar: 'moon' });
+    state = addPlayer(state, { id: 'p4', name: 'P4', avatar: 'star' });
+    expect(state.phase).toBe('LOBBY');
+    expect(() => setPlayerReady(state, 'w1', true)).toThrowError(
+      expect.objectContaining({ code: 'SPECTATOR_CANNOT_ACT' }),
+    );
+
+    state = startGame(state, 'p1', { rng, now: 1000 });
+    expect(state.teams).toHaveLength(2);
+    expect(state.teams.flatMap((t) => t.playerIds)).not.toContain('w1');
+
+    // Play through 2 full rounds via timeouts; watcher never acts, never tells, never scores.
+    const storytellers = new Set<string>();
+    for (let r = 0; r < 2; r++) {
+      storytellers.add(state.storytellerId!);
+      // Watcher cannot submit clue.
+      expect(() => submitClue(state, 'w1', 'card_001', 'nope')).toThrowError(
+        expect.objectContaining({ code: 'NOT_STORYTELLER' }),
+      );
+      state = handleTimeoutAction(state, { rng, now: 2000 + r * 1000 });
+      expect(state.phase).toBe('CARD_SUBMISSION');
+      // View-key contract: watcher gets storytellerCardId ONLY with includeStorytellerCard.
+      expect(getPlayerView(state, 'w1').storytellerCardId).toBeNull();
+      expect(getPlayerView(state, 'w1', { includeStorytellerCard: true }).storytellerCardId).toBe(
+        state.storytellerCardId,
+      );
+      // Watcher cannot submit decoy cards.
+      expect(() => submitCards(state, 'w1', ['card_001'])).toThrowError(
+        expect.objectContaining({ code: 'SPECTATOR_CANNOT_ACT' }),
+      );
+
+      state = handleTimeoutAction(state, { rng, now: 3000 + r * 1000 });
+      expect(state.phase).toBe('VOTING');
+      // Watcher sees anonymous revealed cards during VOTING, and cannot vote.
+      const voteView = getPlayerView(state, 'w1');
+      expect(voteView.revealedSubmissions).toHaveLength(4);
+      expect(voteView.revealedSubmissions.every((s) => s.ownerId === undefined)).toBe(true);
+      expect(() => castVote(state, 'w1', voteView.revealedSubmissions[0]!.submissionId)).toThrowError(
+        expect.objectContaining({ code: 'SPECTATOR_CANNOT_ACT' }),
+      );
+
+      state = handleTimeoutAction(state, { rng, now: 4000 + r * 1000 });
+      expect(state.phase).toBe('ROUND_RESULTS');
+      expect(state.lastRoundSummary!.scoreBreakdowns.some((b) => b.playerId === 'w1')).toBe(false);
+
+      state = nextRound(state, 'p1', { rng, now: 5000 + r * 1000 });
+    }
+
+    expect(state.phase).toBe('GAME_RESULTS');
+    expect(storytellers.has('w1')).toBe(false);
+    expect(state.winnerIds).not.toContain('w1');
+
+    // Play again: late-joiners promote, watchers NEVER promote.
+    state = playAgain(state, 'p1');
+    expect(state.phase).toBe('LOBBY');
+    expect(isWatcher(state.players.find((p) => p.id === 'w1'))).toBe(true);
+    expect(getActivePlayers(state)).toHaveLength(4);
+  });
+
+  it('does not disrupt an active round when a watcher leaves and never promotes a watcher to host', () => {
+    const rng = createSeededRng(303);
+    let state = setupLobby(3, 120, { allowLateJoin: true });
+    state = addPlayer(state, { id: 'w1', name: 'Watcher', avatar: 'owl', asSpectator: true });
+    state = startGame(state, 'p1', { rng, now: 1000 });
+    const storyteller = state.storytellerId!;
+    const card = state.players.find((p) => p.id === storyteller)!.hand[0]!;
+    state = submitClue(state, storyteller, card, 'A quiet moon', { now: 2000 });
+    expect(state.phase).toBe('CARD_SUBMISSION');
+
+    // Removing a watcher mid-round keeps the round and clue untouched.
+    const afterWatcherLeave = removePlayer(state, 'w1', { now: 3000 });
+    expect(afterWatcherLeave.phase).toBe('CARD_SUBMISSION');
+    expect(afterWatcherLeave.clue).toBe('A quiet moon');
+    expect(afterWatcherLeave.storytellerId).toBe(storyteller);
+
+    // Host leaves when only bots + watcher remain -> watcher MUST NOT become host.
+    let solo = createGameState({
+      roomId: 'r_solo',
+      roomCode: 'SOLO01',
+      host: { id: 'h1', name: 'Host', avatar: 'fox' },
+      deckCardIds: makeDeck(60),
+    });
+    solo = addBot(solo, 'h1', { id: 'b1', name: 'Bot1', avatar: 'owl' });
+    solo = addPlayer(solo, { id: 'w1', name: 'Watcher', avatar: 'cat', asSpectator: true });
+    solo = removePlayer(solo, 'h1');
+    expect(solo.players.find((p) => p.id === 'w1')?.isHost).toBe(false);
+    expect(solo.players.some((p) => p.isHost)).toBe(false);
+  });
+
+  it('supports lobby switching between seated and watching with host transfer and capacity checks', () => {
+    const rng = createSeededRng(404);
+    let state = setupLobby(3, 120, { maxPlayers: 3 });
+    expect(state.phase).toBe('LOBBY');
+
+    // Non-host seated player switches to watching -> drops below MIN_PLAYERS -> WAITING_FOR_PLAYERS.
+    state = setPlayerWatcher(state, 'p2', true);
+    expect(state.phase).toBe('WAITING_FOR_PLAYERS');
+    expect(isWatcher(state.players.find((p) => p.id === 'p2'))).toBe(true);
+    expect(getActivePlayers(state).map((p) => p.id)).toEqual(['p1', 'p3']);
+
+    // Host switches to watching -> host transfers to seated human p3.
+    state = setPlayerWatcher(state, 'p1', true);
+    expect(isWatcher(state.players.find((p) => p.id === 'p1'))).toBe(true);
+    expect(state.players.find((p) => p.id === 'p1')?.isHost).toBe(false);
+    expect(state.players.find((p) => p.id === 'p3')?.isHost).toBe(true);
+
+    // Now p3 is the only seated human -> cannot switch to watching.
+    expect(() => setPlayerWatcher(state, 'p3', true)).toThrowError(
+      expect.objectContaining({ code: 'HOST_CANNOT_WATCH' }),
+    );
+
+    // Watchers take seats back -> returns to LOBBY.
+    state = setPlayerWatcher(state, 'p1', false);
+    state = setPlayerWatcher(state, 'p2', false);
+    expect(state.phase).toBe('LOBBY');
+    expect(getActivePlayers(state)).toHaveLength(3);
+
+    // Another watcher cannot take a seat when maxPlayers is full.
+    state = addPlayer(state, { id: 'w1', name: 'Watcher', avatar: 'star', asSpectator: true });
+    expect(() => setPlayerWatcher(state, 'w1', false)).toThrowError(
+      expect.objectContaining({ code: 'ROOM_FULL' }),
+    );
+
+    // Mid-game switching is rejected.
+    state = startGame(state, 'p3', { rng, now: 1000 });
+    expect(() => setPlayerWatcher(state, 'p1', true)).toThrowError(
+      expect.objectContaining({ code: 'INVALID_PHASE' }),
+    );
+    expect(() => setPlayerWatcher(state, 'w1', false)).toThrowError(
+      expect.objectContaining({ code: 'INVALID_PHASE' }),
+    );
+  });
+
+  it('keeps late-join-until-next-game behavior unchanged alongside permanent watchers', () => {
+    const rng = createSeededRng(505);
+    let state = setupLobby(3, 120, { maxPlayers: 4, allowLateJoin: true, maxRounds: 1 });
+    state = addPlayer(state, { id: 'w1', name: 'Watcher', avatar: 'owl', asSpectator: true });
+    state = startGame(state, 'p1', { rng, now: 1000 });
+
+    // Normal late-joiner takes the 4th seat as pending spectator even with w1 watching.
+    state = addPlayer(state, { id: 'late1', name: 'Late Joiner', avatar: 'cat' });
+    const late1 = state.players.find((p) => p.id === 'late1')!;
+    expect(isPendingSeat(late1)).toBe(true);
+    expect(isWatcher(late1)).toBe(false);
+
+    // Finish game and playAgain -> late1 is promoted to seated, w1 stays a watcher.
+    state = handleTimeoutAction(state, { rng, now: 2000 });
+    state = handleTimeoutAction(state, { rng, now: 3000 });
+    state = handleTimeoutAction(state, { rng, now: 4000 });
+    state = nextRound(state, 'p1', { rng, now: 5000 });
+    expect(state.phase).toBe('GAME_RESULTS');
+
+    state = playAgain(state, 'p1');
+    expect(isSeated(state.players.find((p) => p.id === 'late1'))).toBe(true);
+    expect(isWatcher(state.players.find((p) => p.id === 'w1'))).toBe(true);
+    expect(getActivePlayers(state)).toHaveLength(4);
   });
 });

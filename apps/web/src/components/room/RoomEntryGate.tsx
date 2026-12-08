@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Eye } from 'lucide-react';
 import { DEFAULT_AVATAR_ID, DISPLAY_NAME_MAX_LENGTH } from '@trickit/shared';
 import { useGame } from '@/lib/game-store';
 import { useServerReachability } from '@/lib/server-reachability';
@@ -113,18 +113,22 @@ export function RoomEntryGate({ routeCode }: RoomEntryGateProps) {
     activeTerminal,
   ]);
 
-  const handleGuestJoin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitGuestJoin = async (asSpectator: boolean) => {
     setJoinError(null);
     const trimmed = guestName.trim();
     if (!trimmed) {
-      setJoinError('Please enter a nickname to sit at the table.');
+      setJoinError('Please enter a nickname to enter the table.');
       return;
     }
+    autoJoinAttemptedRef.current = true;
     setJoining(true);
     try {
       await updateIdentity({ displayName: trimmed, avatarId: guestAvatar });
-      const res = await joinRoom(routeCode, { playerName: trimmed, avatar: guestAvatar });
+      const res = await joinRoom(routeCode, {
+        playerName: trimmed,
+        avatar: guestAvatar,
+        asSpectator,
+      });
       if (!res.ok) {
         setJoinError(res.error);
         if (res.code === 'ROOM_NOT_FOUND') {
@@ -134,6 +138,11 @@ export function RoomEntryGate({ routeCode }: RoomEntryGateProps) {
     } finally {
       setJoining(false);
     }
+  };
+
+  const handleGuestJoin = (e: React.FormEvent) => {
+    e.preventDefault();
+    void submitGuestJoin(false);
   };
 
   const handleTakeOverTab = async () => {
@@ -308,15 +317,27 @@ export function RoomEntryGate({ routeCode }: RoomEntryGateProps) {
                 <AvatarPicker value={guestAvatar} onChange={setGuestAvatar} size="sm" />
               </Field>
 
-              <Button
-                type="submit"
-                variant="wax"
-                disabled={joining || connectionStatus !== 'connected'}
-                className="w-full min-h-[48px] py-3.5 text-base"
-              >
-                {joining ? 'Joining...' : 'Join Table'}
-                <ArrowRight className="h-4 w-4 text-gold-bright" />
-              </Button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <Button
+                  type="submit"
+                  variant="wax"
+                  disabled={joining || connectionStatus !== 'connected'}
+                  className="w-full min-h-[48px] py-3.5 text-base"
+                >
+                  {joining ? 'Joining...' : 'Join Table'}
+                  <ArrowRight className="h-4 w-4 text-gold-bright" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="parchment"
+                  disabled={joining || connectionStatus !== 'connected'}
+                  onClick={() => void submitGuestJoin(true)}
+                  className="w-full min-h-[48px] py-3.5 text-base"
+                >
+                  <Eye className="h-4 w-4" />
+                  Watch
+                </Button>
+              </div>
             </form>
 
             <div className="mt-5 text-center">

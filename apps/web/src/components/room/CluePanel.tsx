@@ -4,6 +4,8 @@ import React from 'react';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import {
   CLUE_MAX_LENGTH,
+  isSeated,
+  isWatcher,
   type PlayerPublicState,
   type SanitizedGameState,
 } from '@trickit/shared';
@@ -18,6 +20,7 @@ import { MobileActionBar } from './MobileActionBar';
 export interface CluePanelProps {
   gameState: SanitizedGameState;
   storyteller: PlayerPublicState | null;
+  myPlayer: PlayerPublicState | null;
   handGridClass: string;
   selectedCardIds: string[];
   clueInput: string;
@@ -30,6 +33,7 @@ export interface CluePanelProps {
 export function CluePanel({
   gameState,
   storyteller,
+  myPlayer,
   handGridClass,
   selectedCardIds,
   clueInput,
@@ -38,13 +42,15 @@ export function CluePanel({
   onSubmitClue,
   actionBusy,
 }: CluePanelProps) {
+  const playerSeated = isSeated(myPlayer);
+  const canSubmitClue = playerSeated && gameState.isStoryteller;
   const submitDisabled = selectedCardIds.length !== 1 || !clueInput.trim() || actionBusy;
   const submitLabel = actionBusy ? 'Sending...' : 'Lock Clue & Card';
 
   return (
     <>
       <div className="space-y-6">
-      {gameState.isStoryteller ? (
+      {canSubmitClue ? (
         <ParchmentSheet ornate className="p-5 sm:p-6">
           <div className="flex flex-wrap items-center gap-2">
             <WaxSealBadge tone="gold">
@@ -108,39 +114,45 @@ export function CluePanel({
             {storyteller?.name ?? 'The Storyteller'} is choosing a secret illustration...
           </h2>
           <p className="mt-1.5 font-display text-base text-moonlight">
-            Admire your private hand below and prepare a clever illusion.
+            {playerSeated
+              ? 'Admire your private hand below and prepare a clever illusion.'
+              : isWatcher(myPlayer)
+                ? 'Watching the table — waiting for the storyteller\u2019s clue.'
+                : 'You will join the table at the start of the next game.'}
           </p>
         </MidnightPanel>
       )}
 
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="font-fantasy text-base sm:text-lg font-bold text-cream text-shadow-realm">
-            Your Hand ({gameState.myHand.length})
-          </h3>
-          {gameState.isStoryteller && (
-            <span className="rounded-full border border-gold-light/55 bg-midnight-deep/85 backdrop-blur-xs px-3 py-1 text-xs font-bold text-gold-bright">
-              {selectedCardIds.length === 1 ? '1 card selected' : 'Select 1 card for your clue'}
-            </span>
-          )}
+      {playerSeated && (
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-fantasy text-base sm:text-lg font-bold text-cream text-shadow-realm">
+              Your Hand ({gameState.myHand.length})
+            </h3>
+            {canSubmitClue && (
+              <span className="rounded-full border border-gold-light/55 bg-midnight-deep/85 backdrop-blur-xs px-3 py-1 text-xs font-bold text-gold-bright">
+                {selectedCardIds.length === 1 ? '1 card selected' : 'Select 1 card for your clue'}
+              </span>
+            )}
+          </div>
+          <div className={handGridClass}>
+            {gameState.myHand.map((cardId, idx) => (
+              <CardTile
+                key={cardId}
+                cardId={cardId}
+                cardLabel={`Card ${idx + 1} of ${gameState.myHand.length}`}
+                selected={selectedCardIds.includes(cardId)}
+                selectionColor="gold"
+                interactive={canSubmitClue}
+                onSelect={canSubmitClue ? () => onToggleCard(cardId) : undefined}
+              />
+            ))}
+          </div>
         </div>
-        <div className={handGridClass}>
-          {gameState.myHand.map((cardId, idx) => (
-            <CardTile
-              key={cardId}
-              cardId={cardId}
-              cardLabel={`Card ${idx + 1} of ${gameState.myHand.length}`}
-              selected={selectedCardIds.includes(cardId)}
-              selectionColor="gold"
-              interactive={gameState.isStoryteller}
-              onSelect={gameState.isStoryteller ? () => onToggleCard(cardId) : undefined}
-            />
-          ))}
-        </div>
-      </div>
+      )}
       </div>
 
-      {gameState.isStoryteller && (
+      {canSubmitClue && (
         <MobileActionBar
           title={clueInput.trim() ? `“${clueInput.trim()}”` : 'Enter your clue above'}
           subtitle={`${selectedCardIds.length} / 1 card selected`}
