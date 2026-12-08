@@ -6,7 +6,7 @@ import {
   type ScoringOutcome,
 } from '@trickit/shared';
 import { buildShareResultsModel, pickBestClue } from './share-results-model';
-import { SHARE_CARD_FILENAME, shareOrDownloadGameResults } from './share-results';
+import { SHARE_CARD_FILENAME, prepareShareResults, shareOrDownloadResults } from './share-results';
 import { makePlayer } from './test-fixtures';
 
 function makeRound(
@@ -132,7 +132,7 @@ describe('buildShareResultsModel', () => {
   });
 });
 
-describe('shareOrDownloadGameResults', () => {
+describe('sharing the results card', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -143,39 +143,43 @@ describe('shareOrDownloadGameResults', () => {
     winnerIds: ['p1'],
     roundHistory: [],
   };
+  const prepare = () =>
+    prepareShareResults(sampleInput, async () => new Blob(['png'], { type: 'image/png' }));
 
-  it('returns cancelled without downloading when navigator.share throws AbortError', async () => {
-    const abortErr = Object.assign(new Error('User dismissed'), { name: 'AbortError' });
-    vi.stubGlobal('navigator', {
-      canShare: () => true,
-      share: vi.fn().mockRejectedValue(abortErr),
+  it('opens the share sheet straight away, while the tap still counts as a user gesture', async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { canShare: () => true, share });
+    const prepared = await prepare();
+
+    const pending = shareOrDownloadResults(prepared, vi.fn());
+
+    expect(share).toHaveBeenCalledWith({
+      files: [prepared.file],
+      title: 'Trick It — Moonlit Salon',
+      text: expect.stringContaining('Alice won in Moonlit Salon with 30 pts!'),
     });
+    await expect(pending).resolves.toBe('shared');
+  });
+
+  it('returns cancelled without downloading when the player dismisses the share sheet', async () => {
+    const abortErr = Object.assign(new Error('User dismissed'), { name: 'AbortError' });
+    vi.stubGlobal('navigator', { canShare: () => true, share: vi.fn().mockRejectedValue(abortErr) });
     const download = vi.fn();
 
-    const outcome = await shareOrDownloadGameResults(sampleInput, {
-      renderImage: async () => new Blob(['png'], { type: 'image/png' }),
-      download,
-    });
-
-    expect(outcome).toBe('cancelled');
+    await expect(shareOrDownloadResults(await prepare(), download)).resolves.toBe('cancelled');
     expect(download).not.toHaveBeenCalled();
   });
 
-  it('falls back to downloading PNG when navigator.share rejects with a non-AbortError', async () => {
-    const shareErr = Object.assign(new Error('Share target blocked'), { name: 'NotAllowedError' });
-    vi.stubGlobal('navigator', {
-      canShare: () => true,
-      share: vi.fn().mockRejectedValue(shareErr),
-    });
+  it('downloads the PNG when sharing is refused or unsupported', async () => {
+    const refused = Object.assign(new Error('Share target blocked'), { name: 'NotAllowedError' });
+    vi.stubGlobal('navigator', { canShare: () => true, share: vi.fn().mockRejectedValue(refused) });
     const download = vi.fn();
-    const fakeBlob = new Blob(['png'], { type: 'image/png' });
+    const prepared = await prepare();
 
-    const outcome = await shareOrDownloadGameResults(sampleInput, {
-      renderImage: async () => fakeBlob,
-      download,
-    });
+    await expect(shareOrDownloadResults(prepared, download)).resolves.toBe('downloaded');
+    expect(download).toHaveBeenCalledWith(prepared.file, SHARE_CARD_FILENAME);
 
-    expect(outcome).toBe('downloaded');
-    expect(download).toHaveBeenCalledWith(fakeBlob, SHARE_CARD_FILENAME);
+    vi.stubGlobal('navigator', {});
+    await expect(shareOrDownloadResults(prepared, download)).resolves.toBe('downloaded');
   });
 });

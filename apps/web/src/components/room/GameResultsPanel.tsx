@@ -1,12 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { m } from 'framer-motion';
 import { Crown, RotateCcw, Share2 } from 'lucide-react';
 import type { PlayerPublicState, SanitizedGameState } from '@trickit/shared';
 import { useToast } from '@/lib/app-providers';
 import type { LiveRoundTransition } from '@/lib/round-transition';
-import { shareOrDownloadGameResults } from '@/lib/share-results';
+import {
+  prepareShareResults,
+  shareOrDownloadResults,
+  type PreparedShareResults,
+} from '@/lib/share-results';
+import { buildShareResultsModel } from '@/lib/share-results-model';
 import { TEST_IDS } from '@/lib/test-ids';
 import { AvatarBadge } from '@/components/AvatarBadge';
 import { ScoreboardPanel } from '@/components/ScoreboardPanel';
@@ -37,17 +42,40 @@ export function GameResultsPanel({
 }: GameResultsPanelProps) {
   const pushToast = useToast();
   const [sharingResults, setSharingResults] = useState(false);
+  const [prepared, setPrepared] = useState<{ key: string; value: PreparedShareResults } | null>(
+    null,
+  );
+
+  const shareInput = {
+    roomName: gameState.settings.roomName,
+    players: gameState.players,
+    winnerIds: gameState.winnerIds,
+    roundHistory: gameState.roundHistory,
+  };
+  const shareKey = JSON.stringify(buildShareResultsModel(shareInput));
+  const shareInputRef = useRef(shareInput);
+  shareInputRef.current = shareInput;
+
+  useEffect(() => {
+    let live = true;
+    prepareShareResults(shareInputRef.current)
+      .then((value) => {
+        if (live) setPrepared({ key: shareKey, value });
+      })
+      // A failed early render is retried, and reported, when the player taps Share.
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [shareKey]);
 
   const handleShareResults = async () => {
     if (sharingResults) return;
     setSharingResults(true);
     try {
-      const outcome = await shareOrDownloadGameResults({
-        roomName: gameState.settings.roomName,
-        players: gameState.players,
-        winnerIds: gameState.winnerIds,
-        roundHistory: gameState.roundHistory,
-      });
+      const ready =
+        prepared?.key === shareKey ? prepared.value : await prepareShareResults(shareInput);
+      const outcome = await shareOrDownloadResults(ready);
       if (outcome === 'downloaded') {
         pushToast('Results card saved', 'success');
       }

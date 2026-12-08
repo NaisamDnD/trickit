@@ -37,57 +37,64 @@ function isAbortError(err: unknown): boolean {
   return (err as { name?: unknown }).name === 'AbortError';
 }
 
-export interface ShareOrDownloadDeps {
-  renderImage?: (input: ShareResultsInput) => Promise<Blob>;
-  download?: (blob: Blob, filename: string) => void;
+export interface PreparedShareResults {
+  file: File;
+  title: string;
+  text: string;
+}
+
+/** Renders the 1080x1350 PNG ahead of the click: browsers only open the share sheet right after a tap. */
+export async function prepareShareResults(
+  input: ShareResultsInput,
+  renderImage: (input: ShareResultsInput) => Promise<Blob> = renderShareResultsImage,
+): Promise<PreparedShareResults> {
+  const model = buildShareResultsModel(input);
+  const blob = await renderImage(input);
+  return {
+    file: new File([blob], SHARE_CARD_FILENAME, { type: 'image/png' }),
+    title: `Trick It — ${model.roomName}`,
+    text: buildShareText(model),
+  };
+}
+
+function canShareFile(file: File): boolean {
+  if (
+    typeof navigator === 'undefined' ||
+    typeof navigator.share !== 'function' ||
+    typeof navigator.canShare !== 'function'
+  ) {
+    return false;
+  }
+  try {
+    return navigator.canShare({ files: [file] });
+  } catch {
+    return false;
+  }
 }
 
 /**
- * Generates the 1080x1350 PNG and shares it via the Web Share API when file sharing
- * is supported, falling back to a direct PNG download on any non-AbortError failure.
- * Returns `'cancelled'` silently when the user dismisses the native share sheet (`AbortError`).
+ * Opens the native share sheet with the prepared PNG, or downloads it when file sharing is
+ * unsupported or refused. Returns `'cancelled'` when the user dismisses the share sheet.
  */
-export async function shareOrDownloadGameResults(
-  input: ShareResultsInput,
-  deps: ShareOrDownloadDeps = {},
+export async function shareOrDownloadResults(
+  prepared: PreparedShareResults,
+  download: (blob: Blob, filename: string) => void = downloadBlob,
 ): Promise<ShareResultsOutcome> {
-  const model = buildShareResultsModel(input);
-  const render = deps.renderImage ?? renderShareResultsImage;
-  const download = deps.download ?? downloadBlob;
-  const blob = await render(input);
-
-  const supportsFileShare =
-    typeof navigator !== 'undefined' &&
-    typeof navigator.share === 'function' &&
-    typeof navigator.canShare === 'function' &&
-    typeof File === 'function';
-
-  if (supportsFileShare) {
-    const file = new File([blob], SHARE_CARD_FILENAME, { type: 'image/png' });
-    let canShareFiles = false;
+  if (canShareFile(prepared.file)) {
     try {
-      canShareFiles = navigator.canShare({ files: [file] });
-    } catch {
-      canShareFiles = false;
-    }
-
-    if (canShareFiles) {
-      try {
-        await navigator.share({
-          files: [file],
-          title: `Trick It — ${model.roomName}`,
-          text: buildShareText(model),
-        });
-        return 'shared';
-      } catch (err) {
-        if (isAbortError(err)) {
-          return 'cancelled';
-        }
-        // Any non-user-cancellation share error falls through to direct PNG download.
+      await navigator.share({
+        files: [prepared.file],
+        title: prepared.title,
+        text: prepared.text,
+      });
+      return 'shared';
+    } catch (err) {
+      if (isAbortError(err)) {
+        return 'cancelled';
       }
     }
   }
 
-  download(blob, SHARE_CARD_FILENAME);
+  download(prepared.file, SHARE_CARD_FILENAME);
   return 'downloaded';
 }
